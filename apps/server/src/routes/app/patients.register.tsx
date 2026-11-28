@@ -27,6 +27,12 @@ import {
 import { adminMiddleware } from "@/middleware/auth";
 import { civilDateFromLocalDate } from "@/lib/utils";
 import {
+  identityDocumentMessage,
+  placeError,
+  BIRTH_PLACE_COLUMN,
+  RESIDENCE_PLACE_COLUMN,
+} from "@hikmahealth/ecuador";
+import {
   compileRules,
   computedCount,
   computedEntries,
@@ -246,6 +252,23 @@ function RouteComponent() {
       }
       alert(parts.join("\n\n"));
       return;
+    }
+
+    const identityMessage = identityDocumentMessage(
+      data.document_type,
+      data.government_id,
+      lang,
+    );
+    if (identityMessage) {
+      alert(identityMessage);
+      return;
+    }
+    for (const column of [BIRTH_PLACE_COLUMN, RESIDENCE_PLACE_COLUMN]) {
+      const placeMessage = placeError(data[column], lang);
+      if (placeMessage) {
+        alert(placeMessage);
+        return;
+      }
     }
 
     const patientId = uuidv1();

@@ -16,6 +16,12 @@ import {
 } from "./builders";
 import { logAuditEvent } from "./audit";
 import { adminMiddleware } from "@/middleware/auth";
+import { v1 as uuidv1 } from "uuid";
+import {
+  assertEcuadorAttributes,
+  assertEcuadorUpdate,
+  EcuadorIdentityError,
+} from "@/lib/ecuador-identity";
 
 type Pagination = {
   offset: number;
@@ -243,6 +249,10 @@ export const createPatient = createServerFn({ method: "POST" })
 
       return Sentry.startSpan({ name: "createPatient" }, async () => {
         try {
+          assertEcuadorAttributes(
+            data.patient.government_id,
+            data.additionalAttributes,
+          );
           const values = buildPatientInsertValues(data.patient);
           const patientId = values.id;
 
@@ -323,7 +333,9 @@ export const createPatient = createServerFn({ method: "POST" })
 
           return { success: true as const, id: patientId };
         } catch (error) {
-          Sentry.captureException(error);
+          if (!(error instanceof EcuadorIdentityError)) {
+            Sentry.captureException(error);
+          }
           return {
             success: false as const,
             error:
@@ -354,6 +366,12 @@ export const updatePatient = createServerFn({ method: "POST" })
 
       return Sentry.startSpan({ name: "updatePatient" }, async () => {
         try {
+          await assertEcuadorUpdate({
+            patientId: data.id,
+            governmentId: data.fields.government_id,
+            governmentIdProvided: data.fields.government_id !== undefined,
+            attributes: data.additional_attributes,
+          });
           const updateSet: Record<string, any> = {};
           const { fields } = data;
 
@@ -396,17 +414,55 @@ export const updatePatient = createServerFn({ method: "POST" })
             .where("is_deleted", "=", false)
             .execute();
 
+          for (const attribute of data.additional_attributes ?? []) {
+            await db
+              .insertInto(PatientAdditionalAttribute.Table.name)
+              .values({
+                id: uuidv1(),
+                patient_id: data.id,
+                attribute_id: attribute.attribute_id,
+                attribute: attribute.attribute,
+                number_value: null,
+                string_value: attribute.string_value ?? null,
+                date_value: null,
+                boolean_value: null,
+                metadata: sql`'{}'::jsonb`,
+                is_deleted: false,
+                created_at: sql`now()::timestamp with time zone`,
+                updated_at: sql`now()::timestamp with time zone`,
+                last_modified: sql`now()::timestamp with time zone`,
+                server_created_at: sql`now()::timestamp with time zone`,
+                deleted_at: null,
+              })
+              .onConflict((oc) =>
+                oc.columns(["patient_id", "attribute_id"]).doUpdateSet({
+                  attribute: attribute.attribute,
+                  string_value: attribute.string_value ?? null,
+                  is_deleted: false,
+                  deleted_at: null,
+                  updated_at: sql`now()::timestamp with time zone`,
+                  last_modified: sql`now()::timestamp with time zone`,
+                }),
+              )
+              .execute();
+          }
+
           await logAuditEvent({
             actionType: "UPDATE",
             tableName: "patients",
             rowId: data.id,
-            changes: data.fields,
+            changes: {
+              ...data.fields,
+              additional_attributes: data.additional_attributes ?? [],
+            },
             userId: context.userId,
           });
 
           return { success: true as const };
         } catch (error) {
-          Sentry.captureException(error);
+          if (!(error instanceof EcuadorIdentityError)) {
+            Sentry.captureException(error);
+          }
           return {
             success: false as const,
             error:

@@ -19,6 +19,14 @@ import {
   getMaxHistoryDaysSync,
   normalizeCivilDates,
 } from "./sync-shared";
+import {
+  ecuadorAttributePushError,
+  ecuadorPatientPushError,
+} from "@/lib/ecuador-identity";
+import {
+  ecuadorProfileEnabled,
+  mergeEcuadorRegistrationFields,
+} from "@hikmahealth/ecuador";
 
 /** Returns true if the value looks like a raw epoch timestamp (10-13 digit numeric string or number, possibly negative for pre-1970 dates). */
 export const isEpochTimestamp = (value: unknown): boolean =>
@@ -156,6 +164,53 @@ export const recordLevelErrorCode = (error: unknown): string | null => {
   }
   return null;
 };
+
+/**
+ * While the Ecuador profile is on, every pull carries the registration form
+ * with the Ecuador fields merged in. The form row in Postgres is unchanged
+ * until an admin saves it; mobile still receives the fields offline.
+ */
+async function attachEcuadorRegistrationFields(
+  result: Record<
+    string,
+    { created: Record<string, any>[]; updated: Record<string, any>[]; deleted: string[] }
+  >,
+): Promise<void> {
+  const key = "registration_forms";
+  const bucket = result[key] ?? { created: [], updated: [], deleted: [] };
+  const patch = (row: Record<string, any>) => {
+    if (!row) return row;
+    let fields = row.fields;
+    if (typeof fields === "string") {
+      try {
+        fields = JSON.parse(fields);
+      } catch {
+        return row;
+      }
+    }
+    if (!Array.isArray(fields)) return row;
+    return { ...row, fields: mergeEcuadorRegistrationFields(fields) };
+  };
+  const seen = new Set<string>();
+  bucket.created = (bucket.created ?? []).map((row) => {
+    seen.add(String(row.id));
+    return patch(row);
+  });
+  bucket.updated = (bucket.updated ?? []).map((row) => {
+    seen.add(String(row.id));
+    return patch(row);
+  });
+  const forms = await db
+    .selectFrom("patient_registration_forms")
+    .selectAll()
+    .where("is_deleted", "=", false)
+    .execute();
+  for (const form of forms) {
+    if (seen.has(form.id)) continue;
+    bucket.updated.push(patch(form));
+  }
+  result[key] = bucket;
+}
 
 namespace Sync {
   const pushTableNameModelMap = ENTITIES_TO_PULL_FROM_MOBILE.reduce(
@@ -449,6 +504,10 @@ namespace Sync {
       [], // THERE are no deleted records. Any record that is gone, is just gone.
     );
 
+    if (ecuadorProfileEnabled()) {
+      await attachEcuadorRegistrationFields(result);
+    }
+
     return result;
   };
 
@@ -531,6 +590,13 @@ namespace Sync {
         : null;
 
     const outcome: PushOutcome = { accepted: 0, rejected: {}, byTable: {} };
+    const pushedAttributes = [
+      ...((data as Record<string, DeltaData>).patient_additional_attributes
+        ?.created ?? []),
+      ...((data as Record<string, DeltaData>).patient_additional_attributes
+        ?.updated ?? []),
+    ];
+    const rejectedPatientIds = new Set<string>();
 
     /**
      * Record one record's fate, keyed by the name the CLIENT knows the table
@@ -631,6 +697,34 @@ namespace Sync {
           );
           if (reportable) note(mobileName, String(cleaned.id), false);
           continue;
+        }
+
+        if (tableName === "patients") {
+          const identityError = await ecuadorPatientPushError(
+            cleaned as { id?: string; government_id?: string | null },
+            pushedAttributes,
+          );
+          if (identityError) {
+            Logger.warn(
+              `[sync] Rejecting patient ${cleaned.id}: ${identityError}`,
+            );
+            rejectedPatientIds.add(String(cleaned.id));
+            if (reportable) note(mobileName, String(cleaned.id), false);
+            continue;
+          }
+        }
+        if (tableName === "patient_additional_attributes") {
+          const identityError = await ecuadorAttributePushError(
+            cleaned,
+            rejectedPatientIds,
+          );
+          if (identityError) {
+            Logger.warn(
+              `[sync] Rejecting attribute ${cleaned.id}: ${identityError}`,
+            );
+            if (reportable) note(mobileName, String(cleaned.id), false);
+            continue;
+          }
         }
 
         let upsertResult: unknown;

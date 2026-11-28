@@ -1,3 +1,5 @@
+import { isDpaColumn } from "@hikmahealth/ecuador";
+import { EcuadorDpaInputs } from "@/components/patient/EcuadorDpaInputs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -136,6 +138,26 @@ export function PatientRegistrationFields({
               <p className="text-sm rounded-md border border-input bg-muted/40 px-3 py-2">
                 {field.computedDisplay}
               </p>
+              <FieldErrors messages={field.validatorErrors} />
+            </div>
+          );
+        }
+
+        if (isDpaColumn(field.column)) {
+          return (
+            <div key={field.id} className="space-y-2">
+              <Label className="text-muted-foreground">
+                {field.label}
+                {requiredMark}
+              </Label>
+              <EcuadorDpaInputs
+                value={typeof field.value === "string" ? field.value : ""}
+                testId={"register-patient-" + field.testIndex}
+                onChange={(next) => onValueChange(field, next)}
+              />
+              {field.errorMessage && (
+                <p className="text-sm text-destructive">{field.errorMessage}</p>
+              )}
               <FieldErrors messages={field.validatorErrors} />
             </div>
           );

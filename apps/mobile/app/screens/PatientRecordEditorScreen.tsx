@@ -10,6 +10,7 @@ import DropDownPicker from "react-native-dropdown-picker"
 import Toast from "react-native-root-toast"
 
 import { Button } from "@/components/Button"
+import { EcuadorDpaField } from "@/components/EcuadorDpaField"
 import { DateOfBirthInput } from "@/components/DateOfBirthInput"
 import { DatePickerButton } from "@/components/DatePicker"
 import { If } from "@/components/If"
@@ -51,6 +52,14 @@ import { toggleStringInArray, isValidUUID } from "@/utils/misc"
 import { getTranslation, splitCheckboxValues, joinCheckboxValues } from "@/utils/parsers"
 import { useSafeAreaInsetsStyle } from "@/utils/useSafeAreaInsetsStyle"
 import { Logger } from "@hikmahealth/js-utils"
+import {
+  BIRTH_PLACE_COLUMN,
+  DOCUMENT_TYPE_COLUMN,
+  RESIDENCE_PLACE_COLUMN,
+  identityDocumentError,
+  isDpaColumn,
+  placeError,
+} from "@hikmahealth/ecuador"
 // import { useNavigation } from "@react-navigation/native"
 
 interface PatientRecordEditorScreenProps extends PatientStackScreenProps<"PatientRecordEditor"> {}
@@ -264,25 +273,43 @@ export const PatientRecordEditorScreen: FC<PatientRecordEditorScreenProps> = ({
       }),
       validatorErrors: ruleEvaluation.validationErrors,
     })
-    if (gate.blocked || uniqueViolationNames.length > 0) {
-      const parts: string[] = []
-      if (gate.missingRequired.length > 0) {
-        parts.push(
-          translate("newPatient:requiredFieldsMissing", {
-            fields: gate.missingRequired.join(", "),
-          }),
-        )
+    const parts: string[] = []
+    if (gate.missingRequired.length > 0) {
+      parts.push(
+        translate("newPatient:requiredFieldsMissing", {
+          fields: gate.missingRequired.join(", "),
+        }),
+      )
+    }
+    if (gate.validatorErrors.length > 0) {
+      parts.push(gate.validatorErrors.map((e) => e.message).join("\n"))
+    }
+    if (uniqueViolationNames.length > 0) {
+      parts.push(
+        translate("newPatient:uniqueFieldsTaken", {
+          fields: uniqueViolationNames.join(", "),
+        }),
+      )
+    }
+    const documentType = Patient.getPatientFieldByName(
+      patientRecord,
+      DOCUMENT_TYPE_COLUMN,
+      "",
+    )
+    const cedulaCode = identityDocumentError(
+      documentType,
+      Patient.getPatientFieldByName(patientRecord, "government_id", ""),
+    )
+    if (cedulaCode) {
+      parts.push(translate(`newPatient:cedula_${cedulaCode}`))
+    }
+    for (const column of [BIRTH_PLACE_COLUMN, RESIDENCE_PLACE_COLUMN]) {
+      if (placeError(Patient.getPatientFieldByName(patientRecord, column, ""))) {
+        parts.push(translate("newPatient:invalidPlace"))
+        break
       }
-      if (gate.validatorErrors.length > 0) {
-        parts.push(gate.validatorErrors.map((e) => e.message).join("\n"))
-      }
-      if (uniqueViolationNames.length > 0) {
-        parts.push(
-          translate("newPatient:uniqueFieldsTaken", {
-            fields: uniqueViolationNames.join(", "),
-          }),
-        )
-      }
+    }
+    if (parts.length > 0) {
       Alert.alert(translate("common:error"), parts.join("\n\n"))
       return
     }
@@ -427,7 +454,20 @@ export const PatientRecordEditorScreen: FC<PatientRecordEditorScreenProps> = ({
 
           return (
             <View key={field.id}>
-              {(type === "text" || type === "number") && field.column !== "primary_clinic_id" && (
+              {isDpaColumn(field.column) && (
+                <EcuadorDpaField
+                  label={label}
+                  required={field.required}
+                  value={typeof value === "string" ? value : ""}
+                  language={language}
+                  testID={`patient_form_input__${field.type}__${field.column}`}
+                  onChange={(next) => userUpdateField(field.id, next)}
+                />
+              )}
+
+              {(type === "text" || type === "number") &&
+                field.column !== "primary_clinic_id" &&
+                !isDpaColumn(field.column) && (
                 <TextField
                   keyboardType={type === "number" ? "number-pad" : "default"}
                   value={String(value)}
@@ -525,18 +565,24 @@ export const PatientRecordEditorScreen: FC<PatientRecordEditorScreenProps> = ({
                     <Text text={label} preset="formLabel" withAsterisk={field.required} />
                   </View>
                   <View gap={6} pt={6}>
-                    {field.options.map((fieldOption) => (
-                      <Radio
-                        key={fieldOption.en}
-                        label={upperFirst(getTranslation(fieldOption, language))}
-                        value={value === getTranslation(fieldOption, language)}
-                        onValueChange={(value) => {
-                          if (value) {
-                            userUpdateField(field.id, getTranslation(fieldOption, language))
-                          }
-                        }}
-                      />
-                    ))}
+                    {field.options.map((fieldOption) => {
+                      // Document type is validated by a stable code. Every
+                      // other select keeps storing the translated label.
+                      const stored =
+                        field.column === DOCUMENT_TYPE_COLUMN
+                          ? fieldOption.en
+                          : getTranslation(fieldOption, language)
+                      return (
+                        <Radio
+                          key={fieldOption.en}
+                          label={upperFirst(getTranslation(fieldOption, language))}
+                          value={value === stored}
+                          onValueChange={(selected) => {
+                            if (selected) userUpdateField(field.id, stored)
+                          }}
+                        />
+                      )
+                    })}
                   </View>
                 </View>
               )}
