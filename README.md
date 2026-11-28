@@ -16,9 +16,9 @@ and PostgreSQL.
 The buttons below provision a fresh **server** deployment. The mobile app is
 distributed through the App Store and Play Store, not via these buttons.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hikmahealth/hikma-health-platform)
 
-[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new)
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/hikmahealth/hikma-health-platform/tree/v3)
 
 ### First-time setup
 

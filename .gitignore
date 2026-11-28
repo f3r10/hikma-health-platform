@@ -43,6 +43,8 @@ yarn-error.log*
 old.*
 
 .env.*
+# Examples are placeholders, not secrets. The pattern above would hide them.
+!.env.example
 .examples
 
 # moon

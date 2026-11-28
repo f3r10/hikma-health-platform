@@ -1,7 +1,10 @@
 # Server — install / build / run / dev / test / clean.
 
 install-server:
-    pnpm install --filter "hikma-health-server..."
+    # Root devDependencies include `just` and `dotenvx`. `server:build` and
+    # `server:start` call both, so a server-only filter cannot boot a clean
+    # checkout. `.` is the workspace root.
+    pnpm install --filter "hikma-health-server..." --filter "."
 
 # Build the server against an already-installed tree. Backs the
 # `server:build` npm script, which is what deploy platforms (render.yaml,
@@ -15,9 +18,9 @@ install-server:
 build-server-only: build-utils-js build-database build-hh-forms
     #!/usr/bin/env bash
     set -euo pipefail
-    ENV_ARGS="-f .env"
-    [ -f apps/server/.env ] && ENV_ARGS="$ENV_ARGS -f apps/server/.env"
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server run build
+    # shellcheck source=just/env.sh
+    source just/env.sh
+    run_with_env pnpm --filter hikma-health-server run build
 
 # Install then build — the local entry point.
 build-server: install-server build-server-only
@@ -31,15 +34,15 @@ build-server: install-server build-server-only
 start-server port='':
     #!/usr/bin/env bash
     set -euo pipefail
-    ENV_ARGS="-f .env"
-    [ -f apps/server/.env ] && ENV_ARGS="$ENV_ARGS -f apps/server/.env"
+    # shellcheck source=just/env.sh
+    source just/env.sh
     # An exported PORT wins over .env, so setting it only when an arg was
     # passed leaves the default path untouched.
     [ -n "{{ port }}" ] && export PORT="{{ port }}"
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter @hikmahealth/database run migrate-latest
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server run recovery-permissions
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server run setup-token
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server run start-only
+    run_with_env pnpm --filter @hikmahealth/database run migrate-latest
+    run_with_env pnpm --filter hikma-health-server run recovery-permissions
+    run_with_env pnpm --filter hikma-health-server run setup-token
+    run_with_env pnpm --filter hikma-health-server run start-only
 
 # No effect once setup is complete or when SETUP_TOKEN is set (change it to rotate).
 
@@ -47,9 +50,9 @@ start-server port='':
 setup-token-reset:
     #!/usr/bin/env bash
     set -euo pipefail
-    ENV_ARGS="-f .env"
-    [ -f apps/server/.env ] && ENV_ARGS="$ENV_ARGS -f apps/server/.env"
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server run setup-token -- --reset
+    # shellcheck source=just/env.sh
+    source just/env.sh
+    run_with_env pnpm --filter hikma-health-server run setup-token -- --reset
 
 # Differs from start-server: skips recovery-permissions (prod hardening), and
 # runs a one-shot res:build so ReScript sources are importable — for ReScript
@@ -60,11 +63,11 @@ setup-token-reset:
 dev-server: build-utils-js build-database build-hh-forms
     #!/usr/bin/env bash
     set -euo pipefail
-    ENV_ARGS="-f .env"
-    [ -f apps/server/.env ] && ENV_ARGS="$ENV_ARGS -f apps/server/.env"
+    # shellcheck source=just/env.sh
+    source just/env.sh
     pnpm --filter hikma-health-server run res:build
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter @hikmahealth/database run migrate-latest
-    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server run dev
+    run_with_env pnpm --filter @hikmahealth/database run migrate-latest
+    run_with_env pnpm --filter hikma-health-server run dev
 
 test-server: build-utils-js build-database build-hh-forms
     pnpm --filter hikma-health-server run test
