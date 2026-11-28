@@ -5,6 +5,7 @@ import { Option } from "effect"
 
 import Toast from "react-native-root-toast"
 
+import { AdultBmiBadge } from "@/components/AdultBmiBadge"
 import { Button } from "@/components/Button"
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
@@ -13,6 +14,7 @@ import { Radio } from "@/components/Toggle/Radio"
 import { View } from "@/components/View"
 import { usePermissionGuard } from "@/hooks/usePermissionGuard"
 import { useCreateVitals } from "@/hooks/useCreateVitals"
+import { usePatientRecord } from "@/hooks/usePatientRecord"
 import { usePatientVitals } from "@/hooks/usePatientVitals"
 import { useUpdateVitals } from "@/hooks/useUpdateVitals"
 import { translate } from "@/i18n/translate"
@@ -60,6 +62,8 @@ export const VitalFormScreen: FC<VitalFormScreenProps> = ({ route, navigation })
   }, [existingVital])
 
   const [errors, setErrors] = useState<Partial<Record<keyof VitalsState, string>>>({})
+
+  const { patient } = usePatientRecord(patientId)
 
   const bmi = useMemo(
     () => computeBmi(vitals, existingVital ? existingVital.bmi : Option.none()),
@@ -407,6 +411,13 @@ export const VitalFormScreen: FC<VitalFormScreenProps> = ({ route, navigation })
               <View style={$bmiDisplay}>
                 <Text text="BMI:" preset="formLabel" />
                 <Text text={` ${bmi} kg/m²`} preset="bold" />
+                <AdultBmiBadge
+                  bmi={bmi}
+                  heightCm={vitals.heightCm}
+                  weightKg={vitals.weightKg}
+                  dateOfBirth={patient?.dateOfBirth || null}
+                  asOf={existingVital ? existingVital.timestamp : null}
+                />
               </View>
               {/* Height and weight are each range-checked on their own, so a
                   transposed or mistyped pair can still produce a BMI no patient
@@ -513,9 +524,13 @@ const $warningText: TextStyle = {
 const $bmiDisplay: ViewStyle = {
   flexDirection: "row",
   alignItems: "center",
+  flexWrap: "wrap",
+  gap: spacing.xs,
   paddingVertical: spacing.sm,
   paddingHorizontal: spacing.md,
-  backgroundColor: "#E3F2FD",
+  backgroundColor: "#FFFFFF",
+  borderWidth: 1,
+  borderColor: "#E0E0E0",
   borderRadius: 8,
 }
 

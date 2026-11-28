@@ -746,6 +746,9 @@ importers:
       '@google-cloud/storage':
         specifier: ^7.21.0
         version: 7.22.0(supports-color@8.1.1)
+      '@hikmahealth/common':
+        specifier: workspace:*
+        version: link:../../packages/common
       '@hikmahealth/database':
         specifier: workspace:*
         version: link:../../database

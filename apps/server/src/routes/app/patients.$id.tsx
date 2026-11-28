@@ -36,7 +36,10 @@ import { getAppointmentsByPatientId } from "@/lib/server-functions/appointments"
 import type Clinic from "@/models/clinic";
 import type User from "@/models/user";
 import type { Pagination } from "@/lib/server-functions/builders";
-import { PatientVitalsCard } from "@/components/patient/PatientVitalsCard";
+import {
+  AdultBmiBadge,
+  PatientVitalsCard,
+} from "@/components/patient/PatientVitalsCard";
 import { RecentVisitsList } from "@/components/patient/RecentVisitsList";
 import { PrescriptionsList } from "@/components/patient/PrescriptionsList";
 import { PatientProblemsList } from "@/components/patient/PatientProblemsList";
@@ -464,7 +467,10 @@ function RouteComponent() {
         </Card>
       </div>
 
-      <PatientVitalsCard vital={mostRecentVital} />
+      <PatientVitalsCard
+        vital={mostRecentVital}
+        dateOfBirth={patient.date_of_birth ?? null}
+      />
 
       <Tabs defaultValue="visits" className="w-full">
         <TabsList className="grid w-full grid-cols-5">
@@ -502,42 +508,61 @@ function RouteComponent() {
             <CardContent>
               {initialVitals && initialVitals.length > 0 ? (
                 <div className="space-y-4">
-                  {initialVitals.slice(0, 5).map((vital) => (
-                    <div key={vital.id} className="border rounded-lg p-4">
-                      <div className="flex justify-between items-start">
-                        <div className="space-y-1">
-                          <p className="text-sm font-medium">
-                            {format(
-                              new Date(vital.timestamp),
-                              "MMM dd, yyyy HH:mm",
-                            )}
-                          </p>
-                          <div className="flex gap-4 text-sm text-muted-foreground">
-                            {vital.systolic_bp && vital.diastolic_bp && (
-                              <span>
-                                BP: {vital.systolic_bp}/{vital.diastolic_bp}
-                              </span>
-                            )}
-                            {vital.heart_rate && (
-                              <span>HR: {vital.heart_rate}</span>
-                            )}
-                            {vital.pulse_rate && (
-                              <span>PR: {vital.pulse_rate}</span>
-                            )}
-                            {vital.temperature_celsius && (
-                              <span>Temp: {vital.temperature_celsius}°C</span>
-                            )}
-                            {vital.oxygen_saturation && (
-                              <span>O₂: {vital.oxygen_saturation}%</span>
-                            )}
-                            {vital.pain_level && (
-                              <span>Pain: {vital.pain_level}/10</span>
-                            )}
+                  {initialVitals.slice(0, 5).map((vital) => {
+                    const bmiNumber = Number(vital.bmi);
+                    const bmiText =
+                      Number.isFinite(bmiNumber) && bmiNumber > 0
+                        ? bmiNumber.toFixed(1)
+                        : null;
+                    return (
+                      <div key={vital.id} className="border rounded-lg p-4">
+                        <div className="flex justify-between items-start">
+                          <div className="space-y-1">
+                            <p className="text-sm font-medium">
+                              {format(
+                                new Date(vital.timestamp),
+                                "MMM dd, yyyy HH:mm",
+                              )}
+                            </p>
+                            <div className="flex gap-4 text-sm text-muted-foreground flex-wrap">
+                              {vital.systolic_bp && vital.diastolic_bp && (
+                                <span>
+                                  BP: {vital.systolic_bp}/{vital.diastolic_bp}
+                                </span>
+                              )}
+                              {vital.heart_rate && (
+                                <span>HR: {vital.heart_rate}</span>
+                              )}
+                              {vital.pulse_rate && (
+                                <span>PR: {vital.pulse_rate}</span>
+                              )}
+                              {vital.temperature_celsius && (
+                                <span>Temp: {vital.temperature_celsius}°C</span>
+                              )}
+                              {vital.oxygen_saturation && (
+                                <span>O₂: {vital.oxygen_saturation}%</span>
+                              )}
+                              {vital.pain_level && (
+                                <span>Pain: {vital.pain_level}/10</span>
+                              )}
+                              {bmiText && (
+                                <span className="inline-flex items-center gap-2">
+                                  BMI: {bmiText}
+                                  <AdultBmiBadge
+                                    bmi={vital.bmi}
+                                    heightCm={vital.height_cm}
+                                    weightKg={vital.weight_kg}
+                                    dateOfBirth={patient.date_of_birth ?? null}
+                                    asOf={vital.timestamp}
+                                  />
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
