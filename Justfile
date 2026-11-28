@@ -44,6 +44,28 @@ clean-all: clean-utils-js clean-database clean-ui clean-server clean-aiproxy
 #   just seed-database hhdb_local 5000 --dry-run
 #   just seed-database hhdb_local 5000 --seed=42
 
+# Hikma-Ecuador PRAS areas. Opt-in: server start does not run this.
+# Safe to run again — the six areas keep their ids and other departments stay.
+#   just seed-pras-departments <clinic-uuid>
+#   just seed-pras-departments <clinic-uuid> --dry-run
+seed-pras-departments clinic *args='': build-database
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ENV_ARGS="-f .env"
+    [ -f apps/server/.env ] && ENV_ARGS="$ENV_ARGS -f apps/server/.env"
+    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server exec tsx scripts/seed-pras.ts departments --clinic "{{clinic}}" {{args}}
+
+# Apply one PRAS profile (enfermeria, medico, farmacia) to a user at a clinic.
+# Replaces that clinic's permission flags. Does not change the account role.
+#   just apply-pras-profile <clinic-uuid> <user-uuid> enfermeria
+#   just apply-pras-profile <clinic-uuid> <user-uuid> farmacia --dry-run
+apply-pras-profile clinic user profile *args='': build-database
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ENV_ARGS="-f .env"
+    [ -f apps/server/.env ] && ENV_ARGS="$ENV_ARGS -f apps/server/.env"
+    pnpm exec dotenvx run $ENV_ARGS -- pnpm --filter hikma-health-server exec tsx scripts/seed-pras.ts profile --clinic "{{clinic}}" --user "{{user}}" --profile "{{profile}}" {{args}}
+
 # Fill a database with synthetic patients and every related table.
 seed-database db patients='2000' *args='':
     #!/usr/bin/env bash

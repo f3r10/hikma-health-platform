@@ -12,6 +12,8 @@ import UserClinicPermissions from "@/models/user-clinic-permissions";
 import { Result } from "@/lib/result";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import db from "@/db";
+import { seedPrasDepartments } from "@/lib/pras/seed";
 
 export const getAllClinics = createServerFn({ method: "GET" })
   .middleware([permissionsMiddleware])
@@ -111,6 +113,25 @@ export const createDepartment = createServerFn({ method: "POST" })
       });
     }
     return { success: true, departmentId };
+  });
+
+export const seedPrasDepartmentsForClinic = createServerFn({ method: "POST" })
+  .validator((data: { clinicId: string }) => data)
+  .middleware([adminMiddleware])
+  .handler(async ({ data, context }) => {
+    const result = await seedPrasDepartments(db, data.clinicId);
+    await logAdminAudit(context.userId, {
+      actionType: result.created.length > 0 ? "CREATE" : "UPDATE",
+      tableName: "clinic_departments",
+      rowId: data.clinicId,
+      changes: {
+        created: result.created.map((row) => row.code),
+        updated: result.updated.map((row) => row.code),
+        revived: result.revived.map((row) => row.code),
+      },
+      metadata: { clinic_id: data.clinicId, source: "pras" },
+    });
+    return result;
   });
 
 export const toggleDepartmentCapability = createServerFn({ method: "POST" })

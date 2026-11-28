@@ -37,6 +37,9 @@ import { permissionsMiddleware } from "@/middleware/auth";
 import User from "@/models/user";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import db from "@/db";
+import { PRAS_PROFILES, prasLabel } from "@/lib/pras/catalog";
+import { applyPrasProfile, permissionChanges } from "@/lib/pras/seed";
 
 const addClinicPermissions = createServerFn({ method: "POST" })
   .validator(
@@ -139,6 +142,37 @@ const togglePermission = createServerFn({ method: "POST" })
     return saved;
   });
 
+const applyPrasProfileToUser = createServerFn({ method: "POST" })
+  .validator(
+    (data: { userId: string; clinicId: string; profileId: string }) => data,
+  )
+  .middleware([permissionsMiddleware])
+  .handler(async ({ data, context }) => {
+    const { userId, clinicId, profileId } = data;
+    if (context.role !== User.ROLES.SUPER_ADMIN || !context.userId) {
+      throw new Error("Unauthorized");
+    }
+
+    const result = await applyPrasProfile(db, {
+      userId,
+      clinicId,
+      profileId,
+      actorId: context.userId,
+    });
+    await logAdminAudit(context.userId, {
+      actionType: result.created ? "CREATE" : "UPDATE",
+      tableName: "user_clinic_permissions",
+      rowId: `${userId}:${clinicId}`,
+      changes: permissionChanges(result.previous, result.permissions),
+      metadata: {
+        user_id: userId,
+        clinic_id: clinicId,
+        pras_profile: result.profileId,
+      },
+    });
+    return result;
+  });
+
 export const Route = createFileRoute("/app/users/manage-permissions/$")({
   component: RouteComponent,
   loader: async ({ params }) => {
@@ -201,6 +235,9 @@ function RouteComponent() {
   const [updatingPermission, setUpdatingPermission] = useState<string | null>(
     null,
   );
+  const [profileClinicId, setProfileClinicId] = useState("");
+  const [profileId, setProfileId] = useState("");
+  const [isApplyingProfile, setIsApplyingProfile] = useState(false);
 
   const handlePermissionChange = async (
     clinicId: string,
@@ -289,6 +326,51 @@ function RouteComponent() {
     }
   };
 
+  const handleApplyProfile = async () => {
+    if (!profileClinicId || !profileId) return;
+    setIsApplyingProfile(true);
+    try {
+      const result = await applyPrasProfileToUser({
+        data: {
+          userId: user.id,
+          clinicId: profileClinicId,
+          profileId,
+        },
+      });
+      setPermissions((prev) => {
+        const existing = prev.find((perm) => perm.clinic_id === profileClinicId);
+        if (!existing) {
+          return [
+            ...prev,
+            {
+              user_id: user.id,
+              clinic_id: profileClinicId,
+              ...result.permissions,
+              created_by: currentUserId,
+              last_modified_by: currentUserId,
+              created_at: new Date(),
+              updated_at: new Date(),
+            },
+          ];
+        }
+        return prev.map((perm) =>
+          perm.clinic_id === profileClinicId
+            ? { ...perm, ...result.permissions }
+            : perm,
+        );
+      });
+      toast.success(`Applied ${result.label}`);
+      router.invalidate({ sync: true });
+    } catch (error) {
+      Logger.error({ msg: "Failed to apply PRAS profile:", error });
+      toast.error(
+        error instanceof Error ? error.message : "Failed to apply PRAS profile",
+      );
+    } finally {
+      setIsApplyingProfile(false);
+    }
+  };
+
   const availableClinics = clinics.filter(
     (clinic) => !permissions.some((p) => p.clinic_id === clinic.id),
   );
@@ -329,6 +411,47 @@ function RouteComponent() {
           >
             {isAddingClinic ? "Adding..." : "Add Clinic"}
           </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 p-4 border rounded-lg">
+          <span className="font-medium">Apply PRAS profile:</span>
+          <Select value={profileClinicId} onValueChange={setProfileClinicId}>
+            <SelectTrigger className="w-64" aria-label="Clinic for PRAS profile">
+              <SelectValue placeholder="Select a clinic" />
+            </SelectTrigger>
+            <SelectContent>
+              {clinics.map((clinic) => (
+                <SelectItem key={clinic.id} value={clinic.id}>
+                  {clinic.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={profileId} onValueChange={setProfileId}>
+            <SelectTrigger className="w-64" aria-label="PRAS profile">
+              <SelectValue placeholder="Select a profile" />
+            </SelectTrigger>
+            <SelectContent>
+              {PRAS_PROFILES.map((profile) => (
+                <SelectItem key={profile.id} value={profile.id}>
+                  {prasLabel(profile.label)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            onClick={handleApplyProfile}
+            disabled={!profileClinicId || !profileId || isApplyingProfile}
+          >
+            {isApplyingProfile ? "Applying..." : "Apply profile"}
+          </Button>
+          <p className="w-full text-sm text-muted-foreground">
+            Replaces every permission flag at that clinic. Enfermería registers
+            patients and records vitals, and cannot prescribe or dispense.
+            Médico reads patients and writes consultations, diagnoses and
+            prescriptions. Farmacia views prescriptions and dispenses. Inventory
+            stays with clinic admins. Safe to apply again.
+          </p>
         </div>
 
         {/* Permissions Table */}

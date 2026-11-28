@@ -27,6 +27,7 @@ import If from "@/components/if";
 import {
   createDepartment,
   getClinicById,
+  seedPrasDepartmentsForClinic,
   toggleDepartmentCapability,
 } from "@/lib/server-functions/clinics";
 import type Clinic from "@/models/clinic";
@@ -249,6 +250,7 @@ function RouteComponent() {
     can_dispense_medications: false,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSeedingDepartments, setIsSeedingDepartments] = useState(false);
 
   const formatDate = (date: Date | string | null | undefined) => {
     if (!date) return "N/A";
@@ -322,6 +324,29 @@ function RouteComponent() {
       alert("Failed to create department. Please try again.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleSeedPrasDepartments = async () => {
+    setIsSeedingDepartments(true);
+    const toastId = toast.loading("Adding PRAS areas...");
+    try {
+      const result = await seedPrasDepartmentsForClinic({
+        data: { clinicId: clinic.id },
+      });
+      toast.success(
+        `PRAS areas ready (${result.created.length} created, ${result.updated.length} updated, ${result.revived.length} restored)`,
+        { id: toastId },
+      );
+      route.invalidate({ sync: true });
+    } catch (error) {
+      Logger.error({ msg: "Failed to add PRAS areas:", error });
+      toast.error(
+        error instanceof Error ? error.message : "Failed to add PRAS areas",
+        { id: toastId },
+      );
+    } finally {
+      setIsSeedingDepartments(false);
     }
   };
 
@@ -557,6 +582,14 @@ function RouteComponent() {
               </div>
             </If>
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSeedPrasDepartments}
+                disabled={isSeedingDepartments}
+              >
+                {isSeedingDepartments ? "Adding PRAS areas..." : "Add PRAS areas"}
+              </Button>
               <If show={departmentSectionState === "view"}>
                 <Button
                   onClick={() =>
@@ -570,6 +603,11 @@ function RouteComponent() {
                 </Button>
               </If>
             </div>
+            <p className="text-sm text-gray-600">
+              Adds Enfermería / triaje, Atención médica, Nutrición, Psicología,
+              Odontología and Farmacia for this clinic. Running it again updates
+              those areas in place and leaves other departments alone.
+            </p>
           </div>
         </CardContent>
       </Card>
