@@ -44,6 +44,10 @@ module.exports = {
     // resolver-condition gap as @nd/jsonlogic — map subpaths to the
     // generated `.res.mjs` files inside the workspace package.
     "^@hikmahealth/forms$": "<rootDir>/node_modules/@hikmahealth/forms/src/HhForms.res.mjs",
+    // Source entry. Jest does not follow this package's `"default"` export
+    // of a .ts file. Mapping to the file (outside node_modules) lets
+    // babel-jest compile it.
+    "^@hikmahealth/common$": "<rootDir>/../../packages/common/src/index.ts",
     "^@hikmahealth/forms/(.+)$": "<rootDir>/node_modules/@hikmahealth/forms/src/$1.res.mjs",
   },
   coveragePathIgnorePatterns: ["/node_modules/"],

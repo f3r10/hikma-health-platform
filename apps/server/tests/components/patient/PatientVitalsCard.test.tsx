@@ -69,5 +69,66 @@ describe("PatientVitalsCard", () => {
     expect(screen.getByText("120/80")).toBeDefined();
     expect(screen.getByText("72")).toBeDefined();
     expect(screen.getByText("22.9")).toBeDefined();
+    expect(screen.queryByTestId("bmi-category")).toBeNull();
+  });
+
+  it("shows the Spanish adult category with the BMI", () => {
+    render(
+      <PatientVitalsCard
+        dateOfBirth="1990-01-15"
+        vital={
+          {
+            id: "abc",
+            patient_id: "p1",
+            timestamp: new Date("2025-01-15T10:00:00Z"),
+            systolic_bp: 120,
+            diastolic_bp: 80,
+            heart_rate: 72,
+            weight_kg: 70,
+            height_cm: 175,
+            bmi: 22.9,
+          } as any
+        }
+      />,
+    );
+
+    expect(screen.getByText("22.9")).toBeDefined();
+    expect(screen.getByTestId("bmi-category").textContent).toBe("Normal");
+  });
+
+  it("omits the adult category for a child and when height is missing", () => {
+    const { rerender } = render(
+      <PatientVitalsCard
+        dateOfBirth="2015-01-15"
+        vital={
+          {
+            id: "abc",
+            timestamp: new Date("2025-01-15T10:00:00Z"),
+            weight_kg: 45,
+            height_cm: 140,
+            bmi: 22.9,
+          } as any
+        }
+      />,
+    );
+    expect(screen.getByText("22.9")).toBeDefined();
+    expect(screen.queryByTestId("bmi-category")).toBeNull();
+
+    rerender(
+      <PatientVitalsCard
+        dateOfBirth="1990-01-15"
+        vital={
+          {
+            id: "abc",
+            timestamp: new Date("2025-01-15T10:00:00Z"),
+            weight_kg: 70,
+            height_cm: null,
+            bmi: 22.9,
+          } as any
+        }
+      />,
+    );
+    expect(screen.getByText("22.9")).toBeDefined();
+    expect(screen.queryByTestId("bmi-category")).toBeNull();
   });
 });
