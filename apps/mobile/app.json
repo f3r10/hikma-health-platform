@@ -50,7 +50,8 @@
       ]
     },
     "infoPlist": {
-      "ITSAppUsesNonExemptEncryption": false
+      "ITSAppUsesNonExemptEncryption": false,
+      "NSLocalNetworkUsageDescription": "Hikma connects to the clinic server on your local network to sign in and sync records when there is no internet."
     },
     "appleTeamId": "495PXWBS5B"
   },
