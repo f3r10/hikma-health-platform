@@ -18,7 +18,13 @@ jobs:
   # Detects which areas of the repo changed so heavyweight jobs can opt out.
   # Tauri/Rust compilation pulls in GTK system libs and minutes of build time;
   # we only pay that cost when `apps/local-hub/src-tauri/**` actually moves.
+  # WarpBuild labels exist on hikmahealth/hikma-health-platform only. On a
+  # fork the job would sit at "Waiting for a runner" forever. Server
+  # install and tests run in server-ci.yaml on ubuntu-latest for every
+  # repository, including this one. Typecheck and lint are not gated;
+  # that workflow's comment says why.
   changes:
+    if: github.repository == 'hikmahealth/hikma-health-platform'
     runs-on: warp-ubuntu-latest-x64-4x
     permissions:
       contents: read
@@ -35,6 +41,7 @@ jobs:
               - 'apps/local-hub/src-tauri/**'
 
   test:
+    if: github.repository == 'hikmahealth/hikma-health-platform'
     runs-on: warp-ubuntu-latest-x64-4x
     permissions:
       contents: read
@@ -62,6 +69,7 @@ jobs:
   # still matches its recorded tree_sha. See vendor/README.md for the policy.
   # Cheap to run on every PR; no paths filter so ff-v3's gating stays simple.
   vendor-check:
+    if: github.repository == 'hikmahealth/hikma-health-platform'
     runs-on: warp-ubuntu-latest-x64-4x
     permissions:
       contents: read
@@ -89,7 +97,7 @@ jobs:
 
   test-tauri:
     needs: changes
-    if: needs.changes.outputs.tauri == 'true'
+    if: github.repository == 'hikmahealth/hikma-health-platform' && needs.changes.outputs.tauri == 'true'
     runs-on: warp-ubuntu-latest-x64-8x
     permissions:
       contents: read
@@ -140,7 +148,7 @@ jobs:
   # platforms; mac/win are covered by the release matrix.
   build-tauri:
     needs: changes
-    if: needs.changes.outputs.tauri == 'true'
+    if: github.repository == 'hikmahealth/hikma-health-platform' && needs.changes.outputs.tauri == 'true'
     runs-on: warp-ubuntu-2204-x64-8x
     permissions:
       contents: read
@@ -191,6 +199,7 @@ jobs:
     # skipped (otherwise GitHub propagates the skip to dependents).
     if: |
       always() &&
+      github.repository == 'hikmahealth/hikma-health-platform' &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/next' &&
       needs.test.result == 'success' &&

@@ -1,0 +1,80 @@
+name: Server CI
+
+# Install, migrate, and test the server on a GitHub-hosted runner.
+# Typecheck and lint are configured in the repo and are not steps here;
+# both fail on existing diagnostics this workflow does not try to fix.
+# The counts are recorded on the test step below.
+# .github/workflows/ci.yaml uses WarpBuild runners that exist only on
+# hikmahealth/hikma-health-platform, so a fork PR to v3 never starts that
+# workflow. This job is the check those forks (and upstream) can run.
+
+on:
+  pull_request:
+    branches:
+      - next
+      - v3
+  push:
+    branches:
+      - next
+      - v3
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hikma
+          POSTGRES_PASSWORD: hikma
+          POSTGRES_DB: hikma_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hikma -d hikma_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Synthetic database. Not equal to DATABASE_URL, which is set only on
+      # the migrate step, so the integration-test guard stays quiet.
+      TEST_DATABASE_URL: postgresql://hikma:hikma@localhost:5432/hikma_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate test database
+        run: pnpm --filter @hikmahealth/database run migrate-latest
+        env:
+          DATABASE_URL: postgresql://hikma:hikma@localhost:5432/hikma_test
+
+      # Typecheck and lint are configured but not required here. On this tree
+      # both fail before any change in this PR:
+      #   pnpm --filter hikma-health-server exec tsc --noEmit
+      #     exits on TS6306/TS6310 (database/tsconfig.json is referenced from
+      #     apps/server/tsconfig.json but is not composite and sets noEmit).
+      #     Dropping the references still reports 732 existing diagnostics.
+      #   pnpm --filter hikma-health-server run lint
+      #     is `biome lint` and reports 564 existing errors.
+      #   pnpm exec oxlint apps/server
+      #     reports existing unused-variable errors (root oxlint, no-unused-vars).
+      # Gating on those would make this baseline red for code it does not touch.
+      # `ci.yaml` already notes lint as a TODO for the same reason.
+
+      - name: Test server
+        run: pnpm exec just test-server
