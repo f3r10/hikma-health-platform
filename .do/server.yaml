@@ -1,3 +1,7 @@
+# OPTIONAL. Not the recommended host.
+# App Platform slug apps-s-1vcpu-2gb: 1 shared vCPU, 2 GiB, $25/month
+# (https://docs.digitalocean.com/products/app-platform/details/pricing/).
+# The $12 path is a Basic Droplet. See deploy/droplet/README.md.
 name: hikma-health-server
 services:
   - name: web

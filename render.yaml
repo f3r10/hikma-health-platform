@@ -1,3 +1,6 @@
+# OPTIONAL. Not the recommended host.
+# Web plan 1c-2g is 1 CPU, 2 GB, $25/month (https://render.com/pricing).
+# The $12 path is a DigitalOcean Basic Droplet. See deploy/droplet/README.md.
 services:
   # - type: web
   #   name: 'hikma-health-admin'

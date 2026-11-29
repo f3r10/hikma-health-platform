@@ -1,3 +1,10 @@
+# OPTIONAL. Not the recommended host.
+# This is DigitalOcean App Platform, container slug apps-s-1vcpu-2gb:
+# 1 shared vCPU, 2 GiB, $25/month
+# (https://docs.digitalocean.com/products/app-platform/details/pricing/).
+# The $12 path is a Basic Droplet that runs a prebuilt image.
+# See deploy/droplet/README.md. `vite build` asks for a 5 GiB heap and
+# is killed on this container.
 spec:
   name: hikma-health-server
   services:

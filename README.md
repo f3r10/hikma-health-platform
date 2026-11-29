@@ -13,7 +13,12 @@ and PostgreSQL.
 
 ## Deploy the server
 
-The buttons below provision a fresh **server** deployment. The mobile app is
+The usual cloud host is a DigitalOcean Basic Droplet (2 GiB, 1 vCPU, $12/month)
+that **pulls a prebuilt image**. It does not build on the Droplet. See
+[deploy/droplet/README.md](deploy/droplet/README.md).
+
+The buttons below are optional App Platform and Render deploys. Each web
+container is the $25/month, 2 GiB plan, not the $12 Droplet. The mobile app is
 distributed through the App Store and Play Store, not via these buttons.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hikmahealth/hikma-health-platform)

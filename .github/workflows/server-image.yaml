@@ -1,0 +1,37 @@
+name: Publish server image
+
+# Manual only. Not on push, and not on pull_request.
+# GitHub shows "Run workflow" after this file is on the default branch.
+#
+# ubuntu-latest on a public repository has 16 GB RAM
+# (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+# That is where `vite build` spends its 5 GiB heap. The $12 Droplet only pulls
+# the image. This job is limited to the fork that owns ghcr.io/f3r10.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    if: github.repository == 'f3r10/hikma-health-platform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -f apps/server/Dockerfile \
+            -t "ghcr.io/f3r10/hikma-health-server:${GITHUB_SHA}" \
+            -t ghcr.io/f3r10/hikma-health-server:latest \
+            .
+          docker push "ghcr.io/f3r10/hikma-health-server:${GITHUB_SHA}"
+          docker push ghcr.io/f3r10/hikma-health-server:latest
