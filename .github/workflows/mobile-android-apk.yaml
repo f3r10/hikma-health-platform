@@ -1,0 +1,330 @@
+name: Mobile Android APK
+
+# Installable release APK for the f3r10 fork. No Expo account, no EAS, no
+# secrets. The JS bundle is embedded (assembleRelease), so the phone does not
+# need Metro.
+#
+# GitHub only lists workflow_dispatch once this file is on the default branch.
+# The pull_request trigger is limited to this file so a PR that adds or edits
+# the workflow can still produce an APK. It does not build on other PRs.
+#
+# `ref` is what gets compiled. "Use workflow from" only selects which copy of
+# this file runs. After this lands on v3, run it from v3 and set ref to the
+# branch under test (for example an in-progress mobile branch).
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to build (branch, tag, or full SHA). Default v3."
+        required: false
+        default: v3
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/mobile-android-apk.yaml
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: mobile-android-apk-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Assemble release APK
+    if: github.repository == 'f3r10/hikma-health-platform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      # Release bundling invokes the Sentry Metro/Gradle upload. There is no
+      # auth token in this job; skip the upload instead of failing the build.
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      SENTRY_DISABLE_NATIVE_DEBUG_UPLOAD: "true"
+      SENTRY_ALLOW_FAILURE: "true"
+    steps:
+      - name: Checkout ref to build
+        uses: actions/checkout@v4
+        with:
+          # workflow_dispatch compiles inputs.ref. The path-filtered pull_request
+          # run compiles the PR head (this branch), which is how the workflow
+          # is verified before it exists on v3.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Show what will be built
+        run: |
+          set -euo pipefail
+          echo "event=${{ github.event_name }}"
+          echo "input_ref=${{ inputs.ref }}"
+          git rev-parse HEAD
+          git log -1 --format='%H %s'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: pnpm
+
+      # Expo SDK 57's Android image is JDK 17 (EAS sdk-57 / ndk-r27b).
+      # ubuntu-latest also has newer JDKs; pin 17 so a default-JDK change
+      # does not move the Gradle build.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Confirm preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
+            echo "ubuntu-latest did not provide an Android SDK (ANDROID_SDK_ROOT/ANDROID_HOME)." >&2
+            exit 1
+          fi
+          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          java -version
+          echo "--- installed platforms, build-tools, ndk, cmake ---"
+          find "$SDK_ROOT/platforms" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort || true
+          find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort || true
+          find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort || true
+          find "$SDK_ROOT/cmake" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort || true
+          command -v ninja && ninja --version || echo "ninja not on PATH"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # gitignored ReScript output. Same leaf builds as just/mobile.just
+      # (build-utils-js, build-hh-forms) before Metro resolves the app.
+      - name: Build workspace packages the app imports
+        run: pnpm exec just build-utils-js build-hh-forms
+
+      - name: Check WatermelonDB native project layout
+        run: |
+          set -euo pipefail
+          jsi="node_modules/@nozbe/watermelondb/native/android-jsi"
+          if [ ! -d "$jsi" ]; then
+            echo "Expected $jsi (hoisted nodeLinker). withWatermelon points the Android project there." >&2
+            find node_modules -path '*watermelondb/native/android-jsi' -type d | head || true
+            exit 1
+          fi
+
+      # app.json ships an EAS Update URL. Strip it in this job only, before
+      # prebuild bakes it into the Android manifest. The committed config is
+      # unchanged, so upstream builds still check for updates.
+      - name: Disable EAS update checks in this build
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("fs")
+          const path = "apps/mobile/app.json"
+          const config = JSON.parse(fs.readFileSync(path, "utf8"))
+          config.updates = {
+            enabled: false,
+            checkAutomatically: "NEVER",
+            fallbackToCacheTimeout: 0,
+          }
+          fs.writeFileSync(path, JSON.stringify(config, null, 2) + "\n")
+          NODE
+          node -e 'const u=require("./apps/mobile/app.json").updates; if (u.enabled !== false || u.url) process.exit(1)'
+
+      - name: Prebuild Android project
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --non-interactive --no-install
+
+      - name: Install the NDK and CMake the project pins
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${SDK_ROOT:-${ANDROID_SDK_ROOT:-$ANDROID_HOME}}"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f | head -1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager is not in the preinstalled Android SDK at $SDK_ROOT" >&2
+            exit 1
+          fi
+
+          # Prefer the version React Native records. Fall back to the NDK on
+          # Expo's SDK 57 image (27.1.12297006, r27b). The runner's default
+          # NDK is a different 27.x build and does not satisfy that pin.
+          NDK_VERSION=""
+          catalog="node_modules/react-native/gradle/libs.versions.toml"
+          if [ -f "$catalog" ]; then
+            NDK_VERSION=$(sed -n 's/^ndkVersion *= *"\([0-9.]*\)".*/\1/p' "$catalog" | head -1)
+          fi
+          if [ -z "$NDK_VERSION" ]; then
+            NDK_VERSION=$(grep -RhoE 'ndkVersion *= *"[0-9.]+"' node_modules/react-native node_modules/expo-modules-core 2>/dev/null | head -1 | grep -oE '[0-9.]+' || true)
+          fi
+          if [ -z "$NDK_VERSION" ]; then
+            NDK_VERSION="27.1.12297006"
+            echo "Could not read ndkVersion from React Native; using Expo SDK 57 pin $NDK_VERSION"
+          fi
+          echo "ndk_version=$NDK_VERSION"
+
+          CMAKE_VERSION=""
+          if [ -f "$catalog" ]; then
+            CMAKE_VERSION=$(sed -n 's/^cmake *= *"\([0-9.]*\)".*/\1/p' "$catalog" | head -1 || true)
+          fi
+          if [ -z "$CMAKE_VERSION" ]; then
+            CMAKE_VERSION="3.22.1"
+          fi
+          echo "cmake_version=$CMAKE_VERSION"
+
+          packages=()
+          if [ ! -d "$SDK_ROOT/ndk/$NDK_VERSION" ]; then
+            packages+=("ndk;$NDK_VERSION")
+          fi
+          if [ ! -d "$SDK_ROOT/cmake/$CMAKE_VERSION" ]; then
+            packages+=("cmake;$CMAKE_VERSION")
+          fi
+          # Expo SDK 57 compiles against Android 36.
+          if [ ! -d "$SDK_ROOT/platforms/android-36" ]; then
+            packages+=("platforms;android-36")
+          fi
+          if ! find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d -name '36.*' | grep -q .; then
+            packages+=("build-tools;36.0.0")
+          fi
+          if [ "${#packages[@]}" -gt 0 ]; then
+            echo "Installing missing SDK packages: ${packages[*]}"
+            echo y | "$SDKMANAGER" --install "${packages[@]}"
+          else
+            echo "Pinned NDK, CMake, platform 36, and build-tools 36 are already installed."
+          fi
+          test -d "$SDK_ROOT/ndk/$NDK_VERSION"
+
+          # The runner image points ANDROID_NDK_HOME at its default NDK.
+          # Point the build at the version this project asks for.
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+          if ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ninja-build
+          fi
+
+      # withLargeHeap writes -Xmx4096m and leaves the Kotlin daemon to inherit
+      # it. On a 7 GB ubuntu-latest runner that pair is killed. The plugin
+      # comment says 2048m was the working heap. arm64-v8a only: Pixel 8 is
+      # arm64, and the other ABIs multiply native compile time.
+      - name: Configure test signing, arm64, and Gradle memory
+        run: |
+          set -euo pipefail
+          props="apps/mobile/android/gradle.properties"
+          if grep -q '^reactNativeArchitectures=' "$props"; then
+            sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/' "$props"
+          else
+            echo 'reactNativeArchitectures=arm64-v8a' >> "$props"
+          fi
+          if grep -q '^org.gradle.jvmargs=' "$props"; then
+            sed -i 's|^org.gradle.jvmargs=.*|org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8|' "$props"
+          else
+            echo 'org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8' >> "$props"
+          fi
+          if grep -q '^kotlin.daemon.jvmargs=' "$props"; then
+            sed -i 's|^kotlin.daemon.jvmargs=.*|kotlin.daemon.jvmargs=-Xmx1024m|' "$props"
+          else
+            echo 'kotlin.daemon.jvmargs=-Xmx1024m' >> "$props"
+          fi
+          if grep -q '^org.gradle.workers.max=' "$props"; then
+            sed -i 's/^org.gradle.workers.max=.*/org.gradle.workers.max=2/' "$props"
+          else
+            echo 'org.gradle.workers.max=2' >> "$props"
+          fi
+          echo "--- gradle.properties (arch / memory) ---"
+          grep -E '^(reactNativeArchitectures|org.gradle.jvmargs|kotlin.daemon.jvmargs|org.gradle.workers.max)=' "$props"
+
+          # Expo's release build type signs with signingConfigs.debug. Replace
+          # the generated debug keystore with one this job creates. Password
+          # and alias stay the debug defaults so the template picks the file
+          # up. The certificate subject says this is a test key. A new key is
+          # generated every run; nothing is stored as a secret.
+          keystore="apps/mobile/android/app/debug.keystore"
+          rm -f "$keystore"
+          keytool -genkeypair -v \
+            -keystore "$keystore" \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Hikma CI Test Only, OU=Testing, O=f3r10 hikma-health-platform, L=Test, ST=Test, C=US"
+          if ! grep -q 'signingConfig signingConfigs.debug' apps/mobile/android/app/build.gradle; then
+            echo "Release signing does not use the debug keystore. Refusing to assemble an unsigned or differently wired APK." >&2
+            exit 1
+          fi
+
+      # Native compiles plus the JS bundle exceed the runner's RAM even after
+      # the heap cut above. Swap keeps the job from being OOM-killed.
+      - name: Add swap
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
+      - name: Assemble release APK
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a \
+            --max-workers=2 \
+            --no-daemon \
+            --stacktrace
+          echo "gradle_seconds=$(( $(date +%s) - start ))"
+
+      - name: Inspect APK
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find apps/mobile/android/app/build/outputs/apk/release -type f -name '*.apk' | sort)
+          echo "apk_count=${#apks[@]}"
+          printf '%s\n' "${apks[@]}"
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected one release APK." >&2
+            exit 1
+          fi
+          version=$(node -p "require('./apps/mobile/app.json').version")
+          out="$RUNNER_TEMP/hikma-health-${version}-arm64-ci-test.apk"
+          cp "${apks[0]}" "$out"
+          echo "APK_PATH=$out" >> "$GITHUB_ENV"
+          ls -lh "$out"
+          echo "apk_bytes=$(stat -c%s "$out")"
+
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          aapt=$(find "$sdk_root/build-tools" -name aapt -type f | sort | tail -1)
+          echo "aapt=$aapt"
+          "$aapt" dump badging "$out" | tee "$RUNNER_TEMP/badging.txt"
+          echo "---- package / sdk / abi ----"
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|application-label:)' "$RUNNER_TEMP/badging.txt"
+
+          echo "---- embedded bundle and native libs ----"
+          unzip -l "$out" | grep -E 'index\.android\.bundle|lib/.+/' | head -80
+          if ! unzip -l "$out" | grep -q 'index.android.bundle'; then
+            echo "JS bundle is not embedded in the APK." >&2
+            exit 1
+          fi
+          echo "JS bundle is embedded (index.android.bundle)."
+
+          echo "---- signing certificate (test only) ----"
+          keytool -printcert -jarfile "$out" | sed -n '1,24p'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hikma-health-android-apk
+          path: |
+            ${{ env.APK_PATH }}
+            ${{ runner.temp }}/badging.txt
+          retention-days: 14
+          if-no-files-found: error
