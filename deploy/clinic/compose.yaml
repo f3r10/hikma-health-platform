@@ -1,0 +1,82 @@
+# Clinic stack for a foundation mini-PC on a local network with no internet.
+#
+# Names a backup script can rely on:
+#   services: db, server
+#   volume:   clinic_pgdata
+# Do not rename them.
+#
+# The mini-PC does not build this image. Load a prebuilt image (see README.md)
+# and run ./start.sh, which passes --no-build. `docker compose build` is for a
+# machine with the repo and about 5 GiB free for the Node heap
+# (apps/server/package.json sets --max-old-space-size=5120).
+#
+# `image` is the tag that is run. Override it with HIKMA_SERVER_IMAGE when the
+# loaded or pulled tag is different. `build` is how a developer produces that
+# image from apps/server/Dockerfile. The Dockerfile already migrates on start;
+# this file does not replace the image command.
+
+name: hikma-clinic
+
+services:
+  db:
+    image: postgres:16
+    pull_policy: never
+    restart: unless-stopped
+    shm_size: 128mb
+    environment:
+      POSTGRES_USER: ${DB_USER:-hikma}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me-to-a-long-password}
+      POSTGRES_DB: ${DB_NAME:-hikma}
+    volumes:
+      - clinic_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  server:
+    image: ${HIKMA_SERVER_IMAGE:-hikma-health-server:clinic}
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      # Discrete settings, not a URL, so a password does not have to be
+      # URL-encoded. database/config.ts uses these when DATABASE_URL is unset.
+      # Host "db" is not loopback. Without DB_SSLMODE the production default
+      # would try TLS, and this Postgres has none.
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-hikma}
+      DB_USER: ${DB_USER:-hikma}
+      DB_PASSWORD: ${DB_PASSWORD:-change-me-to-a-long-password}
+      DB_SSLMODE: disable
+      NODE_ENV: production
+      PORT: "3000"
+      SETUP_TOKEN: ${SETUP_TOKEN:-paste-a-long-passphrase-or-leave-blank}
+      # Empty is fine. setup-token.ts treats an empty SERVER_URL as unset.
+      SERVER_URL: ${SERVER_URL:-}
+      # Read only by a later image that knows this flag. This image ignores it.
+      HIKMA_ECUADOR_PROFILE: ${HIKMA_ECUADOR_PROFILE:-1}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  clinic_pgdata:
+    name: clinic_pgdata
