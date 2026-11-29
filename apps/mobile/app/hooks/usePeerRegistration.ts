@@ -56,8 +56,14 @@ export function usePeerRegistration() {
         return { ok: true, type: "sync_hub", hubSession: result.data }
       }
 
+      // Not a hub QR and not an allowed cloud URL. Fetching the raw string
+      // and then calling upsertCloud throws, and LoginScreen does not catch it.
+      if (!qr) {
+        return { ok: false, error: "Invalid QR code" }
+      }
+
       // Cloud QR: plain URL
-      const url = qr ? qr.url : data
+      const url = qr.url
 
       // Validate the URL is reachable
       let canOpen = false
