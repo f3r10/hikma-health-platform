@@ -31,6 +31,8 @@ services:
       NODE_ENV: production
       PORT: "8080"
       SETUP_TOKEN: ${SETUP_TOKEN:-}
+      # Blank keeps the session cookie Secure. See env.example.
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
 
 volumes:
   pgdata:

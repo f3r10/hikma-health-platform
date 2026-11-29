@@ -61,6 +61,13 @@ Open `http://<droplet>:8080/rpc/heartbeat`, then `/setup`. The setup
 token is `SETUP_TOKEN` in `.env`, or the one printed in
 `docker compose logs server` when that variable is unset.
 
+The admin sign-in cookie is Secure unless `COOKIE_SECURE=false`. A
+browser on `http://<public-ip>:8080` will not keep a Secure cookie, so
+sign-in from another device fails on that URL. Terminate TLS in front
+of the port, or set `COOKIE_SECURE=false` only when the Droplet is on
+an isolated network (see `env.example`). Leave it unset on any host
+that is reachable from the internet.
+
 A new Droplet gets a new public IP. Snapshots do not keep the old IP
 ([create or restore from snapshots](https://docs.digitalocean.com/products/snapshots/how-to/create-and-restore-droplets/)).
 
