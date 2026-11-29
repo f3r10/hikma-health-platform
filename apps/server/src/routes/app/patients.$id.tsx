@@ -42,6 +42,9 @@ import { PrescriptionsList } from "@/components/patient/PrescriptionsList";
 import { PatientProblemsList } from "@/components/patient/PatientProblemsList";
 import { parseCivilDate } from "@/lib/utils";
 import { Logger } from "@hikmahealth/js-utils";
+import { getPatientRegistrationForm } from "@/lib/server-functions/patient-registration-forms";
+import type PatientRegistrationForm from "@/models/patient-registration-form";
+import { EcuadorIdentityCard } from "@/components/patient/EcuadorIdentityCard";
 
 export const Route = createFileRoute("/app/patients/$id")({
   component: RouteComponent,
@@ -71,6 +74,7 @@ export const Route = createFileRoute("/app/patients/$id")({
       prescriptionStatusCounts: Prescription.StatusCount[];
       problems: PatientProblem.EncodedT[];
       problemsPagination: Pagination;
+      registrationFields: PatientRegistrationForm.Field[];
     } = {
       patient: null,
       vitals: [],
@@ -82,6 +86,7 @@ export const Route = createFileRoute("/app/patients/$id")({
       prescriptionStatusCounts: [],
       problems: [],
       problemsPagination: emptyPagination,
+      registrationFields: [],
     };
     if (!patientId || patientId === "new") {
       return result;
@@ -175,6 +180,9 @@ export const Route = createFileRoute("/app/patients/$id")({
       result.problemsPagination = problemsData.pagination;
 
       result.vitals = vitals || [];
+      result.registrationFields =
+        (await getPatientRegistrationForm().catch(() => undefined))?.fields ??
+        [];
 
       return result;
     } catch (error) {
@@ -196,6 +204,7 @@ function RouteComponent() {
     prescriptionStatusCounts: initialRxStatusCounts,
     problems: initialProblems,
     problemsPagination: initialProblemsPag,
+    registrationFields,
   } = Route.useLoaderData();
   const params = Route.useParams();
   const navigate = Route.useNavigate();
@@ -463,6 +472,12 @@ function RouteComponent() {
           </CardContent>
         </Card>
       </div>
+
+      <EcuadorIdentityCard
+        patient={patient}
+        fields={registrationFields ?? []}
+        onSaved={() => router.invalidate()}
+      />
 
       <PatientVitalsCard vital={mostRecentVital} />
 

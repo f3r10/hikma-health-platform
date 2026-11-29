@@ -19,6 +19,12 @@ import {
   splitCheckboxValues,
 } from "@/lib/utils";
 import { baseFields } from "@/data/registration-form-base-fields";
+import {
+  ecuadorProfileEnabled,
+  formatPlace,
+  isDpaColumn,
+  mergeEcuadorRegistrationFields,
+} from "@hikmahealth/ecuador";
 import type { WithInputRules } from "@/models/form-rules";
 import { assertFieldRulesValid } from "@/models/form-rules";
 import type { LogicField, LogicPrimitiveKind } from "@/lib/form-rule-templates";
@@ -253,7 +259,10 @@ namespace PatientRegistrationForm {
           (f) => !existingBaseFieldIds.includes(f.id),
         );
 
-        form.fields = [...form.fields, ...missingBaseFields];
+        const withBaseFields = [...form.fields, ...missingBaseFields];
+        form.fields = ecuadorProfileEnabled()
+          ? mergeEcuadorRegistrationFields(withBaseFields)
+          : withBaseFields;
         form.fields.sort((a, b) => a.position - b.position);
         return form;
       });
@@ -315,6 +324,9 @@ namespace PatientRegistrationForm {
               ? String(val.date_value)
               : format(date, "yyyy-MM-dd");
           case "text":
+            if (isDpaColumn(field.column)) {
+              return formatPlace(val.string_value);
+            }
             return String(val.string_value);
           case "select":
             return String(val.string_value);

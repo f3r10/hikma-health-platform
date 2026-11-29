@@ -90,6 +90,11 @@ export type UpdatePatientInput = {
     photo_url: string | null;
     primary_clinic_id: string | null;
   }>;
+  additional_attributes?: Array<{
+    attribute_id: string;
+    attribute: string;
+    string_value?: string | null;
+  }>;
 };
 
 /**
