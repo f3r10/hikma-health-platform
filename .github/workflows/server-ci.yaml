@@ -13,6 +13,9 @@ on:
     branches:
       - next
       - v3
+      # Stacked PRs use this base until that branch merges and they are
+      # retargeted to v3. Drop this line once nothing targets it.
+      - cursor/server-deploy-baseline-f8b0
   push:
     branches:
       - next
