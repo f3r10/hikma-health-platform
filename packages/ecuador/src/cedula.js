@@ -44,7 +44,7 @@ function checkDigit(firstNine) {
   return (10 - (sum % 10)) % 10;
 }
 
-function validateCedula(input) {
+export function validateCedula(input) {
   const digits = digitsOf(input);
   if (!/^\d{10}$/.test(digits)) return { ok: false, code: "length" };
   if (!PROVINCE_CODES.has(digits.slice(0, 2))) {
@@ -61,7 +61,7 @@ function validateCedula(input) {
  * Build a synthetic cédula. `serial` is the six digits after the province
  * and third digit. Tests use this instead of any real person's number.
  */
-function generateCedula(options = {}) {
+export function generateCedula(options = {}) {
   const province = String(options.province ?? "17").padStart(2, "0");
   if (!PROVINCE_CODES.has(province)) {
     throw new Error(`Cannot generate a cédula for province ${province}`);
@@ -76,7 +76,7 @@ function generateCedula(options = {}) {
   return body + String(checkDigit(body));
 }
 
-function normalizeDocumentType(value) {
+export function normalizeDocumentType(value) {
   const stripped = String(value ?? "")
     .trim()
     .toLowerCase()
@@ -91,23 +91,15 @@ function normalizeDocumentType(value) {
 }
 
 /** Null when the value is not a cédula, including passports. */
-function identityDocumentError(documentType, number) {
+export function identityDocumentError(documentType, number) {
   if (normalizeDocumentType(documentType) !== "cedula") return null;
   const result = validateCedula(number);
   return result.ok ? null : result.code;
 }
 
-function identityDocumentMessage(documentType, number, language = "en") {
+export function identityDocumentMessage(documentType, number, language = "en") {
   const code = identityDocumentError(documentType, number);
   if (!code) return null;
   const table = MESSAGES[language] ?? MESSAGES.en;
   return table[code];
 }
-
-module.exports = {
-  validateCedula,
-  generateCedula,
-  normalizeDocumentType,
-  identityDocumentError,
-  identityDocumentMessage,
-};

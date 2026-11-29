@@ -6,7 +6,7 @@ module.exports = {
   transformIgnorePatterns: [
     // @xstate/store v4 and lucide-react-native v1 ship ESM-only dist bundles, so they
     // must be transformed rather than required raw.
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@noble/curves|@noble/hashes|@noble/ciphers|@scure/base|immer|use-immer|uuid|@nd/jsonlogic|@rescript/runtime|@xstate/store|lucide-react-native)",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@noble/curves|@noble/hashes|@noble/ciphers|@scure/base|immer|use-immer|uuid|@nd/jsonlogic|@rescript/runtime|@xstate/store|lucide-react-native|@hikmahealth/ecuador)",
   ],
   // jest-expo's default transform regex only matches .ts/.tsx/.js/.jsx, so
   // ReScript-emitted `.res.mjs` files (e.g. @hikmahealth/js-utils) fall

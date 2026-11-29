@@ -4,15 +4,15 @@
  * so other Hikma deployments keep the generic form.
  */
 
-const DOCUMENT_TYPE_COLUMN = "document_type";
-const CONTACT_PHONE_COLUMN = "contact_phone";
-const BIRTH_PLACE_COLUMN = "ecuador_dpa_birth";
-const RESIDENCE_PLACE_COLUMN = "ecuador_dpa_residence";
+export const DOCUMENT_TYPE_COLUMN = "document_type";
+export const CONTACT_PHONE_COLUMN = "contact_phone";
+export const BIRTH_PLACE_COLUMN = "ecuador_dpa_birth";
+export const RESIDENCE_PLACE_COLUMN = "ecuador_dpa_residence";
 
-const DOCUMENT_TYPE_FIELD_ID = "c0ec0001-ec0a-4000-8000-000000000001";
-const CONTACT_PHONE_FIELD_ID = "c0ec0002-ec0a-4000-8000-000000000002";
-const BIRTH_PLACE_FIELD_ID = "c0ec0003-ec0a-4000-8000-000000000003";
-const RESIDENCE_PLACE_FIELD_ID = "c0ec0004-ec0a-4000-8000-000000000004";
+export const DOCUMENT_TYPE_FIELD_ID = "c0ec0001-ec0a-4000-8000-000000000001";
+export const CONTACT_PHONE_FIELD_ID = "c0ec0002-ec0a-4000-8000-000000000002";
+export const BIRTH_PLACE_FIELD_ID = "c0ec0003-ec0a-4000-8000-000000000003";
+export const RESIDENCE_PLACE_FIELD_ID = "c0ec0004-ec0a-4000-8000-000000000004";
 
 const DPA_COLUMNS = new Set([BIRTH_PLACE_COLUMN, RESIDENCE_PLACE_COLUMN]);
 
@@ -30,7 +30,7 @@ function field(partial) {
   };
 }
 
-function ecuadorRegistrationFields() {
+export function ecuadorRegistrationFields() {
   return [
     field({
       id: DOCUMENT_TYPE_FIELD_ID,
@@ -84,7 +84,7 @@ function ecuadorRegistrationFields() {
   ];
 }
 
-function mergeEcuadorRegistrationFields(fields) {
+export function mergeEcuadorRegistrationFields(fields) {
   const list = Array.isArray(fields) ? fields : [];
   const present = new Set(list.map((item) => item.id));
   const merged = list.map((item) => {
@@ -111,7 +111,7 @@ function mergeEcuadorRegistrationFields(fields) {
   return merged.sort((a, b) => a.position - b.position);
 }
 
-function ecuadorProfileEnabled() {
+export function ecuadorProfileEnabled() {
   const value =
     typeof process !== "undefined" && process.env
       ? process.env.HIKMA_ECUADOR_PROFILE
@@ -119,11 +119,11 @@ function ecuadorProfileEnabled() {
   return value === "1" || value === "true";
 }
 
-function isDpaColumn(column) {
+export function isDpaColumn(column) {
   return typeof column === "string" && DPA_COLUMNS.has(column);
 }
 
-function isDocumentTypeAttribute(attribute) {
+export function isDocumentTypeAttribute(attribute) {
   if (!attribute) return false;
   return (
     attribute.attribute === DOCUMENT_TYPE_COLUMN ||
@@ -131,7 +131,7 @@ function isDocumentTypeAttribute(attribute) {
   );
 }
 
-function documentTypeFromRows(rows, patientId) {
+export function documentTypeFromRows(rows, patientId) {
   if (!Array.isArray(rows)) return undefined;
   for (const row of rows) {
     if (!row || row.patient_id !== patientId) continue;
@@ -140,20 +140,3 @@ function documentTypeFromRows(rows, patientId) {
   }
   return undefined;
 }
-
-module.exports = {
-  DOCUMENT_TYPE_COLUMN,
-  CONTACT_PHONE_COLUMN,
-  BIRTH_PLACE_COLUMN,
-  RESIDENCE_PLACE_COLUMN,
-  DOCUMENT_TYPE_FIELD_ID,
-  CONTACT_PHONE_FIELD_ID,
-  BIRTH_PLACE_FIELD_ID,
-  RESIDENCE_PLACE_FIELD_ID,
-  ecuadorRegistrationFields,
-  mergeEcuadorRegistrationFields,
-  ecuadorProfileEnabled,
-  isDpaColumn,
-  isDocumentTypeAttribute,
-  documentTypeFromRows,
-};
