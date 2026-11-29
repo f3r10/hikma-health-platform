@@ -253,6 +253,45 @@ Run E2E tests:
 pnpm test:maestro
 ```
 
+## Android test APK (GitHub Actions)
+
+The fork `f3r10/hikma-health-platform` can build an installable Android APK on GitHub-hosted runners. No Expo account, no EAS, and no Android Studio. The workflow is `.github/workflows/mobile-android-apk.yaml`, and it runs only in that repository.
+
+The APK is a release build. The JavaScript bundle is inside it, so the phone does not need a Metro server. It is signed with a throwaway keystore the job generates (certificate subject `Hikma CI Test Only`). That key is for sideloading a test build. It is not a Play Store key, and a new one is created on every run. Do not ship this APK to clinics.
+
+GitHub shows **Run workflow** only after this file is on the default branch (`v3`). Until then, a pull request that changes the workflow file also starts the build. That extra trigger is limited to `.github/workflows/mobile-android-apk.yaml`.
+
+### Run the workflow
+
+1. On GitHub, open this repository → **Actions** → **Mobile Android APK**.
+2. Click **Run workflow**.
+3. Leave **Use workflow from** on `v3` once the workflow is on that branch. That dropdown picks which copy of the workflow file runs.
+4. Set **ref** to the branch, tag, or full commit SHA to compile. The default is `v3`. To build an in-progress branch, enter its name.
+5. Run the workflow and wait for it to finish. A cold build compiles the native app.
+6. Open the finished run → **Artifacts** → download `hikma-health-android-apk`.
+7. Unzip it. The APK is named `hikma-health-<version>-arm64-ci-test.apk`.
+
+### Install on a phone
+
+The Pixel 8 series is `arm64-v8a`. This workflow builds that ABI only.
+
+On the phone: copy the APK over (USB, or download the artifact zip in the phone browser and unzip it). If Android blocks the install, enable **Install unknown apps** for the app doing the install (Files or Chrome): Settings → Apps → that app → Install unknown apps. Then tap the APK.
+
+From a computer, with USB debugging on:
+
+```bash
+adb install -r path/to/hikma-health-*-arm64-ci-test.apk
+```
+
+`-r` replaces an app signed with the same key. It does not replace a different signature.
+
+### Caveats
+
+- Test-only signing. The private key is discarded when the job ends.
+- Installing over an app signed with a different key fails. Uninstall first, then install. That includes a Play Store or other release build, and it includes an APK from an earlier run of this workflow (each run has a new key). Uninstalling deletes the app's local data.
+- This build does not check Expo's update server, does not upload Sentry source maps, and does not need a Google services file.
+- No server URL or patient data is baked in. Pair the app with a server on your own network after install.
+
 ## EAS Build & Deploy
 
 This project uses Expo Application Services (EAS) for building and deploying:
