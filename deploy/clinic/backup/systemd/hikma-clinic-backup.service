@@ -1,0 +1,13 @@
+[Unit]
+Description=Hikma clinic database backup
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@HIKMA_ROOT@
+EnvironmentFile=@ENV_FILE@
+ExecStart=@HIKMA_ROOT@/deploy/clinic/backup/backup.sh
+TimeoutStartSec=6h
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
