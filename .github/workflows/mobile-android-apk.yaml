@@ -216,15 +216,24 @@ jobs:
         run: |
           set -euo pipefail
           props="apps/mobile/android/gradle.properties"
+          # Prebuild's gradle.properties sometimes has no trailing newline.
+          # Appending then glues the next key onto the previous value.
+          if [ -s "$props" ] && [ -n "$(tail -c1 "$props")" ]; then
+            echo >> "$props"
+          fi
           if grep -q '^reactNativeArchitectures=' "$props"; then
             sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/' "$props"
           else
             echo 'reactNativeArchitectures=arm64-v8a' >> "$props"
           fi
+          # 512m Metaspace is what withLargeHeap / the Expo template write.
+          # On this project the Gradle 9 daemon exhausts it during
+          # assembleRelease and then stops making progress. 1024m is the
+          # smallest bump that leaves heap room on a 7–16 GB runner.
           if grep -q '^org.gradle.jvmargs=' "$props"; then
-            sed -i 's|^org.gradle.jvmargs=.*|org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8|' "$props"
+            sed -i 's|^org.gradle.jvmargs=.*|org.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8|' "$props"
           else
-            echo 'org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8' >> "$props"
+            echo 'org.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8' >> "$props"
           fi
           if grep -q '^kotlin.daemon.jvmargs=' "$props"; then
             sed -i 's|^kotlin.daemon.jvmargs=.*|kotlin.daemon.jvmargs=-Xmx1024m|' "$props"
@@ -236,8 +245,16 @@ jobs:
           else
             echo 'org.gradle.workers.max=2' >> "$props"
           fi
+          # assembleRelease depends on lintVital*. On the first full run that
+          # task failed for react-native-community_netinfo and the daemon
+          # never exited. A sideload APK does not need Play lint.
+          if grep -q '^android.lint.checkReleaseBuilds=' "$props"; then
+            sed -i 's/^android.lint.checkReleaseBuilds=.*/android.lint.checkReleaseBuilds=false/' "$props"
+          else
+            echo 'android.lint.checkReleaseBuilds=false' >> "$props"
+          fi
           echo "--- gradle.properties (arch / memory) ---"
-          grep -E '^(reactNativeArchitectures|org.gradle.jvmargs|kotlin.daemon.jvmargs|org.gradle.workers.max)=' "$props"
+          grep -E '^(reactNativeArchitectures|org.gradle.jvmargs|kotlin.daemon.jvmargs|org.gradle.workers.max|android.lint.checkReleaseBuilds)=' "$props"
 
           # Expo's release build type signs with signingConfigs.debug. Replace
           # the generated debug keystore with one this job creates. Password
@@ -289,7 +306,21 @@ jobs:
           set -euo pipefail
           start=$(date +%s)
           chmod +x ./gradlew
+          # Second line of defense if AGP ignores the gradle.properties flag
+          # and still schedules lintVital* (it did enough work to stall the
+          # job until timeout).
+          printf '%s\n' \
+            'gradle.projectsEvaluated {' \
+            '    rootProject.allprojects { project ->' \
+            '        project.tasks.configureEach { task ->' \
+            '            if (task.name.toLowerCase().contains("lintvital")) {' \
+            '                task.enabled = false' \
+            '            }' \
+            '        }' \
+            '    }' \
+            '}' > ci-skip-lint.gradle
           ./gradlew :app:assembleRelease \
+            -I ci-skip-lint.gradle \
             -PreactNativeArchitectures=arm64-v8a \
             --max-workers=2 \
             --no-daemon \
