@@ -5,14 +5,23 @@ spec:
       environment_slug: node-js
       # Install must include the workspace root (`.`). `server:build` and
       # `server:start` call `just` and `dotenvx`, which are root
-      # devDependencies and are omitted by a server-only filter. The Vite
-      # build asks Node for a 5GB heap, so the instance below is 8GB.
+      # devDependencies and are omitted by a server-only filter.
       # pnpm 12 reinstalls the workspace before `pnpm run` when node_modules
       # does not match the full lockfile. The flag on the commands skips that.
+      #
+      # Smallest current shared container with about 2 GiB RAM:
+      # apps-s-1vcpu-2gb is 1 shared vCPU, 2 GiB, $25/month
+      # (https://docs.digitalocean.com/products/app-platform/details/pricing/).
+      # No App Platform size is both ~2 GiB and $12-15/month. The $12 match
+      # is a Basic Droplet (2 GiB, 1 vCPU, $12/month), which can run the
+      # built image. `vite build` requests a 5 GiB heap
+      # (`--max-old-space-size=5120`) and is killed on this container.
+      # Build the image on a larger machine. Start and migrations do not
+      # set that heap, so no runtime NODE_OPTIONS cap is set.
       build_command: NODE_ENV=development pnpm install --frozen-lockfile --filter "hikma-health-server..." --filter "." && pnpm_config_verify_deps_before_run=false NODE_ENV=production pnpm run server:build
       run_command: pnpm_config_verify_deps_before_run=false pnpm run server:start
       instance_count: 1
-      instance_size_slug: apps-d-2vcpu-8gb
+      instance_size_slug: apps-s-1vcpu-2gb
       http_port: 8080
       health_check:
         http_path: /rpc/heartbeat

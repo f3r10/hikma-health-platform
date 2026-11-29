@@ -12,6 +12,12 @@
 # A failed migration aborts boot. The process listens on $PORT (default 3000)
 # and on 0.0.0.0 so the port publish reaches it.
 #
+# Start does not set a Node heap. `--max-old-space-size=5120` is only the
+# `vite build` script in apps/server/package.json. Migrations are SQL.
+# A 2 GiB host can boot this image. Building the image still runs Vite
+# and needs more than 2 GiB (or swap). No runtime NODE_OPTIONS cap: Node
+# sizes its heap from the container limit, and a 5 GiB cap would not fit.
+#
 # `pnpm run` on pnpm 12 reinstalls the workspace when node_modules does not
 # match the full lockfile. This image installs only the server closure and
 # then deletes the other apps, so that check would try to reach the registry
