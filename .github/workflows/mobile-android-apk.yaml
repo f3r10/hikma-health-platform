@@ -260,15 +260,27 @@ jobs:
             exit 1
           fi
 
-      # Native compiles plus the JS bundle exceed the runner's RAM even after
-      # the heap cut above. Swap keeps the job from being OOM-killed.
+      # Native compiles plus the JS bundle can exceed the runner's RAM even
+      # after the heap cut above. ubuntu-latest already swaps on /swapfile
+      # (fallocate there fails with "Text file busy"), so any extra file has
+      # to use another path. Failure to add more is not fatal: the build
+      # continues with the swap the image already has.
       - name: Add swap
         run: |
           set -euo pipefail
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          echo "swap before:"
+          swapon --show || true
+          free -h
+          swapfile=/mnt/hikma-apk.swap
+          if sudo fallocate -l 8G "$swapfile"; then
+            sudo chmod 600 "$swapfile"
+            sudo mkswap "$swapfile"
+            sudo swapon "$swapfile"
+          else
+            echo "Could not add extra swap at $swapfile. Continuing."
+          fi
+          echo "swap after:"
+          swapon --show || true
           free -h
 
       - name: Assemble release APK
