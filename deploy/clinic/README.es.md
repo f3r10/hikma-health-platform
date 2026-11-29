@@ -103,12 +103,14 @@ El programa no tiene una luz propia. La luz de encendido de la computadora solo 
 
 La computadora de la brigada no construye la imagen. Construirla pide unos 5 GiB de memoria para Node (`--max-old-space-size=5120` en `apps/server/package.json`) y el código fuente. Hágala en otra máquina y llévela en el USB.
 
+Esta carpeta no es `deploy/droplet/`. Esa otra es la computadora de pago en la nube y usa el puerto 8080. Aquí el puerto es 3000.
+
 En la máquina que tiene el código y memoria libre:
 
 ```sh
 docker pull postgres:16
 docker compose -f deploy/clinic/compose.yaml build
-docker save postgres:16 hikma-health-server:clinic -o clinic-images.tar
+docker save postgres:16 ghcr.io/f3r10/hikma-health-server:latest -o clinic-images.tar
 ```
 
 Copie `clinic-images.tar` al USB. En la mini-PC:
@@ -117,19 +119,19 @@ Copie `clinic-images.tar` al USB. En la mini-PC:
 docker load -i /ruta/del/usb/clinic-images.tar
 ```
 
-`docker load` deja las dos imágenes: `postgres:16` y `hikma-health-server:clinic`.
+`docker load` deja las dos imágenes: `postgres:16` y `ghcr.io/f3r10/hikma-health-server:latest`.
 
-Cuando haya internet y la fundación haya publicado la imagen, en lugar del archivo se puede traer así:
+Cuando esa máquina tiene internet, puede traer la imagen publicada en lugar del archivo:
 
 ```sh
 docker pull postgres:16
-docker pull ghcr.io/f3r10/hikma-health-server:clinic
+docker pull ghcr.io/f3r10/hikma-health-server:latest
 ```
 
-Este repositorio todavía no publica esa imagen en ghcr. Si `docker pull` de ghcr falla, use el archivo del USB. Si la etiqueta descargada es otra, escríbala en `.env`:
+Ese nombre lo escribe `.github/workflows/server-image.yaml`. El flujo es manual, solo en este repositorio, y todavía no se ha ejecutado. El paquete queda privado hasta que alguien lo haga público. Si `docker pull` falla, use el archivo del USB. Si cargó la etiqueta del commit (`ghcr.io/f3r10/hikma-health-server:<sha>`), escríbala en `.env`:
 
 ```sh
-HIKMA_SERVER_IMAGE=ghcr.io/f3r10/hikma-health-server:clinic
+HIKMA_SERVER_IMAGE=ghcr.io/f3r10/hikma-health-server:latest
 ```
 
 Luego `./start.sh`. Ese script no construye y no intenta descargar.
