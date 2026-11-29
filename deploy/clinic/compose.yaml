@@ -10,10 +10,15 @@
 # machine with the repo and about 5 GiB free for the Node heap
 # (apps/server/package.json sets --max-old-space-size=5120).
 #
-# `image` is the tag that is run. Override it with HIKMA_SERVER_IMAGE when the
-# loaded or pulled tag is different. `build` is how a developer produces that
-# image from apps/server/Dockerfile. The Dockerfile already migrates on start;
+# `image` is the tag that is run. The default is the name published by
+# .github/workflows/server-image.yaml. Override it with HIKMA_SERVER_IMAGE
+# when `docker load` or `docker pull` used a different tag (for example a
+# git-sha tag). `build` produces that same tag from apps/server/Dockerfile
+# on a machine that has the source. The Dockerfile already migrates on start;
 # this file does not replace the image command.
+#
+# This is the offline clinic, not deploy/droplet/compose.yaml. That file is
+# the $12 cloud Droplet: port 8080, volume pgdata, no build key.
 
 name: hikma-clinic
 
@@ -42,7 +47,7 @@ services:
         max-file: "3"
 
   server:
-    image: ${HIKMA_SERVER_IMAGE:-hikma-health-server:clinic}
+    image: ${HIKMA_SERVER_IMAGE:-ghcr.io/f3r10/hikma-health-server:latest}
     pull_policy: never
     build:
       context: ../..

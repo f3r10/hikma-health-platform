@@ -102,12 +102,14 @@ The program has no status light of its own. The computer's power light only mean
 
 The brigade computer does not build the image. The build asks Node for about 5 GiB (`--max-old-space-size=5120` in `apps/server/package.json`) and needs the source tree. Build on another machine and carry the file on a USB stick.
 
+This folder is not `deploy/droplet/`. That one is the paid cloud computer and uses port 8080. This clinic uses port 3000.
+
 On the machine that has the source code and free memory:
 
 ```sh
 docker pull postgres:16
 docker compose -f deploy/clinic/compose.yaml build
-docker save postgres:16 hikma-health-server:clinic -o clinic-images.tar
+docker save postgres:16 ghcr.io/f3r10/hikma-health-server:latest -o clinic-images.tar
 ```
 
 Copy `clinic-images.tar` to the USB stick. On the mini-PC:
@@ -116,19 +118,19 @@ Copy `clinic-images.tar` to the USB stick. On the mini-PC:
 docker load -i /path/to/usb/clinic-images.tar
 ```
 
-`docker load` restores both images: `postgres:16` and `hikma-health-server:clinic`.
+`docker load` restores both images: `postgres:16` and `ghcr.io/f3r10/hikma-health-server:latest`.
 
-When the computer is online and the foundation has published the image, you can pull it instead of using the file:
+When that machine is online, you can pull the published image instead of using the file:
 
 ```sh
 docker pull postgres:16
-docker pull ghcr.io/f3r10/hikma-health-server:clinic
+docker pull ghcr.io/f3r10/hikma-health-server:latest
 ```
 
-This repository does not publish that ghcr image yet. If the ghcr pull fails, use the USB file. If the loaded tag is different, set it in `.env`:
+That name is what `.github/workflows/server-image.yaml` pushes. The workflow is manual, only on this repository, and it has not been run. The package stays private until someone makes it public. If `docker pull` fails, use the USB file. If you loaded the commit tag (`ghcr.io/f3r10/hikma-health-server:<sha>`), set it in `.env`:
 
 ```sh
-HIKMA_SERVER_IMAGE=ghcr.io/f3r10/hikma-health-server:clinic
+HIKMA_SERVER_IMAGE=ghcr.io/f3r10/hikma-health-server:latest
 ```
 
 Then run `./start.sh`. That script does not build and does not pull.
