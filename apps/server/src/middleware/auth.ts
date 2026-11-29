@@ -1,5 +1,5 @@
 import { createMiddleware } from "@tanstack/react-start";
-import { deleteCookie } from "@tanstack/react-start/server";
+import { clearSessionCookie } from "@/lib/auth/session-cookie";
 import { getCookieToken } from "@/lib/auth/request";
 import Token from "@/models/token";
 import { Option, pipe } from "effect";
@@ -21,7 +21,7 @@ export const superAdminMiddleware = createMiddleware({
   const caller = await Token.getUser(token);
 
   if (Option.isNone(caller)) {
-    deleteCookie("token");
+    clearSessionCookie();
   }
 
   const role = Option.map(caller, (c) => c.role);
@@ -56,7 +56,7 @@ export const adminMiddleware = createMiddleware({
   const caller = await Token.getUser(token);
 
   if (Option.isNone(caller)) {
-    deleteCookie("token");
+    clearSessionCookie();
   }
 
   const role = Option.map(caller, (c) => c.role);
@@ -102,7 +102,7 @@ export const authMiddleware = createMiddleware({ type: "function" })
 
     const isAuthorized = Option.match(caller, {
       onNone: () => {
-        deleteCookie("token");
+        clearSessionCookie();
         return false;
       },
       onSome: (caller) => {
@@ -145,7 +145,7 @@ export const capabilitiesMiddleware = createMiddleware({
   const caller = await Token.getUser(token);
   const capabilities = Option.match(caller, {
     onNone: () => {
-      deleteCookie("token");
+      clearSessionCookie();
       return [] as (typeof User.CapabilitySchema.Type)[];
     },
     onSome: (caller) => User.ROLE_CAPABILITIES[caller.role] || [],
@@ -180,7 +180,7 @@ export const permissionsMiddleware = createMiddleware({
       const caller = await Token.getUser(token);
       const permissionsArray = await Option.match(caller, {
         onNone: async () => {
-          deleteCookie("token");
+          clearSessionCookie();
           return [] as UserClinicPermissions.EncodedT[];
         },
         onSome: async (caller) => {

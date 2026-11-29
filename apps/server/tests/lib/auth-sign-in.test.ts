@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -29,6 +29,7 @@ vi.mock("@/lib/auth/sign-in-audit", async (importOriginal) => ({
 }));
 
 const { attemptSignIn } = await import("../../src/lib/auth/sign-in");
+const { sessionCookieSecure } = await import("../../src/lib/auth/session-cookie");
 
 // The limiters are module singletons keyed on client IP (and email), so every
 // test uses its own IP rather than trying to reset shared state between runs.
@@ -105,6 +106,45 @@ describe("attemptSignIn", () => {
     expect(name).toBe("token");
     expect(value).toBe("tok-cookie");
     expect(opts).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
+    expect(opts.secure).toBe(sessionCookieSecure());
+    expect(opts.expires).toBeInstanceOf(Date);
+  });
+
+  describe("COOKIE_SECURE", () => {
+    let previous: string | undefined;
+
+    beforeEach(() => {
+      previous = process.env.COOKIE_SECURE;
+    });
+
+    afterEach(() => {
+      if (previous === undefined) delete process.env.COOKIE_SECURE;
+      else process.env.COOKIE_SECURE = previous;
+    });
+
+    const cookieSecure = async () => {
+      signIn.mockResolvedValue({
+        user: { id: "u3", clinic_id: null, hashed_password: "x" },
+        token: "tok-cookie",
+      });
+      await attemptSignIn(requestFrom(credentials));
+      return setCookie.mock.calls[0][2].secure as boolean;
+    };
+
+    it("marks the cookie Secure when COOKIE_SECURE=true", async () => {
+      process.env.COOKIE_SECURE = "true";
+      expect(await cookieSecure()).toBe(true);
+    });
+
+    it("leaves the cookie non-Secure when COOKIE_SECURE=false", async () => {
+      process.env.COOKIE_SECURE = "false";
+      expect(await cookieSecure()).toBe(false);
+    });
+
+    it("keeps the dev-or-production default when COOKIE_SECURE is unset", async () => {
+      delete process.env.COOKIE_SECURE;
+      expect(await cookieSecure()).toBe(import.meta.env.DEV ? false : true);
+    });
   });
 
   it("reports invalid rather than leaking why the credentials failed", async () => {
