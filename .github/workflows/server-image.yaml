@@ -29,7 +29,9 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build -f apps/server/Dockerfile \
+          # GHCR rejects the default BuildKit SLSA provenance attestation.
+          docker build --provenance=false --sbom=false \
+            -f apps/server/Dockerfile \
             -t "ghcr.io/f3r10/hikma-health-server:${GITHUB_SHA}" \
             -t ghcr.io/f3r10/hikma-health-server:latest \
             .
