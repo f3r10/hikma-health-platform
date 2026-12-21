@@ -3,8 +3,11 @@ name: Publish server image
 # TEST ONLY. Throwaway preview of PR #1's server image.
 # Do not merge this workflow onto v3.
 #
-# Triggers on a pull request to v3 that touches this file, and on
-# workflow_dispatch. Pushes pr1-test tags and never :latest.
+# The first pull_request run built apps/server/Dockerfile successfully, then
+# `docker push` failed with `error from registry: denied`. GHCR kept only an
+# untagged SLSA provenance attestation. This retry builds the same Dockerfile
+# with provenance and SBOM disabled. If that push is still denied, the job
+# uploads a `docker save | gzip` artifact instead of using any extra secret.
 #
 # ubuntu-latest on a public repository has 16 GB RAM
 # (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
@@ -20,6 +23,7 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: write
 
 jobs:
   image:
@@ -30,6 +34,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build and push
+        id: image
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -37,16 +42,45 @@ jobs:
           echo "GITHUB_SHA=${GITHUB_SHA}"
           echo "GITHUB_REF=${GITHUB_REF}"
           echo "head_sha=${{ github.event.pull_request.head.sha }}"
+          docker buildx version
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build -f apps/server/Dockerfile \
-            -t "ghcr.io/f3r10/hikma-health-server:pr1-test-${GITHUB_SHA::7}" \
-            -t ghcr.io/f3r10/hikma-health-server:pr1-test \
+          SHORT_TAG="ghcr.io/f3r10/hikma-health-server:pr1-test-${GITHUB_SHA::7}"
+          MOVING_TAG="ghcr.io/f3r10/hikma-health-server:pr1-test"
+          docker buildx build --provenance=false --sbom=false --load \
+            -f apps/server/Dockerfile \
+            -t "$SHORT_TAG" \
+            -t "$MOVING_TAG" \
             .
-          docker push "ghcr.io/f3r10/hikma-health-server:pr1-test-${GITHUB_SHA::7}"
-          docker push ghcr.io/f3r10/hikma-health-server:pr1-test
-          echo "Pushed image digest:"
-          docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/f3r10/hikma-health-server:pr1-test
-          echo "All RepoDigests:"
-          docker inspect --format='{{json .RepoDigests}}' ghcr.io/f3r10/hikma-health-server:pr1-test
           echo "Image size and architecture:"
-          docker image inspect --format 'uncompressed_bytes={{.Size}} architecture={{.Architecture}} os={{.Os}} variant={{.Variant}}' ghcr.io/f3r10/hikma-health-server:pr1-test
+          docker image inspect --format 'uncompressed_bytes={{.Size}} architecture={{.Architecture}} os={{.Os}} variant={{.Variant}} id={{.Id}}' "$MOVING_TAG"
+          set +e
+          docker push "$SHORT_TAG"
+          push_short=$?
+          docker push "$MOVING_TAG"
+          push_moving=$?
+          set -e
+          if [ "$push_short" -eq 0 ] && [ "$push_moving" -eq 0 ]; then
+            echo "Pushed image digest:"
+            docker inspect --format='{{index .RepoDigests 0}}' "$MOVING_TAG"
+            echo "All RepoDigests:"
+            docker inspect --format='{{json .RepoDigests}}' "$MOVING_TAG"
+            echo "push_ok=true" >> "$GITHUB_OUTPUT"
+            echo "RESULT push_ok=true"
+          else
+            echo "GHCR push failed (short=$push_short moving=$push_moving). Saving docker image artifact."
+            mkdir -p /tmp/image
+            docker save "$MOVING_TAG" "$SHORT_TAG" | gzip -1 > /tmp/image/hikma-health-server-pr1-test.tar.gz
+            ls -lh /tmp/image/hikma-health-server-pr1-test.tar.gz
+            gzip -l /tmp/image/hikma-health-server-pr1-test.tar.gz
+            echo "push_ok=false" >> "$GITHUB_OUTPUT"
+            echo "RESULT push_ok=false"
+          fi
+
+      - name: Upload image artifact
+        if: steps.image.outputs.push_ok != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hikma-health-server-pr1-test
+          path: /tmp/image/hikma-health-server-pr1-test.tar.gz
+          if-no-files-found: error
+          retention-days: 14
