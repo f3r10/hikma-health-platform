@@ -52,7 +52,7 @@ jobs:
             -t "$MOVING_TAG" \
             .
           echo "Image size and architecture:"
-          docker image inspect --format 'uncompressed_bytes={{.Size}} architecture={{.Architecture}} os={{.Os}} variant={{.Variant}} id={{.Id}}' "$MOVING_TAG"
+          docker image inspect --format 'uncompressed_bytes={{.Size}} architecture={{.Architecture}} os={{.Os}} id={{.Id}}' "$MOVING_TAG"
           set +e
           docker push "$SHORT_TAG"
           push_short=$?
