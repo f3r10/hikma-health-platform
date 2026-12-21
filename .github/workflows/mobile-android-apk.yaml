@@ -7,6 +7,7 @@ name: Mobile Android APK
 # GitHub only lists workflow_dispatch once this file is on the default branch.
 # The pull_request trigger is limited to this file so a PR that adds or edits
 # the workflow can still produce an APK. It does not build on other PRs.
+# Comment-only touch on 2026-12-21 to rebuild the test APK after the 14-day artifact expired.
 #
 # `ref` is what gets compiled. "Use workflow from" only selects which copy of
 # this file runs. After this lands on v3, run it from v3 and set ref to the
