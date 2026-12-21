@@ -5,7 +5,8 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import User from "@/models/user";
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie, deleteCookie } from "@tanstack/react-start/server";
+import { getCookie } from "@tanstack/react-start/server";
+import { clearSessionCookie } from "@/lib/auth/session-cookie";
 import Token from "@/models/token";
 
 import { Option } from "effect";
@@ -19,13 +20,13 @@ const checkToken = createServerFn({ method: "GET" }).handler(async () => {
   const token = Option.fromNullable(getCookie("token"));
   return Option.match(token, {
     onNone: () => {
-      deleteCookie("token");
+      clearSessionCookie();
       return { isValid: false, setupRequired: false };
     },
     onSome: async (t) => {
       const user = await Token.getUser(t);
       const isValid = Option.isSome(user);
-      if (!isValid) deleteCookie("token");
+      if (!isValid) clearSessionCookie();
       return { isValid, setupRequired: false };
     },
   });

@@ -20,6 +20,10 @@ import { minutesToMilliseconds } from "date-fns";
 import { Logger } from "@hikmahealth/js-utils";
 import User from "@/models/user";
 import Clinic from "@/models/clinic";
+import {
+  SESSION_COOKIE_NAME,
+  sessionCookieAttributes,
+} from "@/lib/auth/session-cookie";
 import { createRateLimiter, emailAccountKey } from "@/lib/rate-limiter";
 import {
   type SignInChannel,
@@ -119,15 +123,8 @@ export async function attemptSignIn(
 
     const clinic = user.clinic_id ? await Clinic.getById(user.clinic_id) : null;
 
-    setCookie("token", token, {
-      httpOnly: true,
-      secure: import.meta.env.DEV ? false : true,
-      // "lax" (not "strict") so the cookie is sent on top-level navigations
-      // into the app (refresh, bookmarks, external links). Under "strict" the
-      // SSR auth guard sees no token on these loads and bounces the user to
-      // the login screen.
-      sameSite: "lax",
-      path: "/",
+    setCookie(SESSION_COOKIE_NAME, token, {
+      ...sessionCookieAttributes(),
       expires: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
 

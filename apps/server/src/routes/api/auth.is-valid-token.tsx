@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getCookie, deleteCookie } from "@tanstack/react-start/server";
+import { getCookie } from "@tanstack/react-start/server";
+import { clearSessionCookie } from "@/lib/auth/session-cookie";
 import Token from "@/models/token";
 import { Option } from "effect";
 import { getCookieToken } from "@/lib/auth/request";
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/api/auth/is-valid-token")({
         return Option.match(token, {
           onNone: () => {
             Logger.log("No token found, deleting cookie");
-            deleteCookie("token");
+            clearSessionCookie();
             return new Response(JSON.stringify({ isValid: false }), {
               headers: {
                 "Content-Type": "application/json",
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/api/auth/is-valid-token")({
             const isValid = Option.isSome(user);
             if (!isValid) {
               Logger.log("Invalid token, deleting cookie");
-              deleteCookie("token");
+              clearSessionCookie();
             }
             return new Response(JSON.stringify({ isValid }), {
               headers: {
