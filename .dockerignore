@@ -38,3 +38,10 @@ README.md
 .moon/cache
 
 .ropenproject
+
+# Rebuilt inside the image. Host outputs must not be copied in.
+**/.output
+**/.nitro
+**/.tanstack
+**/coverage
+**/.expo

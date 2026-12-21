@@ -1,3 +1,6 @@
+# OPTIONAL. Not the recommended host.
+# Web plan 1c-2g is 1 CPU, 2 GB, $25/month (https://render.com/pricing).
+# The $12 path is a DigitalOcean Basic Droplet. See deploy/droplet/README.md.
 services:
   # - type: web
   #   name: 'hikma-health-admin'
@@ -15,11 +18,28 @@ services:
   - type: web
     name: "hikma-health-server"
     runtime: node
-    # Uncomment if you want to deploy to the free tier first.
-    # NOTE: free tier has degraded performance making it unusable in real world settings
-    # plan: free
-    buildCommand: pnpm install --filter "hikma-health-server..." && pnpm run server:build
-    startCommand: pnpm run server:start
+    # Smallest current web plan with about 2 GB RAM: 1c-2g is 1 CPU, 2 GB,
+    # $25/month (https://render.com/pricing). The blueprint field accepts
+    # this plan id (https://render.com/docs/blueprint-spec). Legacy name
+    # `standard` is the same plan (https://render.com/docs/compute-plans).
+    # Nothing on Render is ~2 GB at $12-15/month. The next smaller web plan
+    # is 0.5c-512mb at $7/month (512 MB).
+    # `vite build` requests a 5 GB heap (`--max-old-space-size=5120`) and
+    # is killed on this instance. Build the Docker image on a larger
+    # machine and run that image here. Start and migrations do not set
+    # that heap, so no runtime NODE_OPTIONS cap is set.
+    plan: 1c-2g
+    # Install must include the workspace root (`.`). `server:build` and
+    # `server:start` call `just` and `dotenvx`, which are root devDependencies
+    # and are omitted by a server-only filter. NODE_ENV=production (set below)
+    # would also make pnpm skip those devDependencies, so the install forces
+    # development and the Vite build forces production.
+    # pnpm 12 runs `pnpm install` before every `pnpm run` when node_modules
+    # does not match the full lockfile. A filtered install does not, so that
+    # check is disabled or boot/build would reinstall the whole workspace.
+    buildCommand: NODE_ENV=development pnpm install --frozen-lockfile --filter "hikma-health-server..." --filter "." && pnpm_config_verify_deps_before_run=false NODE_ENV=production pnpm run server:build
+    startCommand: pnpm_config_verify_deps_before_run=false pnpm run server:start
+    healthCheckPath: /rpc/heartbeat
     buildFilter:
       ignoredPaths:
         - apps/mobile/**
@@ -27,12 +47,18 @@ services:
         - apps/local-hub/**
         - crates/** # Igore any rust crates to avoid building them in render instances
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: DATABASE_URL
         fromDatabase:
           name: hikma-health-db
           property: connectionString
-      - key: DATABASE_SSL_OPTIONS
-        value: '{"rejectUnauthorized":false}'
+      # database/config.ts ignores DATABASE_SSL_OPTIONS. `require` matches the
+      # old rejectUnauthorized:false behavior (encrypt, do not verify the
+      # certificate). For HIPAA-verified TLS set DB_SSLMODE=verify-full and
+      # DATABASE_CA_CERT to the provider CA. See apps/server/README.md.
+      - key: DB_SSLMODE
+        value: require
       # Unlocks the first-run /setup page; copy it from the Environment tab.
       # Ignored once setup is complete.
       - key: SETUP_TOKEN
