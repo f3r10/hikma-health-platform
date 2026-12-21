@@ -44,9 +44,18 @@ describe("rpc/qrParser", () => {
     expect(parseQRCode('{"type":"sync_hub","url":""}')).toBeNull() // empty url
   })
 
-  it("rejects http:// URLs for cloud (HTTPS required)", () => {
+  it("accepts a private-network http URL as a cloud peer", () => {
     const result = parseQRCode("http://192.168.1.100:8080")
-    expect(result).toBeNull()
+    expect(result).toEqual({ type: "cloud", url: "http://192.168.1.100:8080" })
+    expect(isCloudQR(result!)).toBe(true)
+    expect(isHubQR(result!)).toBe(false)
+  })
+
+  it("rejects a public http URL", () => {
+    expect(parseQRCode("http://example.com")).toBeNull()
+    expect(parseQRCode("http://8.8.8.8")).toBeNull()
+    expect(parseQRCode("http://192.168.1.10.evil.com")).toBeNull()
+    expect(parseQRCode("http://192.168.1.10@evil.com")).toBeNull()
   })
 
   it("hub JSON takes precedence over URL-like content", () => {
