@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { LucideAlertCircle, LucidePlus, LucideX } from "lucide-react";
 import { nanoid } from "nanoid";
 
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,8 +38,8 @@ import { RuleEditor } from "./RuleEditor";
 
 export type RuleSectionDescriptor = {
   testId: string;
-  description: string;
-  saveLabel: string;
+  descriptionKey: string;
+  saveLabelKey: string;
   kindLabels: Record<VisibilityKind, string>;
   /** See RuleEditorProps for the semantics of these two flags. */
   allowAlways: boolean;
@@ -47,11 +48,8 @@ export type RuleSectionDescriptor = {
 
 export const VISIBILITY_SECTION: RuleSectionDescriptor = {
   testId: "visibility-section",
-  description:
-    "Control when this field appears. Rules reference other fields by " +
-    "their internal id and are evaluated against the current form " +
-    "state on the device.",
-  saveLabel: "Save visibility",
+  descriptionKey: "formBuilder.logic.visibilityDescription",
+  saveLabelKey: "formBuilder.logic.saveVisibility",
   kindLabels: VISIBILITY_KIND_LABELS,
   allowAlways: true,
   allowMultiple: true,
@@ -61,11 +59,8 @@ export const VISIBILITY_SECTION: RuleSectionDescriptor = {
 // to the static Required checkbox" (not "always required").
 export const REQUIRED_IF_SECTION: RuleSectionDescriptor = {
   testId: "required-if-section",
-  description:
-    "Conditionally require this field based on other answers. When no " +
-    "conditional rule is set, the field falls back to the Required " +
-    "checkbox above.",
-  saveLabel: "Save required rule",
+  descriptionKey: "formBuilder.logic.requiredDescription",
+  saveLabelKey: "formBuilder.logic.saveRequiredRule",
   kindLabels: REQUIRED_KIND_LABELS,
   allowAlways: true,
   allowMultiple: true,
@@ -84,6 +79,7 @@ export function RuleSection({
   initialRule,
   onSave,
 }: RuleSectionProps) {
+  const { t } = useAppTranslation();
   // A rule the simple editor can't represent lives in advanced mode;
   // surface that above the tabs.
   const stuckInAdvanced = useMemo(
@@ -108,7 +104,9 @@ export function RuleSection({
 
   return (
     <section className="space-y-2" data-testid={descriptor.testId}>
-      <p className="text-xs text-muted-foreground">{descriptor.description}</p>
+      <p className="text-xs text-muted-foreground">
+        {t(descriptor.descriptionKey)}
+      </p>
 
       {stuckInAdvanced && <StuckInAdvancedAdvisory />}
 
@@ -128,7 +126,7 @@ export function RuleSection({
         onClick={() => onSave(current.rule)}
         data-testid="rule-save"
       >
-        {descriptor.saveLabel}
+        {t(descriptor.saveLabelKey)}
       </Button>
     </section>
   );
@@ -148,6 +146,7 @@ export function ComputedValueSection({
   initialRule,
   onSave,
 }: ComputedValueSectionProps) {
+  const { t } = useAppTranslation();
   const [text, setText] = useState<string>(() =>
     initialRule === undefined ? "" : JSON.stringify(initialRule, null, 2),
   );
@@ -162,9 +161,7 @@ export function ComputedValueSection({
   return (
     <section className="space-y-2" data-testid="computed-value-section">
       <p className="text-xs text-muted-foreground">
-        When set, the field is read-only on the device and its value is the
-        JSONLogic rule's evaluation. Leave empty to keep the field as a normal
-        editable input.
+        {t("formBuilder.logic.computedDescription")}
       </p>
 
       <AdvancedRuleInput
@@ -181,7 +178,7 @@ export function ComputedValueSection({
         onClick={() => onSave(state.rule)}
         data-testid="rule-save"
       >
-        Save computed value
+        {t("formBuilder.logic.saveComputedValue")}
       </Button>
     </section>
   );
@@ -229,6 +226,7 @@ export function ValidatorsSection({
   initialValidators,
   onSave,
 }: ValidatorsSectionProps) {
+  const { t } = useAppTranslation();
   const [drafts, setDrafts] = useState<ValidatorDraft[]>(() =>
     initialValidators.map(toDraft),
   );
@@ -277,13 +275,12 @@ export function ValidatorsSection({
   return (
     <section className="space-y-3" data-testid="validators-section">
       <p className="text-xs text-muted-foreground">
-        Each validator's rule must evaluate to a truthy value for the field to
-        be considered valid; otherwise the message is shown to the user.
+        {t("formBuilder.logic.validatorsDescription")}
       </p>
 
       {drafts.length === 0 && (
         <p className="text-xs text-muted-foreground italic">
-          No validators yet.
+          {t("formBuilder.logic.noValidatorsYet")}
         </p>
       )}
 
@@ -308,7 +305,7 @@ export function ValidatorsSection({
           data-testid="validators-add"
         >
           <LucidePlus size="0.875rem" />
-          Add validator
+          {t("formBuilder.logic.addValidator")}
         </Button>
         <Button
           type="button"
@@ -317,7 +314,7 @@ export function ValidatorsSection({
           onClick={onSubmit}
           data-testid="validators-save"
         >
-          Save validators
+          {t("formBuilder.logic.saveValidators")}
         </Button>
       </div>
     </section>
@@ -341,6 +338,7 @@ function ValidatorRow({
   onChange,
   onRemove,
 }: ValidatorRowProps) {
+  const { t } = useAppTranslation();
   // Soft guardrail: a validator on field A whose rule never reads
   // `form.A` is almost always an authoring mistake (likely placed on
   // the wrong field). Cross-field validation is sometimes legitimate
@@ -359,14 +357,14 @@ function ValidatorRow({
     >
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-muted-foreground">
-          Validator {index + 1}
+          {t("formBuilder.logic.validatorN", { n: index + 1 })}
         </p>
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onRemove}
-          aria-label="Remove validator"
+          aria-label={t("formBuilder.logic.removeValidator")}
           data-testid="validator-remove"
         >
           <LucideX size="0.875rem" />
@@ -375,30 +373,31 @@ function ValidatorRow({
 
       <div className="space-y-1.5">
         <Label className="text-xs">
-          Error message <span className="text-destructive">*</span>
+          {t("formBuilder.logic.errorMessage")}{" "}
+          <span className="text-destructive">*</span>
         </Label>
         <Input
           size="sm"
           value={draft.message}
           onChange={(e) => onChange({ message: e.currentTarget.value })}
-          placeholder="Shown to the user when this validator fails"
+          placeholder={t("formBuilder.logic.errorMessagePlaceholder")}
           data-testid="validator-message"
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs">Code (optional)</Label>
+        <Label className="text-xs">{t("formBuilder.logic.codeOptional")}</Label>
         <Input
           size="sm"
           value={draft.code}
           onChange={(e) => onChange({ code: e.currentTarget.value })}
-          placeholder="machine-readable, e.g. dob_required"
+          placeholder={t("formBuilder.logic.codePlaceholder")}
           data-testid="validator-code"
         />
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs">Rule</Label>
+        <Label className="text-xs">{t("formBuilder.logic.rule")}</Label>
         <RuleEditor
           referenceableFields={referenceableFields}
           initialRule={draft.rule}
@@ -417,31 +416,28 @@ function ValidatorRow({
 }
 
 function SelfReferenceWarning() {
+  const { t } = useAppTranslation();
   return (
     <div
       role="status"
       className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"
     >
       <LucideAlertCircle size="0.875rem" className="mt-0.5 shrink-0" />
-      <span>
-        This rule doesn't reference the field being validated. Validators
-        usually check the field's own value — double-check that's what you
-        meant.
-      </span>
+      <span>{t("formBuilder.logic.selfReference")}</span>
     </div>
   );
 }
 
 function StuckInAdvancedAdvisory() {
+  const { t } = useAppTranslation();
   return (
     <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
       <p className="flex items-center gap-2 font-medium">
         <LucideAlertCircle size="1rem" />
-        This rule was authored in Advanced mode.
+        {t("formBuilder.logic.authoredAdvanced")}
       </p>
       <p className="mt-1 text-xs">
-        The Simple editor can't represent the current rule. Edit it in the
-        Advanced tab below, or clear it there to start over in Simple mode.
+        {t("formBuilder.logic.authoredAdvancedHelp")}
       </p>
     </div>
   );

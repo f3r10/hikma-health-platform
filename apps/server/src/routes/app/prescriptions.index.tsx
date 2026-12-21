@@ -24,8 +24,8 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import { Fragment } from "react";
-import { format } from "date-fns";
 import { SelectInput } from "@/components/select-input";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import Prescription from "@/models/prescription";
 import upperFirst from "lodash/upperFirst";
 import { toast } from "sonner";
@@ -48,6 +48,7 @@ export const Route = createFileRoute("/app/prescriptions/")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const router = useRouter();
   const { items: prescriptions, pagination } = Route.useLoaderData();
   const { page } = Route.useSearch();
@@ -58,10 +59,14 @@ function RouteComponent() {
   // A `?page=` past the end has rows behind it but none on it.
   const rangeCaption =
     pagination.total === 0
-      ? "No prescriptions yet"
+      ? t("prescriptions.noneYet")
       : prescriptions.length === 0
-        ? `${pagination.total} prescriptions in total`
-        : `Showing ${pagination.offset + 1}–${pagination.offset + prescriptions.length} of ${pagination.total}`;
+        ? t("prescriptions.total", { count: pagination.total })
+        : t("prescriptions.showing", {
+            start: pagination.offset + 1,
+            end: pagination.offset + prescriptions.length,
+            total: pagination.total,
+          });
 
   // Clamped, so a `?page=` past the end still has a way back.
   const goToPage = (target: number) => {
@@ -73,21 +78,21 @@ function RouteComponent() {
   const handleStatusChange = async (id: string, status: string) => {
     togglePrescriptionStatus({ data: { id, status } })
       .then((res) => {
-        toast.success("Status updated successfully");
+        toast.success(t("prescriptions.statusUpdated"));
         router.invalidate({ sync: true });
       })
       .catch((err) => {
-        toast.error("Failed to update status");
+        toast.error(t("prescriptions.statusUpdateFailed"));
       });
   };
 
   return (
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Prescriptions</h1>
+        <h1 className="text-2xl font-bold">{t("prescriptions.title")}</h1>
         <Button asChild>
           <Link to="/app/prescriptions/edit/$" params={{ _splat: "new" }}>
-            Add New Prescription
+            {t("prescriptions.add")}
           </Link>
         </Button>
       </div>
@@ -98,12 +103,12 @@ function RouteComponent() {
             <TableCaption>{rangeCaption}</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Patient ID</TableHead>
-                <TableHead>Provider ID</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Prescribed At</TableHead>
-                <TableHead>Expiration Date</TableHead>
-                <TableHead>Notes</TableHead>
+                <TableHead>{t("prescriptions.columns.patientId")}</TableHead>
+                <TableHead>{t("prescriptions.columns.providerId")}</TableHead>
+                <TableHead>{t("prescriptions.columns.status")}</TableHead>
+                <TableHead>{t("prescriptions.columns.prescribedAt")}</TableHead>
+                <TableHead>{t("prescriptions.columns.expiration")}</TableHead>
+                <TableHead>{t("prescriptions.columns.notes")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -114,8 +119,8 @@ function RouteComponent() {
                     className="text-center text-muted-foreground py-8"
                   >
                     {pagination.total === 0
-                      ? "No prescriptions have been recorded."
-                      : "No prescriptions on this page."}
+                      ? t("prescriptions.emptyRecorded")
+                      : t("prescriptions.emptyPage")}
                   </TableCell>
                 </TableRow>
               )}
@@ -127,7 +132,9 @@ function RouteComponent() {
                     <SelectInput
                       data={Prescription.statusValues.map((status) => ({
                         value: status,
-                        label: upperFirst(status),
+                        label: t(`prescriptions.indexStatus.${status}`, {
+                          defaultValue: upperFirst(status),
+                        }),
                       }))}
                       value={prescription.status}
                       onChange={(value) =>
@@ -139,13 +146,13 @@ function RouteComponent() {
                   </TableCell>
                   <TableCell>
                     {prescription.prescribed_at
-                      ? format(new Date(prescription.prescribed_at), "PPP")
-                      : "N/A"}
+                      ? formatDate(prescription.prescribed_at, "PPP")
+                      : t("prescriptions.notAvailable")}
                   </TableCell>
                   <TableCell>
                     {prescription.expiration_date
-                      ? format(new Date(prescription.expiration_date), "PPP")
-                      : "N/A"}
+                      ? formatDate(prescription.expiration_date, "PPP")
+                      : t("prescriptions.notAvailable")}
                   </TableCell>
                   <TableCell className="max-w-xs truncate">
                     {prescription.notes}

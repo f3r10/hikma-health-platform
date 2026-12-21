@@ -18,8 +18,8 @@ import EventForm from "@/models/event-form";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { Checkbox } from "@/components/ui/checkbox";
-import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { getEventForms } from "@/lib/server-functions/event-forms";
 import { getAllClinics } from "@/lib/server-functions/clinics";
 import { Result } from "@/lib/result";
@@ -139,6 +139,7 @@ export const Route = createFileRoute("/app/event-forms/")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { forms, clinics } = Route.useLoaderData();
   const route = useRouter();
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
@@ -148,11 +149,11 @@ function RouteComponent() {
   const handleSnapshotToggle = (id: string, isSnapshot: boolean) => {
     toggleFormDetail({ data: { id, field: "snapshot", value: isSnapshot } })
       .then(() => {
-        toast.success("Form snapshot mode toggled successfully");
+        toast.success(t("eventForms.snapshotToggled"));
         route.invalidate({ sync: true });
       })
       .catch((error) => {
-        toast.error("Failed to toggle form snapshot mode");
+        toast.error(t("eventForms.snapshotToggleFailed"));
         Logger.error(error);
       });
   };
@@ -160,11 +161,11 @@ function RouteComponent() {
   const handleEditableToggle = (id: string, isEditable: boolean) => {
     toggleFormDetail({ data: { id, field: "editable", value: isEditable } })
       .then(() => {
-        toast.success("Form editable mode toggled successfully");
+        toast.success(t("eventForms.editableToggled"));
         route.invalidate({ sync: true });
       })
       .catch((error) => {
-        toast.error("Failed to toggle form editable mode");
+        toast.error(t("eventForms.editableToggleFailed"));
         Logger.error(error);
       });
   };
@@ -173,17 +174,23 @@ function RouteComponent() {
     setDuplicatingId(id);
     duplicateForm({ data: { id } })
       .then(() => {
-        toast.success("Form duplicated successfully");
+        toast.success(t("eventForms.duplicated"));
         route.invalidate({ sync: true });
       })
       .catch((error) => {
         // `insert` re-validates the source's rules, so a form the admin never
         // touched can fail here and the breakdown is all they have to go on.
         const reason: unknown = error?.message;
+        const detail =
+          reason === "Form not found"
+            ? t("eventForms.formNotFound")
+            : typeof reason === "string"
+              ? reason
+              : "";
         toast.error(
-          typeof reason === "string" && reason.length > 0
-            ? `Failed to duplicate form: ${reason}`
-            : "Failed to duplicate form",
+          detail.length > 0
+            ? t("eventForms.duplicateFailedWith", { reason: detail })
+            : t("eventForms.duplicateFailed"),
         );
         Logger.error(error);
       })
@@ -191,17 +198,17 @@ function RouteComponent() {
   };
 
   const handleDelete = (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this form?")) {
+    if (!window.confirm(t("eventForms.confirmDelete"))) {
       return;
     }
 
     deleteForm({ data: { id } })
       .then(() => {
-        toast.success("Form deleted successfully");
+        toast.success(t("eventForms.deleted"));
         route.invalidate({ sync: true });
       })
       .catch((error) => {
-        toast.error("Failed to delete form");
+        toast.error(t("eventForms.deleteFailed"));
         Logger.error(error);
       });
   };
@@ -209,33 +216,33 @@ function RouteComponent() {
   return (
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Event Forms</h1>
+        <h1 className="text-2xl font-bold">{t("eventForms.title")}</h1>
         <Link to="/app/event-forms/edit/$" params={{ _splat: "new" }}>
-          <Button>Create New Form</Button>
+          <Button>{t("eventForms.create")}</Button>
         </Link>
       </div>
 
       <div className="rounded-md border overflow-hidden">
         <div className="overflow-x-auto">
           <Table>
-            <TableCaption>Event Forms</TableCaption>
+            <TableCaption>{t("eventForms.title")}</TableCaption>
             <TableHeader>
               <TableRow>
                 {/*<TableHead>Snapshot</TableHead>*/}
-                <TableHead>Editable</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Clinics</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead>Updated</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead>{t("eventForms.editable")}</TableHead>
+                <TableHead>{t("eventForms.name")}</TableHead>
+                <TableHead>{t("eventForms.description")}</TableHead>
+                <TableHead>{t("eventForms.clinics")}</TableHead>
+                <TableHead>{t("eventForms.created")}</TableHead>
+                <TableHead>{t("eventForms.updated")}</TableHead>
+                <TableHead>{t("eventForms.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {forms.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center">
-                    No forms available
+                    {t("eventForms.empty")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -261,16 +268,16 @@ function RouteComponent() {
                     <TableCell>{truncate(form.description || "—", { length: 72 })}</TableCell>
                     <TableCell>
                       {!form.clinic_ids || form.clinic_ids.length === 0
-                        ? "All"
+                        ? t("eventForms.allClinics")
                         : form.clinic_ids.slice(0, 5)
                             .map((id) => clinicMap.get(id) ?? id)
                             .join(", ")}
                     </TableCell>
                     <TableCell>
-                      {format(form.created_at, "yyyy-MM-dd")}
+                      {formatDate(form.created_at, "yyyy-MM-dd")}
                     </TableCell>
                     <TableCell>
-                      {format(form.updated_at, "yyyy-MM-dd")}
+                      {formatDate(form.updated_at, "yyyy-MM-dd")}
                     </TableCell>
                     <TableCell className="space-x-2">
                       <Link
@@ -278,7 +285,7 @@ function RouteComponent() {
                         params={{ _splat: form.id }}
                       >
                         <Button variant="outline" size="sm">
-                          Edit
+                          {t("common.buttons.edit")}
                         </Button>
                       </Link>
                       <Button
@@ -288,15 +295,15 @@ function RouteComponent() {
                         onClick={() => handleDuplicate(form.id)}
                       >
                         {duplicatingId === form.id
-                          ? "Duplicating…"
-                          : "Duplicate"}
+                          ? t("eventForms.duplicating")
+                          : t("eventForms.duplicate")}
                       </Button>
                       <Button
                         variant="destructive"
                         size="sm"
                         onClick={() => handleDelete(form.id)}
                       >
-                        Delete
+                        {t("common.buttons.delete")}
                       </Button>
                     </TableCell>
                   </TableRow>

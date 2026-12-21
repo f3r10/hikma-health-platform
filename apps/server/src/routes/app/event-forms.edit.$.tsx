@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { Logger } from "@hikmahealth/js-utils";
 import { adminMiddleware, superAdminMiddleware } from "@/middleware/auth";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const getFormById = createServerFn({ method: "GET" })
   .validator((data: { id: string }) => data)
@@ -124,6 +125,7 @@ export const Route = createFileRoute("/app/event-forms/edit/$")({
 const ALLOWED_MULTIPLE_FIELD_ENTRIES = ["separator", "text"];
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { form: initialForm, clinics } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const formId = Route.useParams()._splat;
@@ -161,7 +163,9 @@ function RouteComponent() {
 
     if (duplicateFieldNames.length > 0) {
       toast.error(
-        `Duplicate field names found: ${duplicateFieldNames.join(", ")}`,
+        t("eventForms.duplicateNames", {
+          names: duplicateFieldNames.join(", "),
+        }),
       );
       return;
     }
@@ -171,7 +175,7 @@ function RouteComponent() {
     );
 
     if (containsReservedFieldNames) {
-      toast.error("Reserved field names are not allowed");
+      toast.error(t("eventForms.reservedNames"));
       return;
     }
 
@@ -193,7 +197,7 @@ function RouteComponent() {
         )
         .join("; ");
       toast.error(
-        `Cyclic computedValue dependency detected: ${cycleDescriptions}. Remove the cycle before saving.`,
+        t("eventForms.computedCycle", { cycles: cycleDescriptions }),
       );
       return;
     }
@@ -259,10 +263,10 @@ function RouteComponent() {
           updateFormId,
         },
       });
-      toast.success("Form saved successfully");
+      toast.success(t("eventForms.saved"));
       navigate({ to: "/app/event-forms" });
     } catch (error) {
-      toast.error("Failed to save form");
+      toast.error(t("eventForms.saveFailed"));
       Logger.error(error);
     } finally {
       setIsSubmitting(false);
@@ -322,7 +326,7 @@ function RouteComponent() {
         >
           <form onSubmit={handleSaveForm} className="h-full space-y-4">
             <Input
-              label="Form Title"
+              label={t("eventForms.formTitle")}
               type="text"
               name="name"
               value={formState.name}
@@ -354,7 +358,7 @@ function RouteComponent() {
               }
             />
             <SelectInput
-              label="Form Language"
+              label={t("eventForms.formLanguage")}
               className="w-full"
               value={formState.language}
               onChange={(value) =>
@@ -372,7 +376,7 @@ function RouteComponent() {
               )}
             />
             <Input
-              label="Form Description"
+              label={t("eventForms.formDescription")}
               type="textarea"
               name="description"
               value={formState.description}
@@ -405,7 +409,7 @@ function RouteComponent() {
               inputType="textarea"
             />
             <Checkbox
-              label="Is Editable"
+              label={t("eventForms.isEditable")}
               name="is_editable"
               checked={formState.is_editable}
               onCheckedChange={(checked) =>
@@ -422,7 +426,9 @@ function RouteComponent() {
             />*/}
             {clinics.length > 0 && (
               <div className="space-y-1">
-                <label className="text-sm font-medium">Clinics</label>
+                <label className="text-sm font-medium">
+                  {t("eventForms.clinicsLabel")}
+                </label>
                 <MultiSelect
                   options={clinics.map((c) => ({
                     label: c.name,
@@ -435,10 +441,10 @@ function RouteComponent() {
                       payload: values,
                     })
                   }
-                  placeholder="All Clinics (no restriction)"
+                  placeholder={t("eventForms.allClinicsPlaceholder")}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Leave empty to make the form available to all clinics.
+                  {t("eventForms.clinicsHelp")}
                 </p>
               </div>
             )}
@@ -475,7 +481,7 @@ function RouteComponent() {
 
             <AddFormInputButtons addField={addField} />
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Saving..." : "Save"}
+              {isSubmitting ? t("eventForms.saving") : t("common.buttons.save")}
             </Button>
           </form>
         </div>
@@ -500,7 +506,7 @@ function RouteComponent() {
 function createComponent(
   field: () => EventForm.FieldData,
   opts: {
-    label: string;
+    labelKey: string;
     icon?: React.ReactNode;
     // render: React.FC<{ field: FieldDescription }>;
   },
@@ -513,7 +519,7 @@ function createComponent(
     id: String(Math.random() * 10000 + 1), // NOTE: might remove this
     field,
     button: {
-      label: opts.label,
+      labelKey: opts.labelKey,
       // NOTE: might move this default definition out
       icon: opts.icon ?? <LucideBox />,
     },
@@ -551,7 +557,7 @@ const ComponentRegistry = [
         units: [],
       }),
     {
-      label: "Text",
+      labelKey: "formBuilder.add.text",
       icon: <LucideBox />,
       //   render: FreeTextInput,
     },
@@ -568,7 +574,7 @@ const ComponentRegistry = [
         units: [],
       }),
     {
-      label: "Number",
+      labelKey: "formBuilder.add.number",
       icon: <LucideList />,
       //   render: FreeTextInput,
     },
@@ -583,7 +589,7 @@ const ComponentRegistry = [
         inputType: "date",
       }),
     {
-      label: "Date",
+      labelKey: "formBuilder.add.date",
       icon: <LucideCalendar />,
       //   render: DateInput,
     },
@@ -600,7 +606,7 @@ const ComponentRegistry = [
         options: [],
       }),
     {
-      label: "Select",
+      labelKey: "formBuilder.add.select",
       icon: <LucideList />,
       //   render: SelectInput,
     },
@@ -617,7 +623,7 @@ const ComponentRegistry = [
         options: [],
       }),
     {
-      label: "Radio",
+      labelKey: "formBuilder.add.radio",
       icon: <LucideCircle />,
       //   render: SelectInput,
     },
@@ -636,7 +642,7 @@ const ComponentRegistry = [
         maxItems: 10,
       }),
     {
-      label: "File",
+      labelKey: "formBuilder.add.file",
       icon: <LucideFile />,
       //   render: FileInput,
     },
@@ -663,7 +669,7 @@ const ComponentRegistry = [
         },
       }),
     {
-      label: "Medicine",
+      labelKey: "formBuilder.add.medicine",
       icon: <LucidePill />,
       //   render: FreeTextInput,
     },
@@ -681,7 +687,7 @@ const ComponentRegistry = [
         addToProblems: true,
       }),
     {
-      label: "Diagnosis",
+      labelKey: "formBuilder.add.diagnosis",
       icon: <LucideStethoscope />,
       //   render: FreeTextInput,
     },
@@ -698,7 +704,7 @@ const ComponentRegistry = [
         size: "md",
       }),
     {
-      label: "Text Block",
+      labelKey: "formBuilder.add.textBlock",
       icon: <LucideType />,
     },
   ),
@@ -712,7 +718,7 @@ const ComponentRegistry = [
         required: false,
       }),
     {
-      label: "Separator",
+      labelKey: "formBuilder.add.separator",
       icon: <LucideMinus />,
     },
   ),
@@ -721,11 +727,19 @@ const ComponentRegistry = [
 /**
  * Bottom row containing the list of components a user can choose from
  */
+const DEFAULT_FIELD_NAME_KEYS: Record<string, string> = {
+  Medication: "formBuilder.defaults.medication",
+  "ICD 11 Diagnosis": "formBuilder.defaults.diagnosis",
+  "Text Block": "formBuilder.defaults.textBlock",
+  Separator: "formBuilder.defaults.separator",
+};
+
 const AddFormInputButtons = ({
   addField,
 }: {
   addField: (field: EventForm.FieldData) => void;
 }) => {
+  const { t } = useAppTranslation();
   return (
     <div className="flex flex-row flex-wrap gap-2">
       <>
@@ -733,12 +747,17 @@ const AddFormInputButtons = ({
           <Button
             size="default"
             key={ix}
-            onClick={() => addField(field())}
+            onClick={() => {
+              const created = field();
+              const nameKey = DEFAULT_FIELD_NAME_KEYS[created.name];
+              if (nameKey) created.name = t(nameKey);
+              addField(created);
+            }}
             type="button"
             // leftIcon={button.icon}
             className="primary"
           >
-            {button.label}
+            {t(button.labelKey)}
           </Button>
         ))}
       </>

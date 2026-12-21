@@ -12,7 +12,10 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ChevronDown } from "lucide-react";
-import { format } from "date-fns";
+import type { TFunction } from "i18next";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { formatAppDate } from "@/i18n/format-date";
+import { i18n } from "@/i18n/instance";
 import type { VisitWithEvents } from "@/lib/server-functions/visits";
 import type Event from "@/models/event";
 import type { Pagination } from "@/lib/server-functions/builders";
@@ -28,33 +31,42 @@ type Props = {
 /** Format a visit's check-in date for display. Returns "—" for null/missing/invalid. */
 export const formatVisitDate = (
   date: Date | string | null | undefined,
+  language: string | null = i18n.language,
 ): string => {
   if (!date) return "—";
   try {
     const d = new Date(date);
     if (isNaN(d.getTime())) return "—";
-    return format(d, "MMM dd, yyyy HH:mm");
+    return formatAppDate(d, "MMM dd, yyyy HH:mm", language);
   } catch {
     return "—";
   }
 };
 
 /** Summarise an event for display: prefer event_type, fall back to form_id prefix. */
-export const eventSummary = (event: Event.EncodedT): string =>
+export const eventSummary = (
+  event: Event.EncodedT,
+  translate: TFunction = i18n.t.bind(i18n),
+): string =>
   event.event_type?.trim() ||
-  (event.form_id ? `Form ${event.form_id.slice(0, 8)}` : "Event");
+  (event.form_id
+    ? translate("patientsUi.visits.formFallback", {
+        id: event.form_id.slice(0, 8),
+      })
+    : translate("patientsUi.visits.eventFallback"));
 
 /** Single event row inside a visit. */
 export function EventRow({ event }: { event: Event.EncodedT }) {
+  const { t, i18n: active } = useAppTranslation();
   return (
     <div
       className="flex items-start justify-between py-2 text-sm"
       data-testid="event-row"
     >
       <div className="space-y-0.5">
-        <p className="font-medium">{eventSummary(event)}</p>
+        <p className="font-medium">{eventSummary(event, t)}</p>
         <p className="text-xs text-muted-foreground">
-          {formatVisitDate(event.created_at)}
+          {formatVisitDate(event.created_at, active.language)}
         </p>
       </div>
       {/*{event.form_data.length > 0 && (
@@ -69,17 +81,25 @@ export function EventRow({ event }: { event: Event.EncodedT }) {
 
 /** Single visit row — collapsible to reveal events. */
 export function VisitRow({ visit }: { visit: VisitWithEvents }) {
+  const { t, i18n: active } = useAppTranslation();
   const hasEvents = visit.events.length > 0;
 
   const header = (
     <div className="flex justify-between items-start w-full">
       <div className="space-y-1">
         <p className="text-sm font-medium">
-          {formatVisitDate(visit.check_in_timestamp ?? visit.created_at)}
+          {formatVisitDate(
+            visit.check_in_timestamp ?? visit.created_at,
+            active.language,
+          )}
         </p>
         <div className="flex gap-2 text-sm text-muted-foreground">
           {visit.provider_name?.trim() && (
-            <span>Provider: {visit.provider_name.trim()}</span>
+            <span>
+              {t("patientsUi.visits.provider", {
+                name: visit.provider_name.trim(),
+              })}
+            </span>
           )}
           <span className="font-mono text-xs">{visit.id.slice(0, 8)}</span>
         </div>
@@ -87,8 +107,11 @@ export function VisitRow({ visit }: { visit: VisitWithEvents }) {
       {hasEvents && (
         <div className="flex items-center gap-1 text-sm text-muted-foreground">
           <span>
-            {visit.events.length}{" "}
-            {visit.events.length === 1 ? "event" : "events"}
+            {visit.events.length === 1
+              ? t("patientsUi.visits.oneEvent")
+              : t("patientsUi.visits.manyEvents", {
+                  count: visit.events.length,
+                })}
           </span>
           <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
         </div>
@@ -122,16 +145,17 @@ export function RecentVisitsList({
   onPageChange,
   loading,
 }: Props) {
+  const { t } = useAppTranslation();
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Recent Visits</CardTitle>
-        <CardDescription>Patient's visit history</CardDescription>
+        <CardTitle>{t("patientsUi.visits.title")}</CardTitle>
+        <CardDescription>{t("patientsUi.visits.description")}</CardDescription>
       </CardHeader>
       <CardContent>
         {visits.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            No recent visits recorded
+            {t("patientsUi.visits.empty")}
           </div>
         ) : (
           <div className="space-y-3">

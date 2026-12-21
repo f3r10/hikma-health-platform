@@ -1,0 +1,28 @@
+export const catalog = {
+  title: "Sync Attempts",
+  forbidden: "Only Super Admins can view the sync audit log.",
+  allAccounts: "All accounts",
+  empty: "No syncs recorded.",
+  unknownUser: "Unknown user",
+  manualSync: "Manual sync",
+  sync: "Sync",
+  page: "Page {{page}}",
+  rejected: "{{count}} rejected",
+  columns: {
+    started: "Started",
+    account: "Account",
+    type: "Type",
+    outcome: "Outcome",
+    duration: "Duration",
+    received: "Received",
+    sent: "Sent",
+    device: "Device",
+    ip: "IP",
+    error: "Error",
+  },
+  outcome: {
+    completed: "Completed",
+    failed: "Failed",
+    started: "In progress",
+  },
+};

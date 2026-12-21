@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 import { Input } from "@/components/ui/input";
 import { MedicineInput } from "@/components/form-builder/MedicineInput";
@@ -76,6 +77,7 @@ export function FormPreviewPane({
   language,
   fields,
 }: FormPreviewPaneProps) {
+  const { t } = useAppTranslation();
   const [previewValues, setPreviewValues] = useState<Record<string, unknown>>(
     {},
   );
@@ -235,6 +237,7 @@ export function FormPreviewPane({
               value: previewValues[field.id],
               required,
               onChange: (v) => setFieldValue(field.id, v),
+              t,
             })}
           </FieldFrame>
         );
@@ -281,10 +284,11 @@ type EditableRenderOpts = {
   value: unknown;
   required: boolean;
   onChange: (value: unknown) => void;
+  t: (key: string) => string;
 };
 
 function renderEditable(field: FieldData, opts: EditableRenderOpts) {
-  const { value, required, onChange } = opts;
+  const { value, required, onChange, t } = opts;
   switch (field.fieldType) {
     case "free-text":
       return (
@@ -377,7 +381,7 @@ function renderEditable(field: FieldData, opts: EditableRenderOpts) {
               onValueChange={(values) =>
                 onChange(values.length ? joinCheckboxValues(values) : undefined)
               }
-              placeholder="Select options"
+              placeholder={t("formBuilder.widgets.selectOptions")}
               className="w-full"
             />
           </div>
@@ -411,7 +415,7 @@ function renderEditable(field: FieldData, opts: EditableRenderOpts) {
       // `{code, desc}` entries into the rule scope.
       return (
         <div className="space-y-2">
-          <Suspense fallback={<div>Loading diagnoses…</div>}>
+          <Suspense fallback={<div>{t("formBuilder.preview.loadingDiagnoses")}</div>}>
             <DiagnosisSelect
               name={field.name}
               description={field.description}
@@ -452,7 +456,7 @@ function renderEditable(field: FieldData, opts: EditableRenderOpts) {
                     : "text-base"
           }
         >
-          {field.content || "Text Block (empty)"}
+          {field.content || t("formBuilder.preview.textBlockEmpty")}
         </p>
       );
     case "separator":
@@ -477,12 +481,12 @@ function formatDateYMD(d: Date): string {
  * a visible alert rather than fine print.
  */
 function PrescriptionsTip() {
+  const { t } = useAppTranslation();
   return (
     <Alert>
       <LucideInfo className="h-4 w-4" />
       <AlertDescription>
-        Consider using the dedicated Prescriptions feature for capturing this
-        data instead of a form field.
+        {t("formBuilder.preview.prescriptionsTip")}
       </AlertDescription>
     </Alert>
   );

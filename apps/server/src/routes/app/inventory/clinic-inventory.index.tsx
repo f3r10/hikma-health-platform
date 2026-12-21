@@ -43,11 +43,9 @@ import { Input } from "@/components/ui/input";
 import { Logger } from "@hikmahealth/js-utils";
 import { formatDrugStrength } from "@/lib/utils";
 import { upperFirst } from "es-toolkit/compat";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const ITEMS_PER_PAGE = 100;
-
-const medicines = (count: number) =>
-  `${count} ${count === 1 ? "medicine" : "medicines"}`;
 
 // Keyed by the model's union so a renamed sort breaks the build. Type-only
 // import — a real one would pull the db into the client bundle.
@@ -84,6 +82,7 @@ export const Route = createFileRoute("/app/inventory/clinic-inventory/")({
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { clinics, initialInventory } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -137,7 +136,7 @@ function RouteComponent() {
       setCurrentPage(page);
     } catch (error) {
       Logger.error({ msg: "Error loading inventory:", error });
-      toast.error("Failed to load inventory");
+      toast.error(t("inventory.clinic.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -165,7 +164,7 @@ function RouteComponent() {
   // @ts-expect-error not implemented yet, coming soon!
   const handleStockCount = async () => {
     // TODO: Implement stock count functionality
-    toast.info("Stock count functionality coming soon");
+    toast.info(t("inventory.clinic.stockCountSoon"));
   };
 
   const handleEdit = (drugId: string) => {
@@ -183,7 +182,7 @@ function RouteComponent() {
     const { drug_id: drugId, generic_name } = drug;
     const clinic = clinics.find((clinic) => clinic.id === clinicId);
     if (!clinic || clinicId !== selectedClinicId) {
-      toast.error("Wait for the clinic's inventory to finish loading.");
+      toast.error(t("inventory.clinic.waitForLoad"));
       return;
     }
 
@@ -192,15 +191,20 @@ function RouteComponent() {
     // is the server's own figure — subtracting the two aggregates overstates
     // it wherever a batch row has gone negative.
     const free = drug.destroyable_quantity;
-    const reservedNote =
+    const reserved =
       drug.reserved_quantity > 0
-        ? ` ${drug.reserved_quantity} reserved units stay put for prescriptions already in flight.`
+        ? t("inventory.clinic.removeReserved", {
+            count: drug.reserved_quantity,
+          })
         : "";
     if (
       !window.confirm(
-        `Remove ${generic_name} from ${clinic.name}? This destroys ${free} units and takes the product off that clinic's shelves.${reservedNote}\n\n` +
-          `The drug stays in the drug catalogue, its stock at other clinics is untouched, and medications already prescribed or dispensed are not affected.\n\n` +
-          `It cannot be undone.`,
+        t("inventory.clinic.removePrompt", {
+          name: generic_name,
+          clinic: clinic.name,
+          free,
+          reserved,
+        }),
       )
     ) {
       return;
@@ -213,15 +217,24 @@ function RouteComponent() {
       });
 
       if (!result.success) {
-        toast.error(result.error || "Failed to remove drug from clinic");
+        toast.error(result.error || t("inventory.clinic.removeFailed"));
         return;
       }
 
       const { units_destroyed, units_retained } = result.data;
       toast.success(
         units_retained > 0
-          ? `${generic_name} removed from ${clinic.name}. ${units_destroyed} units destroyed, ${units_retained} reserved units kept for prescriptions in flight.`
-          : `${generic_name} removed from ${clinic.name}. ${units_destroyed} units destroyed.`,
+          ? t("inventory.clinic.removedKept", {
+              name: generic_name,
+              clinic: clinic.name,
+              destroyed: units_destroyed,
+              retained: units_retained,
+            })
+          : t("inventory.clinic.removed", {
+              name: generic_name,
+              clinic: clinic.name,
+              destroyed: units_destroyed,
+            }),
       );
 
       // Without this the row keeps its pre-removal quantities and invites a
@@ -231,7 +244,7 @@ function RouteComponent() {
       // adminMiddleware throws outside the server fn's own try, so an expired
       // session lands here rather than in the !success branch.
       Logger.error({ msg: "Error removing drug from clinic:", error });
-      toast.error("Failed to remove drug from clinic");
+      toast.error(t("inventory.clinic.removeFailed"));
     } finally {
       setRemovingDrugId(null);
     }
@@ -241,7 +254,7 @@ function RouteComponent() {
     const clinicId = loadedClinicId;
     const clinic = clinics.find((clinic) => clinic.id === clinicId);
     if (!clinic || clinicId !== selectedClinicId) {
-      toast.error("Wait for the clinic's inventory to finish loading.");
+      toast.error(t("inventory.clinic.waitForLoad"));
       return;
     }
 
@@ -249,18 +262,21 @@ function RouteComponent() {
     // it can only be quoted as the damage when nothing is filtering it.
     const isFiltered = searchQuery.trim().length > 0;
     const scope = isFiltered
-      ? "every medicine"
-      : `all ${medicines(inventory.total)}`;
+      ? t("inventory.clinic.everyMedicine")
+      : inventory.total === 1
+        ? t("inventory.clinic.allOne", { count: inventory.total })
+        : t("inventory.clinic.allOther", { count: inventory.total });
     const filterWarning = isFiltered
-      ? "\n\nYour search filter does NOT narrow this. Every medicine in the clinic goes, not just the ones listed."
+      ? t("inventory.clinic.filterWarning")
       : "";
 
     if (
       !window.confirm(
-        `Clear the shelves at ${clinic.name}? This removes ${scope} from that clinic and destroys the free stock of each.${filterWarning}\n\n` +
-          `Units reserved for prescriptions already in flight stay put, so those medicines remain on the shelves.\n\n` +
-          `Drugs stay in the drug catalogue, stock at other clinics is untouched, and medications already prescribed or dispensed are not affected.\n\n` +
-          `It cannot be undone.`,
+        t("inventory.clinic.clearPrompt", {
+          clinic: clinic.name,
+          scope,
+          filterWarning,
+        }),
       )
     ) {
       return;
@@ -271,7 +287,7 @@ function RouteComponent() {
       const result = await clearClinicInventory({ data: { clinicId } });
 
       if (!result.success) {
-        toast.error(result.error || "Failed to clear the clinic's inventory");
+        toast.error(result.error || t("inventory.clinic.clearFailed"));
         return;
       }
 
@@ -283,14 +299,40 @@ function RouteComponent() {
       if (drugs_cleared === 0 && units_destroyed === 0) {
         toast.info(
           drugs_retained > 0
-            ? `Nothing left to clear at ${clinic.name}. ${medicines(drugs_retained)} ${drugs_retained === 1 ? "holds" : "hold"} only units reserved for prescriptions in flight.`
-            : `There was nothing on the shelves at ${clinic.name}.`,
+            ? drugs_retained === 1
+              ? t("inventory.clinic.nothingLeftOne", {
+                  clinic: clinic.name,
+                  count: drugs_retained,
+                })
+              : t("inventory.clinic.nothingLeftOther", {
+                  clinic: clinic.name,
+                  count: drugs_retained,
+                })
+            : t("inventory.clinic.nothingHere", { clinic: clinic.name }),
         );
       } else {
-        const cleared = `${clinic.name} cleared. ${medicines(drugs_cleared)} removed and ${units_destroyed} units destroyed.`;
+        const removed =
+          drugs_cleared === 1
+            ? t("inventory.clinic.removedOne", { count: drugs_cleared })
+            : t("inventory.clinic.removedOther", { count: drugs_cleared });
+        const cleared = t("inventory.clinic.cleared", {
+          clinic: clinic.name,
+          removed,
+          units: units_destroyed,
+        });
         toast.success(
           drugs_retained > 0
-            ? `${cleared} ${medicines(drugs_retained)} ${drugs_retained === 1 ? "stays" : "stay"} on the shelves holding ${units_retained} reserved units for prescriptions in flight.`
+            ? `${cleared} ${
+                drugs_retained === 1
+                  ? t("inventory.clinic.staysOne", {
+                      count: drugs_retained,
+                      units: units_retained,
+                    })
+                  : t("inventory.clinic.staysOther", {
+                      count: drugs_retained,
+                      units: units_retained,
+                    })
+              }`
             : cleared,
         );
       }
@@ -300,7 +342,7 @@ function RouteComponent() {
       await loadInventory(clinicId, 1);
     } catch (error) {
       Logger.error({ msg: "Error clearing clinic inventory:", error });
-      toast.error("Failed to clear the clinic's inventory");
+      toast.error(t("inventory.clinic.clearFailed"));
     } finally {
       setClearingInventory(false);
     }
@@ -354,7 +396,7 @@ function RouteComponent() {
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold">Clinic Inventory</h1>
+          <h1 className="text-2xl font-bold">{t("inventory.clinic.title")}</h1>
           {selectedClinic && (
             <div className="text-sm text-muted-foreground">
               {selectedClinic.name}
@@ -369,29 +411,31 @@ function RouteComponent() {
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search for drug by name ..."
+            placeholder={t("inventory.clinic.searchPlaceholder")}
           />
           <Select value={selectedClinicId} onValueChange={handleClinicChange}>
             <SelectTrigger className="max-w-md lg:w-md">
-              <SelectValue placeholder="Select a clinic to view inventory" />
+              <SelectValue placeholder={t("inventory.clinic.clinicPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               {clinics?.map((clinic: any) => (
                 <SelectItem key={clinic.id} value={clinic.id}>
-                  {clinic.name || "Unnamed Clinic"}
+                  {clinic.name || t("inventory.unnamedClinic")}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           {selectedClinicId && (
             <Select value={sortBy} onValueChange={handleSortChange}>
-              <SelectTrigger className="w-56" aria-label="Sort inventory by">
+              <SelectTrigger className="w-56" aria-label={t("inventory.clinic.sortLabel")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Object.entries(SORT_LABELS).map(([value, label]) => (
+                {Object.keys(SORT_LABELS).map((value) => (
                   <SelectItem key={value} value={value}>
-                    {label}
+                    {t(`inventory.clinic.sort.${value}`, {
+                      defaultValue: SORT_LABELS[value as ClinicInventory.SortOption],
+                    })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -403,7 +447,9 @@ function RouteComponent() {
               onClick={() => loadInventory(selectedClinicId, currentPage)}
               disabled={loading}
             >
-              {loading ? "Refreshing..." : "Refresh"}
+              {loading
+                ? t("inventory.clinic.refreshing")
+                : t("common.buttons.refresh")}
             </Button>
           )}
         </div>
@@ -418,12 +464,14 @@ function RouteComponent() {
                 }
               >
                 <Trash />
-                {clearingInventory ? "Clearing..." : "Clear Shelves"}
+                {clearingInventory
+                  ? t("inventory.clinic.clearing")
+                  : t("inventory.clinic.clearShelves")}
               </Button>
             )}
             <Button onClick={handleAddNewItem}>
               <LucidePlus />
-              Add New Item
+              {t("inventory.clinic.addItem")}
             </Button>
           </div>
         )}
@@ -433,10 +481,14 @@ function RouteComponent() {
       {selectedClinicId && (
         <p className="text-sm text-muted-foreground mb-2">
           {loading
-            ? "Counting medicines..."
-            : `${inventory.total} ${
-                inventory.total === 1 ? "medicine" : "medicines"
-              } in this clinic${searchQuery.trim() ? " matching your search" : ""}`}
+            ? t("inventory.clinic.counting")
+            : searchQuery.trim()
+              ? inventory.total === 1
+                ? t("inventory.clinic.countMatchOne", { count: inventory.total })
+                : t("inventory.clinic.countMatchOther", { count: inventory.total })
+              : inventory.total === 1
+                ? t("inventory.clinic.countOne", { count: inventory.total })
+                : t("inventory.clinic.countOther", { count: inventory.total })}
         </p>
       )}
 
@@ -446,11 +498,11 @@ function RouteComponent() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Drug Name</TableHead>
-                <TableHead>Form</TableHead>
-                <TableHead className="">Quantity</TableHead>
-                <TableHead className="">Status</TableHead>
-                <TableHead>Actions</TableHead>
+                <TableHead>{t("inventory.clinic.columns.name")}</TableHead>
+                <TableHead>{t("inventory.clinic.columns.form")}</TableHead>
+                <TableHead className="">{t("inventory.clinic.columns.quantity")}</TableHead>
+                <TableHead className="">{t("inventory.clinic.columns.status")}</TableHead>
+                <TableHead>{t("inventory.clinic.columns.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -471,17 +523,21 @@ function RouteComponent() {
                       {item.brand_name || item.generic_name || "-"}
                       {item.is_controlled && (
                         <span className="ml-2 text-xs bg-red-100 text-red-800 px-2 py-1 rounded">
-                          Controlled
+                          {t("inventory.controlled")}
                         </span>
                       )}
                       {item.requires_refrigeration && (
                         <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                          Refrigerate
+                          {t("inventory.refrigerate")}
                         </span>
                       )}
                     </TableCell>
                     <TableCell>
-                      {upperFirst(item.form || "-")}
+                      {item.form
+                        ? t(`inventory.forms.${item.form}`, {
+                            defaultValue: upperFirst(item.form),
+                          })
+                        : "-"}
                       {strength && (
                         <p className="text-gray-800">
                           {strength} {item.dosage_units}
@@ -496,7 +552,9 @@ function RouteComponent() {
                       <table className="min-w-full">
                         <tbody>
                           <tr>
-                            <td className="text-left pr-2">Free:</td>
+                            <td className="text-left pr-2">
+                              {t("inventory.clinic.free")}
+                            </td>
                             <td
                               className={`text-right ${isLowStock ? "text-red-600 font-semibold" : ""}`}
                             >
@@ -504,14 +562,16 @@ function RouteComponent() {
                             </td>
                           </tr>
                           <tr>
-                            <td className="text-left pr-2">Reserved:</td>
+                            <td className="text-left pr-2">
+                              {t("inventory.clinic.reserved")}
+                            </td>
                             <td className="text-right">
                               {item.reserved_quantity.toLocaleString()}
                             </td>
                           </tr>
                           <tr>
                             <td className="text-left pr-2 font-semibold">
-                              Total:
+                              {t("inventory.clinic.total")}
                             </td>
                             <td className="text-right font-semibold">
                               {item.quantity.toLocaleString()}
@@ -523,15 +583,15 @@ function RouteComponent() {
                     <TableCell className="text-center">
                       {isLowStock ? (
                         <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">
-                          Low Stock
+                          {t("inventory.clinic.lowStock")}
                         </span>
                       ) : item.quantity === 0 ? (
                         <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded">
-                          Out of Stock
+                          {t("inventory.clinic.outOfStock")}
                         </span>
                       ) : (
                         <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
-                          In Stock
+                          {t("inventory.clinic.inStock")}
                         </span>
                       )}
                     </TableCell>
@@ -541,7 +601,7 @@ function RouteComponent() {
                         variant="outline"
                         onClick={() => handleEdit(item.drug_id)}
                       >
-                        Edit
+                        {t("common.buttons.edit")}
                       </Button>
                       {/*
                       <Button
@@ -561,8 +621,8 @@ function RouteComponent() {
                       >
                         <Trash color="red" />
                         {removingDrugId === item.drug_id
-                          ? "Removing..."
-                          : "Remove from Clinic"}
+                          ? t("inventory.clinic.removing")
+                          : t("inventory.clinic.removeFromClinic")}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -571,7 +631,7 @@ function RouteComponent() {
               {inventory?.items?.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={11} className="text-center py-4">
-                    No inventory items found for this clinic
+                    {t("inventory.clinic.empty")}
                   </TableCell>
                 </TableRow>
               )}
@@ -581,7 +641,7 @@ function RouteComponent() {
       ) : (
         <div className="rounded-md border p-8">
           <div className="text-center text-muted-foreground">
-            Please select a clinic to view its inventory
+            {t("inventory.clinic.selectClinic")}
           </div>
         </div>
       )}

@@ -7,6 +7,7 @@ import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { useCallback, useRef } from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import {
   LucideBold,
@@ -38,6 +39,7 @@ export function TipTapEditor({
   onUpdate,
   onImageUpload,
 }: TipTapEditorProps) {
+  const { t } = useAppTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const editor = useEditor({
@@ -84,11 +86,11 @@ export function TipTapEditor({
 
   const handleYoutubeEmbed = useCallback(() => {
     if (!editor) return;
-    const url = prompt("Enter YouTube URL:");
+    const url = prompt(t("education.editor.youtubePrompt"));
     if (url) {
       editor.commands.setYoutubeVideo({ src: url });
     }
-  }, [editor]);
+  }, [editor, t]);
 
   const handleInsertTable = useCallback(() => {
     if (!editor) return;
@@ -108,28 +110,28 @@ export function TipTapEditor({
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBold().run()}
           active={editor.isActive("bold")}
-          title="Bold"
+          title={t("education.editor.bold")}
         >
           <LucideBold className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleItalic().run()}
           active={editor.isActive("italic")}
-          title="Italic"
+          title={t("education.editor.italic")}
         >
           <LucideItalic className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleStrike().run()}
           active={editor.isActive("strike")}
-          title="Strikethrough"
+          title={t("education.editor.strikethrough")}
         >
           <LucideStrikethrough className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleCode().run()}
           active={editor.isActive("code")}
-          title="Code"
+          title={t("education.editor.code")}
         >
           <LucideCode className="h-4 w-4" />
         </ToolbarButton>
@@ -141,7 +143,7 @@ export function TipTapEditor({
             editor.chain().focus().toggleHeading({ level: 1 }).run()
           }
           active={editor.isActive("heading", { level: 1 })}
-          title="Heading 1"
+          title={t("education.editor.heading1")}
         >
           <LucideHeading1 className="h-4 w-4" />
         </ToolbarButton>
@@ -150,7 +152,7 @@ export function TipTapEditor({
             editor.chain().focus().toggleHeading({ level: 2 }).run()
           }
           active={editor.isActive("heading", { level: 2 })}
-          title="Heading 2"
+          title={t("education.editor.heading2")}
         >
           <LucideHeading2 className="h-4 w-4" />
         </ToolbarButton>
@@ -159,7 +161,7 @@ export function TipTapEditor({
             editor.chain().focus().toggleHeading({ level: 3 }).run()
           }
           active={editor.isActive("heading", { level: 3 })}
-          title="Heading 3"
+          title={t("education.editor.heading3")}
         >
           <LucideHeading3 className="h-4 w-4" />
         </ToolbarButton>
@@ -169,40 +171,40 @@ export function TipTapEditor({
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           active={editor.isActive("bulletList")}
-          title="Bullet List"
+          title={t("education.editor.bulletList")}
         >
           <LucideList className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           active={editor.isActive("orderedList")}
-          title="Ordered List"
+          title={t("education.editor.orderedList")}
         >
           <LucideListOrdered className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
           active={editor.isActive("blockquote")}
-          title="Blockquote"
+          title={t("education.editor.blockquote")}
         >
           <LucideQuote className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().setHorizontalRule().run()}
-          title="Horizontal Rule"
+          title={t("education.editor.horizontalRule")}
         >
           <LucideMinus className="h-4 w-4" />
         </ToolbarButton>
 
         <div className="w-px h-6 bg-gray-300 mx-1 self-center" />
 
-        <ToolbarButton onClick={handleImageUpload} title="Insert Image">
+        <ToolbarButton onClick={handleImageUpload} title={t("education.editor.insertImage")}>
           <LucideImage className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={handleYoutubeEmbed} title="Embed YouTube">
+        <ToolbarButton onClick={handleYoutubeEmbed} title={t("education.editor.embedYoutube")}>
           <LucidePlay className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={handleInsertTable} title="Insert Table">
+        <ToolbarButton onClick={handleInsertTable} title={t("education.editor.insertTable")}>
           <LucideTable className="h-4 w-4" />
         </ToolbarButton>
 
@@ -211,14 +213,14 @@ export function TipTapEditor({
         <ToolbarButton
           onClick={() => editor.chain().focus().undo().run()}
           disabled={!editor.can().undo()}
-          title="Undo"
+          title={t("education.editor.undo")}
         >
           <LucideUndo2 className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().redo().run()}
           disabled={!editor.can().redo()}
-          title="Redo"
+          title={t("education.editor.redo")}
         >
           <LucideRedo2 className="h-4 w-4" />
         </ToolbarButton>

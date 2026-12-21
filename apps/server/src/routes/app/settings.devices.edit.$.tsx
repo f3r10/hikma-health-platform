@@ -35,6 +35,7 @@ import upperFirst from "lodash/upperFirst";
 import Creatable from "react-select/creatable";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 // SERVER FUNCTIONS
 
@@ -217,6 +218,7 @@ function ApiKeyDisplay({
   apiKey: string;
   onDismiss: () => void;
 }) {
+  const { t } = useAppTranslation();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -231,11 +233,10 @@ function ApiKeyDisplay({
         <AlertTriangle className="h-6 w-6 text-yellow-600 mt-0.5 shrink-0" />
         <div className="space-y-1">
           <h3 className="font-semibold text-yellow-800">
-            Device API Key Generated
+            {t("settings.devices.keyTitle")}
           </h3>
           <p className="text-sm text-yellow-700">
-            This API key will only be shown once. Please copy and store it
-            securely before continuing.
+            {t("settings.devices.keyWarning")}
           </p>
         </div>
       </div>
@@ -260,7 +261,7 @@ function ApiKeyDisplay({
       </div>
 
       <Button type="button" variant="outline" onClick={onDismiss}>
-        I have saved the API key
+        {t("settings.devices.keySaved")}
       </Button>
     </div>
   );
@@ -269,6 +270,7 @@ function ApiKeyDisplay({
 // COMPONENT
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { device, clinics, isSuperAdmin } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const splatParam = Route.useParams()._splat;
@@ -302,8 +304,7 @@ function RouteComponent() {
     return (
       <div className="container py-6">
         <p className="text-muted-foreground">
-          You are not authorized to view this page. Only Super Admins can manage
-          devices.
+          {t("settings.devices.unauthorized")}
         </p>
       </div>
     );
@@ -317,7 +318,7 @@ function RouteComponent() {
         try {
           specs = JSON.parse(data.specifications);
         } catch {
-          toast.error("Specifications must be valid JSON");
+          toast.error(t("settings.devices.specsInvalid"));
           setIsSubmitting(false);
           return;
         }
@@ -340,7 +341,7 @@ function RouteComponent() {
             },
           },
         });
-        toast.success("Device updated successfully");
+        toast.success(t("settings.devices.updated"));
         navigate({ to: "/app/settings/devices" });
       } else {
         const result = await registerDevice({
@@ -356,12 +357,12 @@ function RouteComponent() {
             specifications: specs,
           },
         });
-        toast.success("Device registered successfully");
+        toast.success(t("settings.devices.registered"));
         setApiKey(result.api_key);
       }
     } catch (error) {
       Logger.error({ msg: "Error submitting form:", error });
-      toast.error("Failed to save device");
+      toast.error(t("settings.devices.saveFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -371,7 +372,7 @@ function RouteComponent() {
     if (!device) return;
     if (
       !window.confirm(
-        "Are you sure? Regenerating the API key will invalidate the current key. The device will need to be updated with the new key.",
+        t("settings.devices.regenerateConfirm"),
       )
     )
       return;
@@ -380,10 +381,10 @@ function RouteComponent() {
     try {
       const result = await regenerateDeviceApiKey({ data: { id: device.id } });
       setApiKey(result.api_key);
-      toast.success("API key regenerated");
+      toast.success(t("settings.devices.keyRegenerated"));
     } catch (error) {
       Logger.error({ msg: "Failed to regenerate API key:", error });
-      toast.error("Failed to regenerate API key");
+      toast.error(t("settings.devices.keyRegenerateFailed"));
     } finally {
       setIsRegenerating(false);
     }
@@ -394,7 +395,7 @@ function RouteComponent() {
   if (apiKey && !isEditMode) {
     return (
       <div className="container py-6 max-w-xl space-y-6">
-        <h1 className="text-2xl font-bold">Device Registered</h1>
+        <h1 className="text-2xl font-bold">{t("settings.devices.registeredTitle")}</h1>
         <ApiKeyDisplay
           apiKey={apiKey}
           onDismiss={() => navigate({ to: "/app/settings/devices" })}
@@ -407,7 +408,9 @@ function RouteComponent() {
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">
-          {isEditMode ? "Edit Device" : "Register New Device"}
+          {isEditMode
+            ? t("settings.devices.editTitle")
+            : t("settings.devices.registerNew")}
         </h1>
       </div>
 
@@ -421,15 +424,18 @@ function RouteComponent() {
             <FormField
               control={form.control}
               name="name"
-              rules={{ required: "Name is required" }}
+              rules={{ required: t("settings.devices.nameRequired") }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>{t("settings.devices.name")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. Clinic A Tablet" {...field} />
+                    <Input
+                      placeholder={t("settings.devices.namePlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormDescription>
-                    A friendly name to identify this device.
+                    {t("settings.devices.nameDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -441,20 +447,24 @@ function RouteComponent() {
               name="device_type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Device Type</FormLabel>
+                  <FormLabel>{t("settings.devices.deviceType")}</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select device type" />
+                        <SelectValue
+                          placeholder={t("settings.devices.deviceTypePlaceholder")}
+                        />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {Device.deviceTypes.map((type) => (
                         <SelectItem key={type} value={type}>
-                          {DEVICE_TYPE_LABELS[type]}
+                          {t(`settings.devices.types.${type}`, {
+                            defaultValue: DEVICE_TYPE_LABELS[type],
+                          })}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -469,15 +479,15 @@ function RouteComponent() {
               name="hardware_id"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Hardware ID</FormLabel>
+                  <FormLabel>{t("settings.devices.hardwareId")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="Optional hardware identifier"
+                      placeholder={t("settings.devices.hardwareIdPlaceholder")}
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
-                    A unique hardware identifier for this device (optional).
+                    {t("settings.devices.hardwareIdDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -489,20 +499,24 @@ function RouteComponent() {
               name="hardware_id_type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Hardware ID Type</FormLabel>
+                  <FormLabel>{t("settings.devices.hardwareIdType")}</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value || undefined}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select type (optional)" />
+                        <SelectValue
+                          placeholder={t("settings.devices.hardwareIdTypePlaceholder")}
+                        />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {Device.hardwareIdTypes.map((type) => (
                         <SelectItem key={type} value={type}>
-                          {HARDWARE_ID_TYPE_LABELS[type]}
+                          {t(`settings.devices.hardwareTypes.${type}`, {
+                            defaultValue: HARDWARE_ID_TYPE_LABELS[type],
+                          })}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -517,13 +531,15 @@ function RouteComponent() {
               name="os_type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>OS Type</FormLabel>
+                  <FormLabel>{t("settings.devices.osType")}</FormLabel>
                   <Creatable
                     isClearable
                     isSearchable
-                    placeholder="Select or type an OS..."
+                    placeholder={t("settings.devices.osPlaceholder")}
                     options={OS_TYPE_OPTIONS}
-                    formatCreateLabel={(input) => `Use "${input}"`}
+                    formatCreateLabel={(input) =>
+                      t("settings.devices.osCreate", { input })
+                    }
                     value={
                       field.value
                         ? { value: field.value, label: field.value }
@@ -543,9 +559,12 @@ function RouteComponent() {
               name="app_version"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>App Version</FormLabel>
+                  <FormLabel>{t("settings.devices.appVersion")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. 2.1.0" {...field} />
+                    <Input
+                      placeholder={t("settings.devices.appVersionPlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -558,21 +577,20 @@ function RouteComponent() {
               name="clinic_ids"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Assigned Clinics</FormLabel>
+                  <FormLabel>{t("settings.devices.clinics")}</FormLabel>
                   <MultiSelect
                     options={
                       clinics?.map((c) => ({
-                        label: c.name || "Unnamed Clinic",
+                        label: c.name || t("settings.devices.unnamedClinic"),
                         value: c.id,
                       })) ?? []
                     }
                     defaultValue={field.value}
                     onValueChange={field.onChange}
-                    placeholder="All Clinics (no restriction)"
+                    placeholder={t("settings.devices.clinicsPlaceholder")}
                   />
                   <FormDescription>
-                    Select clinics this device should sync data with. Leave
-                    empty for all clinics.
+                    {t("settings.devices.clinicsDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -604,14 +622,14 @@ function RouteComponent() {
 
             <div className="flex justify-end gap-4">
               <Button type="button" variant="outline" asChild>
-                <Link to="/app/settings/devices">Cancel</Link>
+                <Link to="/app/settings/devices">{t("common.buttons.cancel")}</Link>
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting
-                  ? "Saving..."
+                  ? t("settings.devices.saving")
                   : isEditMode
-                    ? "Update Device"
-                    : "Register Device"}
+                    ? t("settings.devices.updateDevice")
+                    : t("settings.devices.registerDevice")}
               </Button>
             </div>
           </form>
@@ -632,10 +650,11 @@ function RouteComponent() {
             )}
 
             <div className="space-y-4">
-              <h2 className="text-xl font-semibold">Regenerate API Key</h2>
+              <h2 className="text-xl font-semibold">
+                {t("settings.devices.regenerateTitle")}
+              </h2>
               <p className="text-sm text-muted-foreground">
-                Regenerating the API key will immediately invalidate the current
-                key. The device will need to be reconfigured with the new key.
+                {t("settings.devices.regenerateDescription")}
               </p>
               <Button
                 type="button"
@@ -643,7 +662,9 @@ function RouteComponent() {
                 onClick={handleRegenerateApiKey}
                 disabled={isRegenerating}
               >
-                {isRegenerating ? "Regenerating..." : "Regenerate API Key"}
+                {isRegenerating
+                  ? t("settings.devices.regenerating")
+                  : t("settings.devices.regenerate")}
               </Button>
             </div>
           </>

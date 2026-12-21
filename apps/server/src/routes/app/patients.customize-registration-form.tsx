@@ -1,16 +1,17 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { Language } from "@/models/language";
+import { createFileRoute } from "@tanstack/react-router";
 import sortBy from "lodash/sortBy";
 import { useEffect, useMemo, useState } from "react";
 import { useImmer, useImmerReducer } from "use-immer";
 
-import PatientRegistrationForm from "@/models/patient-registration-form";
-import type { FieldRuleSlots } from "@/models/form-rules";
-import { detectComputedValueCycles } from "@/lib/form-rule-cycles";
 import { FieldLogicPanel } from "@/components/form-builder/FieldLogicPanel";
 import { RegistrationFormPreviewPane } from "@/components/form-builder/RegistrationFormPreviewPane";
-import { v1 as uuidv1 } from "uuid";
-import { baseFields } from "@/data/registration-form-base-fields";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   Select,
   SelectContent,
@@ -20,32 +21,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Button } from "@/components/ui/button";
-import React from "react";
-import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import { baseFields } from "@/data/registration-form-base-fields";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { detectComputedValueCycles } from "@/lib/form-rule-cycles";
+import { logAdminAudit } from "@/lib/server-functions/audit";
 import { getPatientRegistrationForm } from "@/lib/server-functions/patient-registration-forms";
-import { Logger } from "@hikmahealth/js-utils";
-import {
-  LucideChevronDown,
-  LucideGripHorizontal,
-  LucideRefreshCcwDot,
-  LucideSlidersHorizontal,
-  LucideTrash2,
-} from "lucide-react";
+import { superAdminMiddleware } from "@/middleware/auth";
+import type { FieldRuleSlots } from "@/models/form-rules";
+import PatientRegistrationForm from "@/models/patient-registration-form";
 import {
   DndContext,
+  type DragEndEvent,
   KeyboardSensor,
   PointerSensor,
   closestCenter,
   useSensor,
   useSensors,
-  type DragEndEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -54,8 +45,43 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { superAdminMiddleware } from "@/middleware/auth";
-import { logAdminAudit } from "@/lib/server-functions/audit";
+import { Logger } from "@hikmahealth/js-utils";
+import { createServerFn } from "@tanstack/react-start";
+import type { TFunction } from "i18next";
+import {
+  LucideChevronDown,
+  LucideGripHorizontal,
+  LucideRefreshCcwDot,
+  LucideSlidersHorizontal,
+  LucideTrash2,
+} from "lucide-react";
+import React from "react";
+import { v1 as uuidv1 } from "uuid";
+import { z } from "zod";
+
+function formContentLanguageLabel(code: string, t: TFunction): string {
+  if (code === "en") return t("common.language.en");
+  if (code === "es") return t("patients.formLanguages.spanish");
+  if (code === "ar") return t("patients.formLanguages.arabic");
+  return code;
+}
+
+function fieldTypeLabel(type: string, t: TFunction): string {
+  switch (type) {
+    case "number":
+      return t("patients.customize.fieldTypes.number");
+    case "text":
+      return t("patients.customize.fieldTypes.text");
+    case "select":
+      return t("patients.customize.fieldTypes.select");
+    case "checkbox":
+      return t("patients.customize.fieldTypes.checkbox");
+    case "date":
+      return t("patients.customize.fieldTypes.date");
+    default:
+      return type;
+  }
+}
 
 const saveForm = createServerFn({ method: "POST" })
   .validator((data: PatientRegistrationForm.EncodedT) => data)
@@ -481,6 +507,7 @@ const defaultEmptyForm: PatientRegistrationForm.EncodedT = {
 };
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { patientRegistrationForm } = Route.useLoaderData();
   const loadedForm =
     (patientRegistrationForm as PatientRegistrationForm.EncodedT) ??
@@ -556,12 +583,10 @@ function RouteComponent() {
     if (!result.success) {
       Logger.error(result.error);
       if (result.error.issues.find((err) => err.path.includes("options"))) {
-        return alert(
-          "Please make sure all select fields have at least one option",
-        );
+        return alert(t("patients.customize.optionsRequired"));
       } else {
         ignoreErrors = window.confirm(
-          "Some fields of the form are incomplete or empty. Are you sure you want to continue?",
+          t("patients.customize.incompleteConfirm"),
         );
       }
     }
@@ -585,7 +610,7 @@ function RouteComponent() {
         .map((c) => c.fieldIds.map((id) => labelById.get(id) ?? id).join(" → "))
         .join("; ");
       alert(
-        `Cyclic computedValue dependency detected: ${cycleDescriptions}.\nRemove the cycle before saving.`,
+        t("patients.customize.cycleDetected", { cycles: cycleDescriptions }),
       );
       return;
     }
@@ -595,10 +620,10 @@ function RouteComponent() {
 
       try {
         const res = await saveForm({ data: state });
-        alert("Form saved successfully!");
+        alert(t("patients.customize.saved"));
       } catch (error) {
         Logger.error({ msg: "Failed to save form:", error });
-        alert("Failed to save the form. Please try again later.");
+        alert(t("patients.customize.saveFailed"));
       } finally {
         setLoading(false);
       }
@@ -610,7 +635,7 @@ function RouteComponent() {
   const confirmRemoveField = (field: PatientRegistrationForm.Field) => {
     if (
       !window.confirm(
-        `Are you sure you want to remove ${field.label.en}. This does not affect data already collected and can be undone in the future.`,
+        t("patients.customize.removeConfirm", { name: field.label.en }),
       )
     ) {
       return;
@@ -629,14 +654,20 @@ function RouteComponent() {
         </div>
         <Select value={formLanguage} onValueChange={setFormLanguage}>
           <SelectTrigger className="w-45">
-            <SelectValue placeholder="Select a language" />
+            <SelectValue placeholder={t("patients.customize.selectLanguage")} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
-              <SelectLabel>Languages</SelectLabel>
-              <SelectItem value="en">English</SelectItem>
-              <SelectItem value="ar">Arabic</SelectItem>
-              <SelectItem value="es">Spanish</SelectItem>
+              <SelectLabel>{t("patients.customize.languages")}</SelectLabel>
+              <SelectItem value="en">
+                {formContentLanguageLabel("en", t)}
+              </SelectItem>
+              <SelectItem value="ar">
+                {formContentLanguageLabel("ar", t)}
+              </SelectItem>
+              <SelectItem value="es">
+                {formContentLanguageLabel("es", t)}
+              </SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -695,7 +726,7 @@ function RouteComponent() {
                                 size="sm"
                               >
                                 <LucideTrash2 />
-                                Delete Field
+                                {t("patients.customize.deleteField")}
                               </Button>
                             </div>
                           </CollapsibleContent>
@@ -723,7 +754,7 @@ function RouteComponent() {
               variant="outline"
               className="w-full"
             >
-              + Add Field
+              {t("patients.customize.addField")}
             </Button>
 
             <Button
@@ -731,7 +762,7 @@ function RouteComponent() {
               className="w-full primary"
               onClick={submit}
             >
-              {loading ? "Loading ..." : "Submit"}
+              {loading ? t("common.loading") : t("common.buttons.submit")}
             </Button>
           </div>
         </div>
@@ -810,21 +841,26 @@ function OptionsEditor({
   dispatch: FormDispatch;
 }) {
   const { id } = field;
-  const friendlyLang = Language.friendlyLang;
+  const { t } = useAppTranslation();
 
   return (
     <div className="col-span-12">
       <div className="space-y-4">
-        <label className="text-sm font-medium leading-none">Options</label>
+        <label className="text-sm font-medium leading-none">
+          {t("patients.customize.options")}
+        </label>
         {field.options.map((option, idx) => {
           return (
             <div key={idx}>
               <div className="grid grid-cols-12 gap-2">
                 <div className="col-span-11">
                   <div className="space-y-2">
-                    <label className="text-sm font-medium leading-none">{`Option ${
-                      idx + 1
-                    } (English)`}</label>
+                    <label className="text-sm font-medium leading-none">
+                      {t("patients.customize.optionLabel", {
+                        n: idx + 1,
+                        language: formContentLanguageLabel("en", t),
+                      })}
+                    </label>
                     <input
                       type="text"
                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -867,7 +903,7 @@ function OptionsEditor({
                       })
                     }
                   >
-                    + Spanish
+                    {t("patients.customize.addSpanish")}
                   </Button>
                 )}
                 {!("ar" in option) && (
@@ -881,7 +917,7 @@ function OptionsEditor({
                       })
                     }
                   >
-                    + Arabic
+                    {t("patients.customize.addArabic")}
                   </Button>
                 )}
               </div>
@@ -893,9 +929,15 @@ function OptionsEditor({
                     <div className="grid grid-cols-12 gap-2" key={languageKey}>
                       <div className="col-span-10">
                         <div className="space-y-2">
-                          <label className="text-sm font-medium leading-none">{`Option ${
-                            idx + 1
-                          } (${friendlyLang(languageKey)})`}</label>
+                          <label className="text-sm font-medium leading-none">
+                            {t("patients.customize.optionLabel", {
+                              n: idx + 1,
+                              language: formContentLanguageLabel(
+                                languageKey,
+                                t,
+                              ),
+                            })}
+                          </label>
                           <input
                             type="text"
                             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -946,7 +988,7 @@ function OptionsEditor({
             dispatch({ type: "add-select-option", payload: { id } })
           }
         >
-          Add Select Option
+          {t("patients.customize.addOption")}
         </Button>
       </div>
     </div>
@@ -1005,6 +1047,7 @@ function FieldFlagsEditor({
   // select/checkbox values are multi-value, and dates round-trip through
   // representations that make exact equality unreliable.
   const uniqueEligible = fieldType === "text" || fieldType === "number";
+  const { t } = useAppTranslation();
 
   return (
     <div className="col-span-12 space-y-3">
@@ -1014,7 +1057,7 @@ function FieldFlagsEditor({
         onChange={() =>
           dispatch({ type: "toggle-visibility", payload: { id } })
         }
-        label="This field is visible to clinicians"
+        label={t("patients.customize.visible")}
       />
       <CheckboxRow
         id={`required-${id}`}
@@ -1022,7 +1065,7 @@ function FieldFlagsEditor({
         onChange={() =>
           dispatch({ type: "toggle-field-required", payload: { id } })
         }
-        label="This field is required"
+        label={t("patients.customize.required")}
       />
       {uniqueEligible && (
         <CheckboxRow
@@ -1031,7 +1074,7 @@ function FieldFlagsEditor({
           onChange={() =>
             dispatch({ type: "toggle-field-unique", payload: { id } })
           }
-          label="This field is unique - do not allow duplicates across patients"
+          label={t("patients.customize.unique")}
         />
       )}
       <CheckboxRow
@@ -1040,7 +1083,7 @@ function FieldFlagsEditor({
         onChange={() =>
           dispatch({ type: "toggle-field-searchable", payload: { id } })
         }
-        label="This field is included in advanced search"
+        label={t("patients.customize.searchable")}
       />
       <CheckboxRow
         id={`summary-${id}`}
@@ -1048,7 +1091,7 @@ function FieldFlagsEditor({
         onChange={() =>
           dispatch({ type: "toggle-field-shows-in-summary", payload: { id } })
         }
-        label="This field is visible in the patient file summary"
+        label={t("patients.customize.summary")}
       />
     </div>
   );
@@ -1065,6 +1108,7 @@ function FieldEditPanel({
   dispatch: FormDispatch;
 }) {
   const { id, label, fieldType, position } = field;
+  const { t } = useAppTranslation();
   const getTranslation = Language.getTranslation;
   const inputTypes = PatientRegistrationForm.inputTypes;
 
@@ -1095,7 +1139,9 @@ function FieldEditPanel({
               <div className="col-span-full">
                 <div className="space-y-1">
                   <label className="text-sm font-medium leading-none">
-                    {Language.friendlyLang(languageKey)} Field Name
+                    {t("patients.customize.fieldName", {
+                      language: formContentLanguageLabel(languageKey, t),
+                    })}
                   </label>
                   <input
                     type="text"
@@ -1121,7 +1167,7 @@ function FieldEditPanel({
         <div className="col-span-12 w-full">
           <div className="space-y-2 w-full">
             <label className="text-sm font-medium leading-none">
-              Field Type
+              {t("patients.customize.fieldType")}
             </label>
             <Select
               value={fieldType || "text"}
@@ -1141,7 +1187,7 @@ function FieldEditPanel({
               <SelectContent>
                 {inputTypes.map((type) => (
                   <SelectItem key={type} value={type}>
-                    {type}
+                    {fieldTypeLabel(type, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1189,6 +1235,7 @@ function DeletedFieldsList({
   dispatch: FormDispatch;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const { t } = useAppTranslation();
   if (fields.length === 0) return null;
 
   return (
@@ -1206,7 +1253,9 @@ function DeletedFieldsList({
             data-testid="field-logic-toggle"
             className="flex w-full items-center justify-between rounded-md hover:bg-muted/40"
           >
-            <div className="text-lg font-semibold">Deleted fields</div>
+            <div className="text-lg font-semibold">
+              {t("patients.customize.deletedFields")}
+            </div>
             <LucideChevronDown
               size="1rem"
               className={`transition-transform ${isOpen ? "rotate-0" : "-rotate-90"} align-cen`}
@@ -1229,7 +1278,7 @@ function DeletedFieldsList({
 
                 <Button
                   variant="link"
-                  aria-label="Settings"
+                  aria-label={t("patients.customize.settings")}
                   className="gap-1 text-green-700 cursor-pointer"
                   onClick={() =>
                     dispatch({
@@ -1239,7 +1288,7 @@ function DeletedFieldsList({
                   }
                 >
                   <LucideRefreshCcwDot />
-                  Restore
+                  {t("patients.customize.restore")}
                 </Button>
               </div>
             );

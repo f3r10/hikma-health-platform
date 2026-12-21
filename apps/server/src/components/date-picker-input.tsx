@@ -1,5 +1,5 @@
-import * as React from "react";
 import { ChevronDownIcon } from "lucide-react";
+import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -9,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 interface DatePickerProps {
   id?: string;
@@ -27,7 +28,7 @@ interface DatePickerProps {
 export function DatePickerInput({
   id = "date",
   label,
-  placeholder = "Select date",
+  placeholder,
   description,
   value,
   onChange,
@@ -37,6 +38,8 @@ export function DatePickerInput({
   calendarProps,
   popoverContentProps,
 }: DatePickerProps) {
+  const { t, formatDate } = useAppTranslation();
+  const placeholderText = placeholder ?? t("patients.datePicker.selectDate");
   const [open, setOpen] = React.useState(false);
   const [date, setDate] = React.useState<Date | undefined>(value);
 
@@ -70,7 +73,7 @@ export function DatePickerInput({
               buttonClassName || ""
             }`}
           >
-            {date ? date.toLocaleDateString() : placeholder}
+            {date ? formatDate(date, "P") : placeholderText}
             <ChevronDownIcon />
           </Button>
         </PopoverTrigger>

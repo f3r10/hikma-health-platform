@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/sidebar";
 import type User from "@/models/user";
 import type Clinic from "@/models/clinic";
+import { LanguageSwitcher } from "@/i18n/language-switcher";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 // This is sample data.
 export const navData = {
@@ -59,177 +61,177 @@ export const navData = {
   ],
   navMain: [
     {
-      title: "Dashboard",
+      titleKey: "nav.dashboard",
       url: "/app",
       icon: LayoutDashboard,
       isActive: true,
       items: [],
     },
     {
-      title: "Patients",
+      titleKey: "nav.patients",
       url: "#",
       icon: Users,
       isActive: true,
       items: [
         {
-          title: "Patients List",
+          titleKey: "nav.patientsList",
           url: "/app/patients",
         },
         {
-          title: "Register Patient",
+          titleKey: "nav.registerPatient",
           url: "/app/patients/register",
         },
         {
-          title: "Customize Registration Form",
+          titleKey: "nav.customizeRegistration",
           url: "/app/patients/customize-registration-form",
         },
       ],
     },
     {
-      title: "Event Forms",
+      titleKey: "nav.eventForms",
       url: "#",
       icon: LucideListChecks,
       isActive: true,
       items: [
         {
-          title: "Forms List",
+          titleKey: "nav.formsList",
           url: "/app/event-forms",
         },
         {
-          title: "Register New Form",
+          titleKey: "nav.registerNewForm",
           url: "/app/event-forms/edit",
         },
       ],
     },
     {
-      title: "Users",
+      titleKey: "nav.users",
       url: "#",
       icon: UserPlus,
       isActive: true,
       items: [
         {
-          title: "Users List",
+          titleKey: "nav.usersList",
           url: "/app/users",
         },
         {
-          title: "New User",
+          titleKey: "nav.newUser",
           url: "/app/users/edit",
         },
       ],
     },
     {
-      title: "Clinics",
+      titleKey: "nav.clinics",
       url: "#",
       icon: Building2,
       isActive: true,
       items: [
         {
-          title: "Clinics List",
+          titleKey: "nav.clinicsList",
           url: "/app/clinics",
         },
         {
-          title: "New Clinic",
+          titleKey: "nav.newClinic",
           url: "/app/clinics/edit",
         },
       ],
     },
     {
-      title: "Appointments",
+      titleKey: "nav.appointments",
       url: "#",
       icon: Calendar,
       isActive: true,
       items: [
         {
-          title: "Appointments List",
+          titleKey: "nav.appointmentsList",
           url: "/app/appointments",
         },
         {
-          title: "New Appointment",
+          titleKey: "nav.newAppointment",
           url: "/app/appointments/edit",
         },
       ],
     },
     {
-      title: "Inventory",
+      titleKey: "nav.inventory",
       url: "#",
       icon: Box,
       isActive: true,
       items: [
         {
-          title: "Drug Catalogue",
+          titleKey: "nav.drugCatalogue",
           url: "/app/inventory/drug-catalogue",
         },
         {
-          title: "Clinic Inventory",
+          titleKey: "nav.clinicInventory",
           url: "/app/inventory/clinic-inventory",
         },
       ],
     },
     {
-      title: "Prescriptions",
+      titleKey: "nav.prescriptions",
       url: "#",
       icon: Pill,
       isActive: true,
       items: [
         {
-          title: "Prescriptions List",
+          titleKey: "nav.prescriptionsList",
           url: "/app/prescriptions",
         },
         {
-          title: "New Prescription",
+          titleKey: "nav.newPrescription",
           url: "/app/prescriptions/edit",
         },
       ],
     },
     {
-      title: "Education",
+      titleKey: "nav.education",
       url: "#",
       icon: LucideSchool2,
       isActive: true,
       items: [
         {
-          title: "Content List",
+          titleKey: "nav.contentList",
           url: "/app/education",
           icon: BarChart3,
         },
         {
-          title: "New Content",
+          titleKey: "nav.newContent",
           url: "/app/education/new/editor",
         },
       ],
     },
     {
-      title: "Data Analysis",
+      titleKey: "nav.dataAnalysis",
       url: "#",
       icon: BarChart3,
       isActive: true,
       items: [
         {
-          title: "Reports 🧪",
+          titleKey: "nav.reports",
           url: "/app/reports",
           icon: BarChart3,
         },
         {
-          title: "Explore Events",
+          titleKey: "nav.exploreEvents",
           url: "/app/data/events",
         },
       ],
     },
     {
-      title: "Settings",
+      titleKey: "nav.settings",
       url: "#",
       icon: FolderCog,
       isActive: true,
       items: [
         {
           // Also carries the QR that points a mobile app at this server.
-          title: "Devices",
+          titleKey: "nav.devices",
           url: "/app/settings/devices",
         },
         {
           // Client-app layout editors live under this page rather than as their
           // own sidebar entries.
-          title: "Configuration",
+          titleKey: "nav.configuration",
           url: "/app/settings/configurations",
         },
         // {
@@ -239,13 +241,13 @@ export const navData = {
       ],
     },
     {
-      title: "Audit",
+      titleKey: "nav.audit",
       url: "#",
       icon: HatGlassesIcon,
       isActive: true,
       items: [
         {
-          title: "Sync Attempts",
+          titleKey: "nav.syncAttempts",
           url: "/app/audit/sync-attempts",
         },
       ],
@@ -286,16 +288,20 @@ export function AppSidebar({
   handleSignOut,
   ...props
 }: AppSidebarProps) {
+  const { t } = useAppTranslation();
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <TeamSwitcher
           teams={[
-            organizationLevelClinic,
+            {
+              ...organizationLevelClinic,
+              plan: t("nav.entireOrganization"),
+            },
             ...clinics.map((clinic) => ({
               id: clinic.id,
               name: clinic.name || "",
-              logo: () => <img src="/logo187.png" alt="Hikma Health" />,
+              logo: () => <img src="/logo187.png" alt={t("common.appName")} />,
               // url: `/app/clinics/${clinic.id}`,
               plan: "",
             })),
@@ -314,6 +320,9 @@ export function AppSidebar({
         {/* <NavProjects projects={navData.projects} /> */}
       </SidebarContent>
       <SidebarFooter>
+        <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
+          <LanguageSwitcher className="w-full justify-center" />
+        </div>
         {currentUser && <NavUser user={currentUser} />}
       </SidebarFooter>
       <SidebarRail />

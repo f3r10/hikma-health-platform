@@ -31,6 +31,8 @@ import { Logger } from "@hikmahealth/js-utils";
 import { getDefaultCredentialStatusFn } from "@/lib/server-functions/setup";
 import { DefaultCredentialBanner } from "@/components/setup/default-credential-banner";
 import type { DefaultCredentialStatus } from "@/lib/setup/default-credential";
+import { LanguageSwitcher } from "@/i18n/language-switcher";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 export const Route = createFileRoute("/app")({
   beforeLoad: async () => {
@@ -68,9 +70,10 @@ async function loadDefaultCredentialStatus(
 }
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { currentUser, clinics, defaultCredential } = Route.useLoaderData();
   const handleSignOut = () => {
-    if (window.confirm("Are you sure you want to sign out?")) {
+    if (window.confirm(t("common.confirm.signOut"))) {
       fetch(`/api/auth/sign-out`, {
         method: "POST",
         headers: {
@@ -107,7 +110,7 @@ function RouteComponent() {
       )}
       <SidebarInset>
         <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-          <div className="flex items-center gap-2 px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator
               orientation="vertical"
@@ -120,10 +123,12 @@ function RouteComponent() {
                     {index > 0 && <BreadcrumbSeparator />}
                     <BreadcrumbItem>
                       {index === breadcrumbs.length - 1 ? (
-                        <BreadcrumbPage>{crumb.name}</BreadcrumbPage>
+                        <BreadcrumbPage>
+                          {crumb.nameKey ? t(crumb.nameKey) : crumb.name}
+                        </BreadcrumbPage>
                       ) : (
                         <BreadcrumbLink href={crumb.url || "#"}>
-                          {crumb.name}
+                          {crumb.nameKey ? t(crumb.nameKey) : crumb.name}
                         </BreadcrumbLink>
                       )}
                     </BreadcrumbItem>
@@ -131,6 +136,9 @@ function RouteComponent() {
                 ))}
               </BreadcrumbList>
             </Breadcrumb>
+          </div>
+          <div className="px-4">
+            <LanguageSwitcher />
           </div>
         </header>
         <div className="px-8">
@@ -152,10 +160,11 @@ function RouteComponent() {
 function getBreadcrumbs(path: string, items: typeof navData.navMain) {
   // If path is just /app, return Dashboard
   if (path === "/app") {
-    return [{ name: "Dashboard", url: "/app" }];
+    return [{ nameKey: "nav.dashboard", name: "", url: "/app" }];
   }
 
-  const breadcrumbs: { name: string; url: string }[] = [];
+  const breadcrumbs: { nameKey: string | null; name: string; url: string }[] =
+    [];
   const pathParts = path.split("/").filter(Boolean);
 
   // Skip the "app" part as it's the base
@@ -190,7 +199,8 @@ function getBreadcrumbs(path: string, items: typeof navData.navMain) {
 
   if (mainItem) {
     breadcrumbs.push({
-      name: mainItem.title,
+      nameKey: mainItem.titleKey,
+      name: "",
       url: mainItem.url !== "#" ? mainItem.url : `/app/${mainSection}`,
     });
 
@@ -201,12 +211,14 @@ function getBreadcrumbs(path: string, items: typeof navData.navMain) {
 
       if (subItem) {
         breadcrumbs.push({
-          name: subItem.title,
+          nameKey: subItem.titleKey,
+          name: "",
           url: subItem.url,
         });
       } else {
         // If no exact match found, just add the subpath as is
         breadcrumbs.push({
+          nameKey: null,
           name: pathParts.slice(1).join("/"),
           url: fullSubPath,
         });
@@ -215,6 +227,7 @@ function getBreadcrumbs(path: string, items: typeof navData.navMain) {
   } else {
     // If no match found in main items, just return the path as is
     breadcrumbs.push({
+      nameKey: null,
       name: mainSection,
       url: `/app/${mainSection}`,
     });

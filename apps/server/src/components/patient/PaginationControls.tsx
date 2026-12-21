@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { Pagination } from "@/lib/server-functions/builders";
+import { i18n } from "@/i18n/instance";
 
 type Props = {
   pagination: Pagination;
@@ -8,8 +10,17 @@ type Props = {
   loading?: boolean;
 };
 
+type Translate = (
+  key: string,
+  options?: Record<string, unknown>,
+) => string;
+
+const defaultTranslate: Translate = (key, options) => i18n.t(key, options);
+
 /** Simple prev/next pagination bar with page info. */
 export function PaginationControls({ pagination, onPageChange, loading }: Props) {
+  const { t } = useTranslation();
+  const translate: Translate = (key, options) => t(key, options);
   const { offset, limit, total, hasMore } = pagination;
   const currentPage = Math.floor(offset / limit) + 1;
   const totalPages = total > 0 ? Math.ceil(total / limit) : 1;
@@ -18,9 +29,7 @@ export function PaginationControls({ pagination, onPageChange, loading }: Props)
   return (
     <div className="flex items-center justify-between pt-4">
       <span className="text-sm text-muted-foreground">
-        {total > 0
-          ? `${offset + 1}–${Math.min(offset + limit, total)} of ${total}`
-          : "No results"}
+        {displayRange(offset, limit, total, translate)}
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -30,10 +39,13 @@ export function PaginationControls({ pagination, onPageChange, loading }: Props)
           onClick={() => onPageChange(Math.max(0, offset - limit))}
         >
           <ChevronLeft className="h-4 w-4" />
-          Prev
+          {t("common.pagination.prev")}
         </Button>
         <span className="text-sm text-muted-foreground">
-          Page {currentPage} of {totalPages}
+          {t("common.pagination.page", {
+            current: currentPage,
+            total: totalPages,
+          })}
         </span>
         <Button
           variant="outline"
@@ -41,7 +53,7 @@ export function PaginationControls({ pagination, onPageChange, loading }: Props)
           disabled={!hasMore || loading}
           onClick={() => onPageChange(offset + limit)}
         >
-          Next
+          {t("common.pagination.next")}
           <ChevronRight className="h-4 w-4" />
         </Button>
       </div>
@@ -58,7 +70,14 @@ export const totalPages = (total: number, limit: number): number =>
   total > 0 ? Math.ceil(total / Math.max(1, limit)) : 1;
 
 /** Derive the display range string, e.g. "1–10 of 42". */
-export const displayRange = (offset: number, limit: number, total: number): string =>
-  total > 0
-    ? `${offset + 1}–${Math.min(offset + limit, total)} of ${total}`
-    : "No results";
+export const displayRange = (
+  offset: number,
+  limit: number,
+  total: number,
+  translate: Translate = defaultTranslate,
+): string => {
+  if (total <= 0) return translate("common.pagination.noResults");
+  const start = offset + 1;
+  const end = Math.min(offset + limit, total);
+  return translate("common.pagination.range", { start, end, total });
+};

@@ -1,3 +1,4 @@
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Input } from "@/components/ui/input";
 import eq from "lodash/eq";
 import upperFirst from "lodash/upperFirst";
@@ -63,50 +64,69 @@ type MedicineInputProps = {
 
 export const MedicineInput = React.memo(
   ({ description, name }: MedicineInputProps) => {
+    const { t } = useAppTranslation();
+    const formLabel = (opt: string) => {
+      const key = `formBuilder.medicine.forms.${opt}`;
+      const label = t(key);
+      return label === key ? upperFirst(opt) : label;
+    };
+    const routeLabel = (opt: string) => {
+      const key = `formBuilder.medicine.routes.${opt}`;
+      const label = t(key);
+      return label === key ? upperFirst(opt) : label;
+    };
+    const unitLabel = (opt: string) =>
+      opt === "units" ? t("formBuilder.medicine.units") : opt;
     return (
       <div className="w-full">
-        <h4 className="text-lg font-bold">{name || "Medicine"}</h4>
+        <h4 className="text-lg font-bold">
+          {name || t("formBuilder.medicine.fallbackName")}
+        </h4>
         <h6 className={`text-sm text-gray-500`}>
-          {description || "Enter the medicine details"}
+          {description || t("formBuilder.medicine.fallbackDescription")}
         </h6>
         <div className="space-y-1 w-full">
           <div className={`grid grid-cols-2 space-between space-x-4 w-full`}>
-            <Input className={`flex`} label="Medicine Name" />
+            <Input className={`flex`} label={t("formBuilder.medicine.name")} />
             <SelectInput
               data={EventForm.medicineForms.map((opt) => ({
-                label: upperFirst(opt),
+                label: formLabel(opt),
                 value: opt,
               }))}
-              label="Medicine Form"
+              label={t("formBuilder.medicine.form")}
               className="w-full"
             />
           </div>
 
           <div className={`grid grid-cols-2 space-between space-x-4 w-full`}>
-            <Input type="number" className={`flex-1`} label="Concentration" />
+            <Input
+              type="number"
+              className={`flex-1`}
+              label={t("formBuilder.medicine.concentration")}
+            />
             <SelectInput
               className={`w-full`}
               data={EventForm.doseUnits.map((opt) => ({
-                label: opt,
+                label: unitLabel(opt),
                 value: opt,
               }))}
-              label="Unit"
+              label={t("formBuilder.medicine.unit")}
             />
           </div>
 
           <div className={`grid grid-cols-2 space-between space-x-4 w-full`}>
             <Input
               className={`w-full`}
-              label="Frequency & Duration"
-              placeholder="1 x 3 x 4 days"
+              label={t("formBuilder.medicine.frequency")}
+              placeholder={t("formBuilder.medicine.frequencyPlaceholder")}
             />
             <SelectInput
               className={`w-full`}
               data={EventForm.medicineRoutes.map((opt) => ({
-                label: upperFirst(opt),
+                label: routeLabel(opt),
                 value: opt,
               }))}
-              label="Route"
+              label={t("formBuilder.medicine.route")}
             />
           </div>
         </div>

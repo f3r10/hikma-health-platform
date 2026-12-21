@@ -1,8 +1,9 @@
-import * as React from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { searchPatients } from "@/lib/server-functions/patients";
-import AsyncSelect from "react-select/async";
 import type Patient from "@/models/patient";
 import { Label } from "@radix-ui/react-label";
+import * as React from "react";
+import AsyncSelect from "react-select/async";
 
 type MultiSelectProps = {
   isMulti: true;
@@ -37,6 +38,7 @@ export function PatientSearchSelect({
   defaultValue,
   defaultPatients,
 }: Props) {
+  const { t } = useAppTranslation();
   const formatPatientOption = (patient: Patient.EncodedT) => ({
     value: patient.id,
     label: `${patient.given_name} ${patient.surname}`,
@@ -75,7 +77,7 @@ export function PatientSearchSelect({
         cacheOptions
         clearable={clearable}
         isClearable={clearable}
-        placeholder="Search for a patient"
+        placeholder={t("patients.searchSelect.placeholder")}
         defaultValue={
           (defaultPatients || []).length > 0 &&
           (isMulti

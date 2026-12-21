@@ -18,23 +18,26 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
 import { Link, useLocation } from "@tanstack/react-router";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 export function NavMain({
   items,
   handleSignOut,
 }: {
   items: {
-    title: string;
+    titleKey: string;
     url: string;
     icon?: LucideIcon;
     isActive?: boolean;
     items?: {
-      title: string;
+      titleKey: string;
       url: string;
+      icon?: LucideIcon;
     }[];
   }[];
   handleSignOut: () => void;
 }) {
+  const { t } = useAppTranslation();
   const { pathname } = useLocation();
 
   const normalize = (p: string) => (p.endsWith("/") ? p.slice(0, -1) : p);
@@ -46,7 +49,7 @@ export function NavMain({
       <SidebarMenu>
         {items.map((item) => (
           <Collapsible
-            key={item.title}
+            key={item.titleKey}
             asChild
             defaultOpen={item.isActive}
             className="group/collapsible"
@@ -55,19 +58,19 @@ export function NavMain({
               {item.items && item.items.length > 0 ? (
                 <>
                   <CollapsibleTrigger asChild>
-                    <SidebarMenuButton tooltip={item.title}>
+                    <SidebarMenuButton tooltip={t(item.titleKey)}>
                       {item.icon && <item.icon />}
-                      <span>{item.title}</span>
+                      <span>{t(item.titleKey)}</span>
                       <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <SidebarMenuSub>
                       {item.items.map((subItem) => (
-                        <SidebarMenuSubItem key={subItem.title}>
+                        <SidebarMenuSubItem key={subItem.titleKey}>
                           <SidebarMenuSubButton asChild isActive={isActiveUrl(subItem.url)}>
                             <Link to={subItem.url}>
-                              <span>{subItem.title}</span>
+                              <span>{t(subItem.titleKey)}</span>
                             </Link>
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>
@@ -76,10 +79,10 @@ export function NavMain({
                   </CollapsibleContent>
                 </>
               ) : (
-                <SidebarMenuButton asChild tooltip={item.title} isActive={isActiveUrl(item.url)}>
+                <SidebarMenuButton asChild tooltip={t(item.titleKey)} isActive={isActiveUrl(item.url)}>
                   <Link to={item.url}>
                     {item.icon && <item.icon />}
-                    <span>{item.title}</span>
+                    <span>{t(item.titleKey)}</span>
                   </Link>
                 </SidebarMenuButton>
               )}
@@ -88,13 +91,13 @@ export function NavMain({
         ))}
         <SidebarMenuButton
           asChild
-          tooltip="Sign out"
+          tooltip={t("nav.signOut")}
           data-testid="sign-out-button"
           onClick={handleSignOut}
         >
           <div className="flex space-x-2">
             <LucideLogOut className="w-4 h-4" />
-            <span>Sign out</span>
+            <span>{t("nav.signOut")}</span>
           </div>
         </SidebarMenuButton>
       </SidebarMenu>

@@ -1,11 +1,4 @@
-import {
-  createFileRoute,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-import { superAdminMiddleware } from "@/middleware/auth";
-import Clinic from "@/models/clinic";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -14,7 +7,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { Result } from "@/lib/result";
+import { logAdminAudit } from "@/lib/server-functions/audit";
+import { getAllClinics } from "@/lib/server-functions/clinics";
+import { superAdminMiddleware } from "@/middleware/auth";
+import Clinic from "@/models/clinic";
+import { Logger } from "@hikmahealth/js-utils";
+import {
+  createFileRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 import {
   LucideArchive,
   LucideEdit,
@@ -22,11 +28,6 @@ import {
   LucideView,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getAllClinics } from "@/lib/server-functions/clinics";
-import { Result } from "@/lib/result";
-import { Link } from "@tanstack/react-router";
-import { Logger } from "@hikmahealth/js-utils";
-import { logAdminAudit } from "@/lib/server-functions/audit";
 
 const deleteClinic = createServerFn({ method: "POST" })
   .validator((data: { id: string }) => data)
@@ -63,6 +64,7 @@ export const Route = createFileRoute("/app/clinics/")({
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { clinics } = Route.useLoaderData();
   const navigate = useNavigate();
   const router = useRouter();
@@ -77,7 +79,7 @@ function RouteComponent() {
 
   const handleDelete = (id: string) => {
     return;
-    if (!window.confirm("Are you sure you want to delete this clinic?")) {
+    if (!window.confirm(t("clinics.list.deleteConfirm"))) {
       return;
     }
 
@@ -87,7 +89,7 @@ function RouteComponent() {
         toast.error(error.message);
       })
       .then(() => {
-        toast.success("Clinic deleted successfully");
+        toast.success(t("clinics.list.deleted"));
         router.invalidate({ sync: true });
       });
   };
@@ -96,10 +98,10 @@ function RouteComponent() {
     const usersCount =
       clinics.find((clinic) => clinic.id === id)?.users?.length || 0;
     if (usersCount > 0) {
-      toast.error("Cannot archive a clinic with users");
+      toast.error(t("clinics.list.archiveBlocked"));
       return;
     }
-    if (!window.confirm("Are you sure you want to archive this clinic?")) {
+    if (!window.confirm(t("clinics.list.archiveConfirm"))) {
       return;
     }
 
@@ -109,7 +111,7 @@ function RouteComponent() {
         toast.error(error.message);
       })
       .then(() => {
-        toast.success("Clinic archived successfully");
+        toast.success(t("clinics.list.archived"));
         router.invalidate({ sync: true });
       });
   };
@@ -117,10 +119,10 @@ function RouteComponent() {
   return (
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Clinics</h1>
+        <h1 className="text-2xl font-bold">{t("clinics.list.title")}</h1>
         <Button asChild>
           <Link to="/app/clinics/edit/$" params={{ _splat: "new" }}>
-            Add Clinic
+            {t("clinics.list.add")}
           </Link>
         </Button>
       </div>
@@ -129,9 +131,9 @@ function RouteComponent() {
           <TableHeader>
             <TableRow>
               {/*562367a0-7101-15et-94a6-f558757a6785*/}
-              <TableHead>Name</TableHead>
-              <TableHead>Users</TableHead>
-              <TableHead>Actions</TableHead>
+              <TableHead>{t("clinics.list.name")}</TableHead>
+              <TableHead>{t("clinics.list.users")}</TableHead>
+              <TableHead>{t("clinics.list.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -147,14 +149,14 @@ function RouteComponent() {
                     onClick={() => handleOpen(clinic.id)}
                   >
                     <LucideView className="mr-2" />
-                    Open
+                    {t("clinics.list.open")}
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => handleEdit(clinic.id)}
                   >
                     <LucideEdit className="mr-2" />
-                    Edit
+                    {t("common.buttons.edit")}
                   </Button>
                   {/* DELETE IS NOT ALLOWED */}
                   {/*<Button
@@ -171,7 +173,7 @@ function RouteComponent() {
                     onClick={() => handleArchive(clinic.id)}
                   >
                     <LucideArchive className="mr-2" />
-                    Archive
+                    {t("clinics.list.archive")}
                   </Button>
                 </TableCell>
               </TableRow>
