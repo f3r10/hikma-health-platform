@@ -1,7 +1,10 @@
 name: Publish server image
 
-# Manual only. Not on push, and not on pull_request.
-# GitHub shows "Run workflow" after this file is on the default branch.
+# TEST ONLY. Throwaway preview of PR #1's server image.
+# Do not merge this workflow onto v3.
+#
+# Triggers on a pull request to v3 that touches this file, and on
+# workflow_dispatch. Pushes pr1-test tags and never :latest.
 #
 # ubuntu-latest on a public repository has 16 GB RAM
 # (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
@@ -10,6 +13,9 @@ name: Publish server image
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [v3]
+    paths: ['.github/workflows/server-image.yaml']
 
 permissions:
   contents: read
@@ -28,10 +34,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          echo "GITHUB_SHA=${GITHUB_SHA}"
+          echo "GITHUB_REF=${GITHUB_REF}"
+          echo "head_sha=${{ github.event.pull_request.head.sha }}"
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker build -f apps/server/Dockerfile \
-            -t "ghcr.io/f3r10/hikma-health-server:${GITHUB_SHA}" \
-            -t ghcr.io/f3r10/hikma-health-server:latest \
+            -t "ghcr.io/f3r10/hikma-health-server:pr1-test-${GITHUB_SHA::7}" \
+            -t ghcr.io/f3r10/hikma-health-server:pr1-test \
             .
-          docker push "ghcr.io/f3r10/hikma-health-server:${GITHUB_SHA}"
-          docker push ghcr.io/f3r10/hikma-health-server:latest
+          docker push "ghcr.io/f3r10/hikma-health-server:pr1-test-${GITHUB_SHA::7}"
+          docker push ghcr.io/f3r10/hikma-health-server:pr1-test
+          echo "Pushed image digest:"
+          docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/f3r10/hikma-health-server:pr1-test
+          echo "All RepoDigests:"
+          docker inspect --format='{{json .RepoDigests}}' ghcr.io/f3r10/hikma-health-server:pr1-test
+          echo "Image size and architecture:"
+          docker image inspect --format 'uncompressed_bytes={{.Size}} architecture={{.Architecture}} os={{.Os}} variant={{.Variant}}' ghcr.io/f3r10/hikma-health-server:pr1-test
