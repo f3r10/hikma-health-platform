@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useRegistrationContentLanguage } from "@/i18n/registration-language";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { createServerCaller } from "@/integrations/trpc/router";
 import { Result } from "@/lib/result";
@@ -38,7 +39,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import type { TFunction } from "i18next";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { v1 as uuidv1 } from "uuid";
 
@@ -116,10 +117,9 @@ function formContentLanguageLabel(code: string, t: TFunction): string {
 
 function RouteComponent() {
   const { t } = useAppTranslation();
+  const [lang, setLang] = useRegistrationContentLanguage();
   const { patientRegistrationForm, clinicsList } = Route.useLoaderData();
   const navigate = Route.useNavigate();
-
-  const [lang, setLang] = useState<string>("en");
 
   const {
     formState,

@@ -166,6 +166,8 @@ export const catalog = {
     deleteFailed: "No se pudo eliminar al paciente",
   },
   customize: {
+    pageTitle: "Personalizar formulario de registro",
+    defaultFormName: "Formulario de registro de pacientes",
     selectLanguage: "Seleccione un idioma",
     languages: "Idiomas",
     deleteField: "Eliminar campo",

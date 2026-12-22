@@ -22,6 +22,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { baseFields } from "@/data/registration-form-base-fields";
+import {
+  DEFAULT_REGISTRATION_FORM_NAME,
+  displayRegistrationFormName,
+  useRegistrationContentLanguage,
+} from "@/i18n/registration-language";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { detectComputedValueCycles } from "@/lib/form-rule-cycles";
 import { logAdminAudit } from "@/lib/server-functions/audit";
@@ -494,7 +499,7 @@ function reducer(state: State, action: Action) {
 const defaultEmptyForm: PatientRegistrationForm.EncodedT = {
   id: uuidv1(),
   // Remove when the migrating to multiple forms support
-  name: "Patient Registration Form",
+  name: DEFAULT_REGISTRATION_FORM_NAME,
   fields: baseFields,
   metadata: {},
   created_at: new Date(),
@@ -508,6 +513,7 @@ const defaultEmptyForm: PatientRegistrationForm.EncodedT = {
 
 function RouteComponent() {
   const { t } = useAppTranslation();
+  const [formLanguage, setFormLanguage] = useRegistrationContentLanguage();
   const { patientRegistrationForm } = Route.useLoaderData();
   const loadedForm =
     (patientRegistrationForm as PatientRegistrationForm.EncodedT) ??
@@ -519,7 +525,6 @@ function RouteComponent() {
     fields: loadedForm.fields.map((f) => ({ unique: false, ...f })),
   };
 
-  const [formLanguage, setFormLanguage] = useState<Language.LanguageKey>("en");
   const [state, dispatch] = useImmerReducer(reducer, initialState);
   const { fields } = state;
   const [loading, setLoading] = useState(false);
@@ -603,7 +608,7 @@ function RouteComponent() {
       const labelById = new Map(
         state.fields.map((f) => [
           f.id,
-          Language.getTranslation(f.label, "en") || f.column || f.id,
+          Language.getTranslation(f.label, formLanguage) || f.column || f.id,
         ]),
       );
       const cycleDescriptions = computedCycles
@@ -635,7 +640,11 @@ function RouteComponent() {
   const confirmRemoveField = (field: PatientRegistrationForm.Field) => {
     if (
       !window.confirm(
-        t("patients.customize.removeConfirm", { name: field.label.en }),
+        t("patients.customize.removeConfirm", {
+          name:
+            Language.getTranslation(field.label, formLanguage) ||
+            field.label.en,
+        }),
       )
     ) {
       return;
@@ -650,23 +659,34 @@ function RouteComponent() {
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-screen overflow-hidden">
       <div className="mb-14 overflow-y-auto p-4">
         <div className="pb-4">
-          <h1 className="text-xl font-semibold">{state.name}</h1>
+          <h1 className="text-xl font-semibold">
+            {t("patients.customize.pageTitle")}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {displayRegistrationFormName(
+              state.name,
+              t("patients.customize.defaultFormName"),
+            )}
+          </p>
         </div>
         <Select value={formLanguage} onValueChange={setFormLanguage}>
-          <SelectTrigger className="w-45">
+          <SelectTrigger
+            className="w-45"
+            data-testid="registration-form-language"
+          >
             <SelectValue placeholder={t("patients.customize.selectLanguage")} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               <SelectLabel>{t("patients.customize.languages")}</SelectLabel>
+              <SelectItem value="es">
+                {formContentLanguageLabel("es", t)}
+              </SelectItem>
               <SelectItem value="en">
                 {formContentLanguageLabel("en", t)}
               </SelectItem>
               <SelectItem value="ar">
                 {formContentLanguageLabel("ar", t)}
-              </SelectItem>
-              <SelectItem value="es">
-                {formContentLanguageLabel("es", t)}
               </SelectItem>
             </SelectGroup>
           </SelectContent>
