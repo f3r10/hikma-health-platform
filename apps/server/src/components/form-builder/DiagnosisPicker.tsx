@@ -1,3 +1,4 @@
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Label } from "../ui/label";
 import AsyncSelect from "react-select/async";
 import type { MultiValue, SingleValue } from "react-select";
@@ -69,6 +70,7 @@ export function DiagnosisSelect({
   value,
   onChange,
 }: Props) {
+  const { t } = useAppTranslation();
   const loadOptions = async (inputValue: string) => {
     const search = await getMiniSearch();
     return search
@@ -125,7 +127,7 @@ export function DiagnosisSelect({
           isClearable
           loadOptions={loadOptions}
           defaultOptions
-          placeholder="Search for a diagnosis..."
+          placeholder={t("formBuilder.diagnosis.search")}
           value={controlledValue}
           onChange={handleChange}
         />

@@ -6,9 +6,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
 import type PatientProblem from "@/models/patient-problem";
 import type { Pagination } from "@/lib/server-functions/builders";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { PaginationControls } from "./PaginationControls";
 
 type Props = {
@@ -44,21 +44,27 @@ const verificationVariant = (status: string) => {
   }
 };
 
-const formatDate = (date: Date | string | null | undefined): string => {
-  if (!date) return "—";
-  try {
-    const d = new Date(date);
-    if (isNaN(d.getTime())) return "—";
-    return format(d, "MMM dd, yyyy");
-  } catch {
-    return "—";
-  }
-};
+const KNOWN_STATUSES = [
+  "active",
+  "remission",
+  "resolved",
+  "confirmed",
+  "provisional",
+  "refuted",
+] as const;
 
-const capitalize = (s: string): string =>
-  s.charAt(0).toUpperCase() + s.slice(1);
+type KnownStatus = (typeof KNOWN_STATUSES)[number];
+
+const isKnownStatus = (status: string): status is KnownStatus =>
+  (KNOWN_STATUSES as readonly string[]).includes(status);
 
 function ProblemRow({ problem }: { problem: PatientProblem.EncodedT }) {
+  const { t, formatDate } = useAppTranslation();
+  const statusLabel = (status: string) =>
+    isKnownStatus(status)
+      ? t(`patientsUi.problems.status.${status}`)
+      : status.charAt(0).toUpperCase() + status.slice(1);
+
   return (
     <div className="border rounded-lg p-4">
       <div className="flex justify-between items-start mb-2">
@@ -70,24 +76,36 @@ function ProblemRow({ problem }: { problem: PatientProblem.EncodedT }) {
         </div>
         <div className="flex gap-2">
           <Badge variant={clinicalStatusVariant(problem.clinical_status)}>
-            {capitalize(problem.clinical_status)}
+            {statusLabel(problem.clinical_status)}
           </Badge>
           {problem.verification_status !== "confirmed" && (
             <Badge variant={verificationVariant(problem.verification_status)}>
-              {capitalize(problem.verification_status)}
+              {statusLabel(problem.verification_status)}
             </Badge>
           )}
         </div>
       </div>
       <div className="flex gap-4 text-xs text-muted-foreground">
         {problem.onset_date && (
-          <span>Onset: {formatDate(problem.onset_date)}</span>
+          <span>
+            {t("patientsUi.problems.onset", {
+              date: formatDate(problem.onset_date, "MMM dd, yyyy"),
+            })}
+          </span>
         )}
         {problem.end_date && (
-          <span>Resolved: {formatDate(problem.end_date)}</span>
+          <span>
+            {t("patientsUi.problems.resolved", {
+              date: formatDate(problem.end_date, "MMM dd, yyyy"),
+            })}
+          </span>
         )}
         {problem.severity_score != null && (
-          <span>Severity: {problem.severity_score}/10</span>
+          <span>
+            {t("patientsUi.problems.severity", {
+              score: problem.severity_score,
+            })}
+          </span>
         )}
       </div>
     </div>
@@ -100,18 +118,17 @@ export function PatientProblemsList({
   onPageChange,
   loading,
 }: Props) {
+  const { t } = useAppTranslation();
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Problems / Diagnoses</CardTitle>
-        <CardDescription>
-          Patient conditions and diagnoses, most recently updated first
-        </CardDescription>
+        <CardTitle>{t("patientsUi.problems.title")}</CardTitle>
+        <CardDescription>{t("patientsUi.problems.description")}</CardDescription>
       </CardHeader>
       <CardContent>
         {problems.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            No problems or diagnoses recorded
+            {t("patientsUi.problems.empty")}
           </div>
         ) : (
           <div className="space-y-3">

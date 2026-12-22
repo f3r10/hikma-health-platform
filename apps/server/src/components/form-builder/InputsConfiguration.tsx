@@ -1,4 +1,5 @@
 import CreatableSelect from "react-select/creatable";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { useSelector } from "@xstate/store/react";
 import eventFormStore from "@/stores/event-form-builder";
@@ -31,10 +32,21 @@ import { SelectInput } from "@/components/select-input";
 import { FieldTranslationPanel } from "@/components/form-builder/FieldTranslationPanel";
 import { FieldLogicPanel } from "@/components/form-builder/FieldLogicPanel";
 
-let YesNoOptions: { value: string; label: string }[] = [
-  { value: "yes", label: "Yes" },
-  { value: "no", label: "No" },
-];
+const HEADING_KEYS: Record<string, string> = {
+  text: "formBuilder.fields.headings.text",
+  number: "formBuilder.fields.headings.number",
+  date: "formBuilder.fields.headings.date",
+  select: "formBuilder.fields.headings.select",
+  radio: "formBuilder.fields.headings.radio",
+  checkbox: "formBuilder.fields.headings.checkbox",
+  dropdown: "formBuilder.fields.headings.dropdown",
+  file: "formBuilder.fields.headings.file",
+  medicine: "formBuilder.fields.headings.medicine",
+  diagnosis: "formBuilder.fields.headings.diagnosis",
+  options: "formBuilder.fields.headings.options",
+  binary: "formBuilder.fields.headings.binary",
+  "input-group": "formBuilder.fields.headings.inputGroup",
+};
 
 const measurementOptions: EventForm.MeasurementUnit[] = uniq([
   "cm",
@@ -111,11 +123,22 @@ export function InputsConfiguration({
   onFieldUnitChange,
   onRemoveField,
   translations = [],
-  primaryLanguage = "en",
+  primaryLanguage = "es",
   onTranslationChange,
   onOptionTranslationChange,
   onFieldRulesChange,
 }: InputConfigProps) {
+  const { t } = useAppTranslation();
+  const yesNoOptions = [
+    { value: "yes", label: t("common.buttons.yes") },
+    { value: "no", label: t("common.buttons.no") },
+  ];
+  const headingFor = (field: InputConfigProps["fields"][number]) => {
+    const raw = inputLabel(field);
+    if (raw === "Unknown Input") return t("formBuilder.fields.unknownInput");
+    const key = HEADING_KEYS[raw];
+    return key ? t(key) : `${upperFirst(raw)} Input`;
+  };
   // Build the abstracted LogicField list once per render — the panel
   // needs every field's id/name to populate its field picker, and we
   // want to pass the full form context (caller said "immutable copy of
@@ -158,13 +181,15 @@ export function InputsConfiguration({
 
             const nameErrorMessage = (() => {
               if (fieldNameExists) {
-                return "Field name already exists. Names must be unique.";
+                return t("formBuilder.fields.nameExists");
               } else if (
                 EventForm.RESERVED_FIELD_NAMES.includes(
                   field.name.trim().toLowerCase(),
                 )
               ) {
-                return `${field.name} is reserved.`;
+                return t("formBuilder.fields.nameReserved", {
+                  name: field.name,
+                });
               }
               return null;
             })();
@@ -180,7 +205,9 @@ export function InputsConfiguration({
                     data-field-type={field.fieldType ?? field.inputType}
                     data-input-type={field.inputType}
                   >
-                    <h3 className="text-lg font-bold">Separator Line</h3>
+                    <h3 className="text-lg font-bold">
+                      {t("formBuilder.fields.separatorLine")}
+                    </h3>
                     <div className="pt-2">
                       <Button
                         onClick={() => onRemoveField(field.id)}
@@ -190,7 +217,7 @@ export function InputsConfiguration({
                         data-testid="field-remove"
                       >
                         <LucideTrash size="1rem" />
-                        Remove
+                        {t("common.buttons.remove")}
                       </Button>
                     </div>
                   </div>
@@ -211,7 +238,9 @@ export function InputsConfiguration({
                     data-input-type={field.inputType}
                   >
                     <div className="w-full space-y-2">
-                      <h3 className="text-lg font-bold">Text Block</h3>
+                      <h3 className="text-lg font-bold">
+                        {t("formBuilder.fields.textBlock")}
+                      </h3>
                       <Textarea
                         rows={3}
                         value={field.content ?? ""}
@@ -222,11 +251,11 @@ export function InputsConfiguration({
                             e.currentTarget.value,
                           )
                         }
-                        label="Text Content"
-                        placeholder="Enter the text to display"
+                        label={t("formBuilder.fields.textContent")}
+                        placeholder={t("formBuilder.fields.textContentPlaceholder")}
                       />
                       <SelectInput
-                        label="Text Size"
+                        label={t("formBuilder.fields.textSize")}
                         value={field.size ?? "md"}
                         onChange={(value) =>
                           value && onFieldChange(field.id, "size", value)
@@ -234,9 +263,9 @@ export function InputsConfiguration({
                         data={[
                           { value: "xxl", label: "XXL" },
                           { value: "xl", label: "XL" },
-                          { value: "lg", label: "Large" },
-                          { value: "md", label: "Medium" },
-                          { value: "sm", label: "Small" },
+                          { value: "lg", label: t("formBuilder.fields.sizeLarge") },
+                          { value: "md", label: t("formBuilder.fields.sizeMedium") },
+                          { value: "sm", label: t("formBuilder.fields.sizeSmall") },
                         ]}
                       />
                       {onTranslationChange && onOptionTranslationChange && (
@@ -270,7 +299,7 @@ export function InputsConfiguration({
                           data-testid="field-remove"
                         >
                           <LucideTrash size="1rem" />
-                          Remove
+                          {t("common.buttons.remove")}
                         </Button>
                       </div>
                     </div>
@@ -290,11 +319,9 @@ export function InputsConfiguration({
                   data-input-type={field.inputType}
                 >
                   <div className="w-full space-y-2">
-                    <h3 className="text-lg font-bold">
-                      {upperFirst(inputLabel(field))} Input
-                    </h3>
+                    <h3 className="text-lg font-bold">{headingFor(field)}</h3>
                     <Input
-                      label={"Name"}
+                      label={t("formBuilder.fields.name")}
                       value={field.name}
                       onChange={(e) =>
                         onFieldChange(field.id, "name", e.currentTarget.value)
@@ -302,7 +329,7 @@ export function InputsConfiguration({
                       error={nameErrorMessage}
                     />
                     <Input
-                      label="Description (Optional)"
+                      label={t("formBuilder.fields.descriptionOptional")}
                       value={field.description}
                       onChange={(e) =>
                         onFieldChange(
@@ -313,7 +340,7 @@ export function InputsConfiguration({
                       }
                     />
                     <p className="text-muted-foreground text-sm">
-                      Type: {field.inputType}
+                      {t("formBuilder.fields.type", { type: field.inputType })}
                     </p>
 
                     {/* IF the field type is medicine, then show the textarea for medication options the doctor can choose from. This is optional. */}
@@ -332,8 +359,10 @@ export function InputsConfiguration({
                             // .filter((option) => option.trim() !== ""),
                           )
                         }
-                        label="Medication options, separated by semicolon (;)"
-                        placeholder="Enter the options - Leave empty if not applicable"
+                        label={t("formBuilder.fields.medicationOptions")}
+                        placeholder={t(
+                          "formBuilder.fields.medicationOptionsPlaceholder",
+                        )}
                       />
                     </If>
 
@@ -346,7 +375,9 @@ export function InputsConfiguration({
                       }
                     >
                       <div className="py-4">
-                        <p className="text-sm">Add Options</p>
+                        <p className="text-sm">
+                          {t("formBuilder.fields.addOptions")}
+                        </p>
                         <CreatableSelect
                           value={field.options}
                           isMulti
@@ -356,7 +387,7 @@ export function InputsConfiguration({
                           }
                           name="colors"
                           options={fieldOptionsUnion(
-                            YesNoOptions,
+                            yesNoOptions,
                             field.options || [],
                           )}
                         />
@@ -383,7 +414,7 @@ export function InputsConfiguration({
                             e.currentTarget.value === "off",
                           );
                         }}
-                        label="Record to patient problems"
+                        label={t("formBuilder.fields.recordProblems")}
                       />
                     </If>
 
@@ -400,7 +431,7 @@ export function InputsConfiguration({
                         value={
                           field.units && field.units.length > 0 ? "on" : "off"
                         }
-                        label="Has Units"
+                        label={t("formBuilder.fields.hasUnits")}
                       />
                     )}
 
@@ -415,7 +446,7 @@ export function InputsConfiguration({
                         }
                         value={field.multi ? "on" : "off"}
                         checked={field.multi}
-                        label="Supports multiple options"
+                        label={t("formBuilder.fields.multipleOptions")}
                       />
                     )}
 
@@ -431,7 +462,7 @@ export function InputsConfiguration({
                         onFieldChange(field.id, "required", checked)
                       }
                       checked={field.required}
-                      label="Required Field"
+                      label={t("formBuilder.fields.requiredField")}
                     />
 
                     {onTranslationChange && onOptionTranslationChange && (
@@ -464,7 +495,7 @@ export function InputsConfiguration({
                         data-testid="field-remove"
                       >
                         <LucideTrash size="1rem" />
-                        Remove
+                        {t("common.buttons.remove")}
                       </Button>
                     </div>
                   </div>
@@ -490,6 +521,7 @@ function FileItemsConfiguration({
   field: EventForm.FileField2;
   onFieldChange: InputConfigProps["onFieldChange"];
 }) {
+  const { t } = useAppTranslation();
   const applyBounds = (change: { minItems?: number; maxItems?: number }) => {
     const bounds = EventForm.withFileItemBounds(field, change);
     onFieldChange(field.id, "minItems", bounds.minItems);
@@ -508,14 +540,14 @@ function FileItemsConfiguration({
           onFieldChange(field.id, "multiple", checked === true)
         }
         checked={field.multiple}
-        label="Allow multiple files"
+        label={t("formBuilder.fields.allowMultipleFiles")}
         data-testid="file-multiple"
       />
 
       <If show={field.multiple}>
         <div className="flex gap-3">
           <Input
-            label="Minimum files"
+            label={t("formBuilder.fields.minimumFiles")}
             type="number"
             min={0}
             max={EventForm.FILE_FIELD_ITEMS_MAX}
@@ -526,7 +558,7 @@ function FileItemsConfiguration({
             data-testid="file-min-items"
           />
           <Input
-            label="Maximum files"
+            label={t("formBuilder.fields.maximumFiles")}
             type="number"
             min={1}
             max={EventForm.FILE_FIELD_ITEMS_MAX}

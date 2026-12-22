@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,7 @@ export function TranslationBadges({
   onTranslationChange,
   inputType = "text",
 }: TranslationBadgesProps) {
+  const { t } = useAppTranslation();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const languages = Language.nonPrimaryLanguages(primaryLanguage);
 
@@ -52,7 +54,9 @@ export function TranslationBadges({
         return (
           <div key={lang} className="ml-4">
             <InputComponent
-              placeholder={`${Language.friendlyLang(lang)} translation`}
+              placeholder={t("formBuilder.translations.languageTranslation", {
+                language: Language.friendlyLang(lang),
+              })}
               value={value}
               onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
                 onTranslationChange(lang, e.target.value)

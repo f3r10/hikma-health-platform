@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { LucideAlertCircle, LucideCheck } from "lucide-react";
 
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,14 +34,15 @@ export function AdvancedRuleInput({
   status,
   allowEmpty,
 }: AdvancedRuleInputProps) {
+  const { t } = useAppTranslation();
   return (
     <div className="space-y-2">
-      <Label className="text-xs">JSONLogic rule</Label>
+      <Label className="text-xs">{t("formBuilder.logic.jsonLogicRule")}</Label>
       <Textarea
-        aria-label="JSONLogic rule"
+        aria-label={t("formBuilder.logic.jsonLogicRule")}
         value={text}
         onChange={(e) => onTextChange(e.currentTarget.value)}
-        placeholder='e.g. { ">=": [{"var": "form.age"}, 18] }'
+        placeholder={t("formBuilder.logic.jsonPlaceholder")}
         className="min-h-[140px] font-mono text-xs"
         data-testid="rule-advanced-textarea"
       />
@@ -56,6 +58,7 @@ function ValidationBadge({
   status: ValidationStatus;
   allowEmpty: boolean;
 }) {
+  const { t } = useAppTranslation();
   // `data-status` is the stable handle for tests — copy can drift, but
   // these four discriminants match the ValidationStatus variant exactly.
   // "empty" further splits into ok-when-allowed vs. required-error, so
@@ -69,7 +72,7 @@ function ValidationBadge({
           data-status="empty"
           data-allow-empty="true"
         >
-          Empty — saving will clear this rule.
+          {t("formBuilder.logic.emptyClears")}
         </p>
       ) : (
         <p
@@ -78,7 +81,8 @@ function ValidationBadge({
           data-status="empty"
           data-allow-empty="false"
         >
-          <LucideAlertCircle size="0.875rem" /> Rule is required.
+          <LucideAlertCircle size="0.875rem" />{" "}
+          {t("formBuilder.logic.ruleRequired")}
         </p>
       );
     case "ok":
@@ -88,7 +92,7 @@ function ValidationBadge({
           data-testid="rule-validation-badge"
           data-status="ok"
         >
-          <LucideCheck size="0.875rem" /> Valid
+          <LucideCheck size="0.875rem" /> {t("formBuilder.logic.valid")}
         </p>
       );
     case "parseError":
@@ -98,7 +102,8 @@ function ValidationBadge({
           data-testid="rule-validation-badge"
           data-status="parse-error"
         >
-          <LucideAlertCircle size="0.875rem" /> JSON: {status.message}
+          <LucideAlertCircle size="0.875rem" />{" "}
+          {t("formBuilder.logic.jsonError", { message: status.message })}
         </p>
       );
     case "logicError":
@@ -109,32 +114,48 @@ function ValidationBadge({
           data-status="logic-error"
         >
           <LucideAlertCircle size="0.875rem" />{" "}
-          {formatRuleError(status.error)}
+          {formatRuleError(status.error, t)}
         </p>
       );
   }
 }
 
-function formatRuleError(e: RuleValidationError): string {
+function formatRuleError(
+  e: RuleValidationError,
+  t: (
+    key: string,
+    options?: Record<string, string | number>,
+  ) => string,
+): string {
   // ReScript variants: payload-less ones are bare strings; the others
   // are tagged records carrying their payload directly. Must stay
   // exhaustive over RuleValidation.res's variant — a missed case renders
   // an error badge with no message.
-  if (e === "MaxDepthExceeded") return "Rule is nested too deep.";
+  if (e === "MaxDepthExceeded") return t("formBuilder.logic.maxDepth");
   if (e === "DynamicVarPath") {
-    return "Field references must be static string ids like 'form.<id>'.";
+    return t("formBuilder.logic.dynamicVar");
   }
   switch (e.TAG) {
     case "UnknownOperator":
-      return `Unknown operator: ${e._0}`;
+      return t("formBuilder.logic.unknownOperator", { operator: e._0 });
     case "MultiKeyObject":
-      return `Object has multiple operator keys: ${e._0.join(", ")}`;
+      return t("formBuilder.logic.multiKey", { keys: e._0.join(", ") });
     case "InvalidShape":
-      return `Invalid ${e.operator}: ${e.message}`;
+      return t("formBuilder.logic.invalidShape", {
+        operator: e.operator,
+        message: e.message,
+      });
     case "ComplexityBudgetExceeded":
-      return `Rule is too large: ${e.nodes} nodes exceeds the limit of ${e.limit}.`;
+      return t("formBuilder.logic.tooLarge", {
+        nodes: e.nodes,
+        limit: e.limit,
+      });
     case "IterationBudgetExceeded":
-      return `Rule uses too many iteration operators: '${e.operator}' brings the count to ${e.count}; the limit is ${e.limit}.`;
+      return t("formBuilder.logic.tooManyIterations", {
+        operator: e.operator,
+        count: e.count,
+        limit: e.limit,
+      });
   }
 }
 
@@ -152,6 +173,7 @@ export function AdvancedRuleEditor({
   initialRule,
   onSave,
 }: AdvancedRuleEditorProps) {
+  const { t } = useAppTranslation();
   const [text, setText] = useState<string>(() =>
     initialRule === undefined ? "" : JSON.stringify(initialRule, null, 2),
   );
@@ -175,7 +197,7 @@ export function AdvancedRuleEditor({
         onClick={() => onSave(state.rule)}
         data-testid="rule-save"
       >
-        Save visibility
+        {t("formBuilder.logic.saveVisibility")}
       </Button>
     </div>
   );

@@ -1,15 +1,16 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   createFileRoute,
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { z } from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { createServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useRef } from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 
+import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
@@ -20,21 +21,22 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import db from "@/db";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { logAdminAudit } from "@/lib/server-functions/audit";
+import { adminMiddleware, superAdminMiddleware } from "@/middleware/auth";
 import Clinic from "@/models/clinic";
 import { Logger } from "@hikmahealth/js-utils";
-import { adminMiddleware, superAdminMiddleware } from "@/middleware/auth";
-import { logAdminAudit } from "@/lib/server-functions/audit";
 
-const formSchema = z.object({
-  name: z.string().min(1, "Clinic name is required"),
-  country: z.string().optional(),
-  city: z.string().optional(),
-  address: z.string().optional(),
-});
+const buildFormSchema = (nameRequired: string) =>
+  z.object({
+    name: z.string().min(1, nameRequired),
+    country: z.string().optional(),
+    city: z.string().optional(),
+    address: z.string().optional(),
+  });
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 
 const getClinicById = createServerFn({ method: "GET" })
   .validator((data: { id: string }) => data)
@@ -90,14 +92,22 @@ export const Route = createFileRoute("/app/clinics/edit/$")({
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const navigate = useNavigate();
   const { clinic } = Route.useLoaderData();
   const params = Route.useParams();
   const clinicId = params._splat;
   const isEditing = !!clinicId && clinicId !== "new";
+  const formSchema = useMemo(
+    () => buildFormSchema(t("clinics.edit.nameRequired")),
+    [t],
+  );
+  const formSchemaRef = useRef(formSchema);
+  formSchemaRef.current = formSchema;
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: (values, context, options) =>
+      zodResolver(formSchemaRef.current)(values, context, options),
     defaultValues: {
       name: clinic?.name || "",
       country: clinic?.country || "",
@@ -119,14 +129,12 @@ function RouteComponent() {
       });
 
       toast.success(
-        isEditing
-          ? "Clinic updated successfully"
-          : "Clinic created successfully",
+        isEditing ? t("clinics.edit.updated") : t("clinics.edit.created"),
       );
       navigate({ to: "/app/clinics" });
     } catch (error) {
       Logger.error({ msg: "Error saving clinic:", error });
-      toast.error("Failed to save clinic");
+      toast.error(t("clinics.edit.saveFailed"));
     }
   };
 
@@ -134,12 +142,14 @@ function RouteComponent() {
     <div className="container py-4">
       <div className="max-w-md">
         <h1 className="text-xl font-bold mb-2">
-          {isEditing ? "Edit Clinic" : "Register New Clinic"}
+          {isEditing
+            ? t("clinics.edit.titleEdit")
+            : t("clinics.edit.titleCreate")}
         </h1>
         <p className="text-muted-foreground mb-6">
           {isEditing
-            ? "Update the clinic information below"
-            : "Enter the details for the new clinic"}
+            ? t("clinics.edit.descriptionEdit")
+            : t("clinics.edit.descriptionCreate")}
         </p>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -148,12 +158,15 @@ function RouteComponent() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Clinic Name</FormLabel>
+                  <FormLabel>{t("clinics.edit.name")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter clinic name" {...field} />
+                    <Input
+                      placeholder={t("clinics.edit.namePlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormDescription>
-                    The name of the clinic as it will appear in the system
+                    {t("clinics.edit.nameDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -164,9 +177,12 @@ function RouteComponent() {
               name="country"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Country</FormLabel>
+                  <FormLabel>{t("clinics.edit.country")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter country (optional)" {...field} />
+                    <Input
+                      placeholder={t("clinics.edit.countryPlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -177,9 +193,12 @@ function RouteComponent() {
               name="city"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>City</FormLabel>
+                  <FormLabel>{t("clinics.edit.city")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter city (optional)" {...field} />
+                    <Input
+                      placeholder={t("clinics.edit.cityPlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -190,9 +209,12 @@ function RouteComponent() {
               name="address"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Address</FormLabel>
+                  <FormLabel>{t("clinics.edit.address")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter address (optional)" {...field} />
+                    <Input
+                      placeholder={t("clinics.edit.addressPlaceholder")}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -204,10 +226,12 @@ function RouteComponent() {
                 variant="outline"
                 onClick={() => navigate({ to: "/app/clinics" })}
               >
-                Cancel
+                {t("common.buttons.cancel")}
               </Button>
               <Button type="submit">
-                {isEditing ? "Update Clinic" : "Create Clinic"}
+                {isEditing
+                  ? t("clinics.edit.update")
+                  : t("clinics.edit.create")}
               </Button>
             </div>
           </form>

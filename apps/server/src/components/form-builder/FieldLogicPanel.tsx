@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { LucideChevronDown, LucideSlidersHorizontal } from "lucide-react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 import {
   Collapsible,
@@ -66,6 +67,7 @@ export function FieldLogicPanel({
   initial,
   onSave,
 }: FieldLogicPanelProps) {
+  const { t } = useAppTranslation();
   const [isOpen, setIsOpen] = useState(false);
 
   // Visibility and requiredIf rules can't reference the field being
@@ -102,7 +104,7 @@ export function FieldLogicPanel({
         >
           <span className="flex items-center gap-2">
             <LucideSlidersHorizontal size="1rem" />
-            Logic & Validation
+            {t("formBuilder.logic.title")}
           </span>
           <LucideChevronDown
             size="1rem"
@@ -114,7 +116,7 @@ export function FieldLogicPanel({
       <CollapsibleContent>
         <div className="mt-3 ml-2 space-y-3 border-l-2 border-muted pl-4">
           <CollapsibleSection
-            title="Visibility"
+            title={t("formBuilder.logic.visibility")}
             defaultOpen={initial.visibleIf !== undefined}
             testId="visibility-section-toggle"
           >
@@ -128,7 +130,7 @@ export function FieldLogicPanel({
 
           {isPrimitive ? (
             <CollapsibleSection
-              title="Required when…"
+              title={t("formBuilder.logic.requiredWhen")}
               defaultOpen={initial.requiredIf !== undefined}
               testId="required-if-section-toggle"
             >
@@ -141,14 +143,14 @@ export function FieldLogicPanel({
             </CollapsibleSection>
           ) : (
             <SectionPlaceholder
-              title="Required when…"
+              title={t("formBuilder.logic.requiredWhen")}
               testId="required-if-section-placeholder"
             />
           )}
 
           {isPrimitive ? (
             <CollapsibleSection
-              title="Validators"
+              title={t("formBuilder.logic.validators")}
               defaultOpen={(initial.validators ?? []).length > 0}
               testId="validators-section-toggle"
             >
@@ -166,14 +168,14 @@ export function FieldLogicPanel({
             </CollapsibleSection>
           ) : (
             <SectionPlaceholder
-              title="Validators"
+              title={t("formBuilder.logic.validators")}
               testId="validators-section-placeholder"
             />
           )}
 
           {isPrimitive ? (
             <CollapsibleSection
-              title="Computed value"
+              title={t("formBuilder.logic.computedValue")}
               defaultOpen={initial.computedValue !== undefined}
               testId="computed-value-section-toggle"
             >
@@ -184,7 +186,7 @@ export function FieldLogicPanel({
             </CollapsibleSection>
           ) : (
             <SectionPlaceholder
-              title="Computed value"
+              title={t("formBuilder.logic.computedValue")}
               testId="computed-value-section-placeholder"
             />
           )}
@@ -204,13 +206,14 @@ function SectionPlaceholder({
   title: string;
   testId?: string;
 }) {
+  const { t } = useAppTranslation();
   return (
     <section className="opacity-60" data-testid={testId}>
       <div className="flex w-full items-center justify-between py-1 text-sm font-semibold">
         <span>{title}</span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Not supported for this field type.
+        {t("formBuilder.logic.notSupported")}
       </p>
     </section>
   );

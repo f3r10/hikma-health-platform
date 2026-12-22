@@ -8,7 +8,11 @@ import {
 } from "lucide-react"
 import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
 
+import { useTranslation } from "react-i18next"
+
 import { cn } from "@/lib/utils"
+import { dateFnsLocale } from "@/i18n/format-date"
+import { formatAppDate } from "@/i18n/format-date"
 import { Button, buttonVariants } from "@/components/ui/button"
 
 function Calendar({
@@ -23,10 +27,12 @@ function Calendar({
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
 }) {
+  const { i18n } = useTranslation()
   const defaultClassNames = getDefaultClassNames()
 
   return (
     <DayPicker
+      locale={dateFnsLocale(i18n.language)}
       showOutsideDays={showOutsideDays}
       className={cn(
         "bg-background group/calendar p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
@@ -37,7 +43,7 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString("default", { month: "short" }),
+          formatAppDate(date, "MMM", i18n.language),
         ...formatters,
       }}
       classNames={{

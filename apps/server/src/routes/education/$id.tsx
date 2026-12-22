@@ -3,8 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LucideArrowLeft } from "lucide-react";
-import { format } from "date-fns";
 import db from "@/db";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import type EducationContent from "@/models/education-content";
 import { generateHTML } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -59,18 +59,20 @@ export const Route = createFileRoute("/education/$id")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { result } = Route.useLoaderData();
 
   if (!result) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <h1 className="text-2xl font-semibold mb-4">Content Not Found</h1>
-        <p className="text-gray-500 mb-6">
-          This content may have been removed or is not publicly available.
-        </p>
+        <h1 className="text-2xl font-semibold mb-4">
+          {t("education.public.notFound")}
+        </h1>
+        <p className="text-gray-500 mb-6">{t("education.public.notFoundBody")}</p>
         <Link to="/education">
           <Button variant="outline">
-            <LucideArrowLeft className="mr-1 h-4 w-4" /> Back to Education
+            <LucideArrowLeft className="mr-1 h-4 w-4" />{" "}
+            {t("education.public.backToEducation")}
           </Button>
         </Link>
       </div>
@@ -83,7 +85,8 @@ function RouteComponent() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <Link to="/education" className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-6">
-        <LucideArrowLeft className="mr-1 h-4 w-4" /> All Education Content
+        <LucideArrowLeft className="mr-1 h-4 w-4" />{" "}
+        {t("education.public.allContent")}
       </Link>
 
       <article>
@@ -93,7 +96,9 @@ function RouteComponent() {
         )}
         <div className="flex items-center gap-3 text-sm text-gray-400 mb-6">
           {content.published_at && (
-            <span>{format(new Date(content.published_at), "MMMM d, yyyy")}</span>
+            <span>
+              {formatDate(new Date(content.published_at), "MMMM d, yyyy")}
+            </span>
           )}
           {tags.length > 0 && (
             <div className="flex gap-1">
@@ -146,6 +151,7 @@ function TipTapRenderer({ content }: { content: Record<string, unknown> }) {
 }
 
 function ResourceViewer({ mimetype, resourceId }: { mimetype: string; resourceId: string }) {
+  const { t } = useAppTranslation();
   const url = `/api/resources/${resourceId}`;
 
   if (mimetype === "application/pdf") {
@@ -153,7 +159,7 @@ function ResourceViewer({ mimetype, resourceId }: { mimetype: string; resourceId
       <iframe
         src={url}
         className="w-full h-[80vh] border rounded-md"
-        title="PDF Document"
+        title={t("education.public.pdfTitle")}
       />
     );
   }
@@ -162,7 +168,7 @@ function ResourceViewer({ mimetype, resourceId }: { mimetype: string; resourceId
     return (
       <img
         src={url}
-        alt="Education content"
+        alt={t("education.public.imageAlt")}
         className="max-w-full rounded-md"
       />
     );
@@ -171,7 +177,7 @@ function ResourceViewer({ mimetype, resourceId }: { mimetype: string; resourceId
   return (
     <div className="text-center py-8">
       <a href={url} download className="text-blue-600 hover:underline">
-        Download file
+        {t("education.public.downloadFile")}
       </a>
     </div>
   );

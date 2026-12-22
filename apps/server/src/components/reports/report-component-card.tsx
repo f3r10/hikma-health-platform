@@ -18,6 +18,7 @@ import { ReportDataTable } from "./displays/data-table";
 import { countLines } from "@/lib/utils";
 import { once } from "es-toolkit/compat";
 import { toast } from "sonner";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const DisplaySwitch = ({
   display,
@@ -63,6 +64,7 @@ export const ReportComponentCard = ({
   onSqlEdit,
   onDelete,
 }: Props) => {
+  const { t } = useAppTranslation();
   const [activePanel, setActivePanel] = useState<ActivePanel>("display");
   const [aiPrompt, setAiPrompt] = useState("");
   const [editedSql, setEditedSql] = useState(component.compiledSql);
@@ -102,7 +104,7 @@ export const ReportComponentCard = ({
               size="icon"
               className="h-7 w-7"
               onClick={() => toggle("code")}
-              title="View SQL"
+              title={t("reports.component.viewSql")}
             >
               <Code className="h-3.5 w-3.5" />
             </Button>
@@ -113,7 +115,7 @@ export const ReportComponentCard = ({
                   size="icon"
                   className="h-7 w-7"
                   onClick={() => toggle("ai-edit")}
-                  title="AI edit"
+                  title={t("reports.component.aiEdit")}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                 </Button>
@@ -122,7 +124,7 @@ export const ReportComponentCard = ({
                   size="icon"
                   className="h-7 w-7"
                   onClick={() => toggle("sql-edit")}
-                  title="Edit SQL"
+                  title={t("reports.component.editSql")}
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
@@ -136,13 +138,13 @@ export const ReportComponentCard = ({
                 onClick={() => {
                   if (
                     window.confirm(
-                      "Are you sure you want to delete this component?",
+                      t("reports.component.confirmDelete"),
                     )
                   ) {
                     onDelete(component.id);
                   }
                 }}
-                title="Delete component"
+                title={t("reports.component.deleteComponent")}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -155,7 +157,7 @@ export const ReportComponentCard = ({
           <>
             {dirty ? (
               <p className="text-sm text-amber-600 py-4 text-center">
-                Please save the report to see the changes.
+                {t("reports.component.saveToSee")}
               </p>
             ) : error ? (
               <p className="text-sm text-red-400">{error}</p>
@@ -176,7 +178,7 @@ export const ReportComponentCard = ({
         {activePanel === "ai-edit" && (
           <div className="space-y-1 h-[80%]">
             <Textarea
-              placeholder="Describe how to change this component..."
+              placeholder={t("reports.component.aiEditPlaceholder")}
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
               wrapperProps={{ className: "h-full" }}
@@ -189,18 +191,20 @@ export const ReportComponentCard = ({
                 setSaving(true);
                 try {
                   await onAiEdit?.(component.id, aiPrompt);
-                  toast.success("AI edit applied");
+                  toast.success(t("reports.component.aiApplied"));
                   setAiPrompt("");
                   setDirty(true);
                   setActivePanel("display");
                 } catch (err: any) {
-                  toast.error(err?.message ?? "Failed to apply AI edit");
+                  toast.error(err?.message ?? t("reports.component.aiApplyFailed"));
                 } finally {
                   setSaving(false);
                 }
               }}
             >
-              {saving ? "Applying..." : "Apply"}
+              {saving
+                ? t("reports.component.applying")
+                : t("reports.component.apply")}
             </Button>
           </div>
         )}
@@ -221,17 +225,19 @@ export const ReportComponentCard = ({
                 setSaving(true);
                 try {
                   await onSqlEdit?.(component.id, editedSql);
-                  toast.success("SQL updated");
+                  toast.success(t("reports.component.sqlUpdated"));
                   setDirty(true);
                   setActivePanel("display");
                 } catch (err: any) {
-                  toast.error(err?.message ?? "Failed to save SQL");
+                  toast.error(err?.message ?? t("reports.component.sqlSaveFailed"));
                 } finally {
                   setSaving(false);
                 }
               }}
             >
-              {saving ? "Saving..." : "Apply"}
+              {saving
+                ? t("reports.component.saving")
+                : t("reports.component.apply")}
             </Button>
           </div>
         )}

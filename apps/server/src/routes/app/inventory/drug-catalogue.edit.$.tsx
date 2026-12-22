@@ -29,6 +29,7 @@ import {
 } from "@/lib/server-functions/drugs";
 import { currencyCodesOptions } from "@/data/currencies";
 import { Logger } from "@hikmahealth/js-utils";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const DEFAULT_FORM_VALUES: Partial<DrugCatalogue.ApiDrug> = {
   barcode: null,
@@ -76,6 +77,7 @@ export const Route = createFileRoute("/app/inventory/drug-catalogue/edit/$")({
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { drug, currentUser } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   // Keyed off the loaded row, not the url: an id matching nothing leaves the
@@ -88,7 +90,7 @@ function RouteComponent() {
 
   const onSubmit = async (values: Partial<DrugCatalogue.ApiDrug>) => {
     if (!currentUser) {
-      toast.error("You must be logged in to save drugs");
+      toast.error(t("inventory.catalogue.loginRequired"));
       return;
     }
 
@@ -111,12 +113,14 @@ function RouteComponent() {
       }
 
       toast.success(
-        isEditing ? "Drug updated successfully" : "Drug created successfully",
+        isEditing
+          ? t("inventory.catalogue.updated")
+          : t("inventory.catalogue.created"),
       );
       navigate({ to: "/app/inventory/drug-catalogue", reloadDocument: true });
     } catch (error) {
       Logger.error({ msg: "Error saving drug:", error });
-      toast.error("Failed to save drug");
+      toast.error(t("inventory.catalogue.saveFailed"));
     }
   };
 
@@ -124,19 +128,23 @@ function RouteComponent() {
     <div className="flex-1 overflow-y-auto p-6">
       <div className="max-w-3xl">
         <h1 className="text-2xl font-bold mb-2">
-          {isEditing ? "Edit Drug" : "Add New Drug to Catalogue"}
+          {isEditing
+            ? t("inventory.catalogue.editTitle")
+            : t("inventory.catalogue.createTitle")}
         </h1>
         <p className="text-muted-foreground mb-6">
           {isEditing
-            ? "Update the drug information below"
-            : "Enter the details for the new drug"}
+            ? t("inventory.catalogue.editIntro")
+            : t("inventory.catalogue.createIntro")}
         </p>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             {/* Basic Information Section */}
             <div className="space-y-4 border rounded-lg p-4">
-              <h2 className="text-lg font-semibold">Basic Information</h2>
+              <h2 className="text-lg font-semibold">
+                {t("inventory.catalogue.basic")}
+              </h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
@@ -144,9 +152,9 @@ function RouteComponent() {
                   name="generic_name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Generic Name *</FormLabel>
+                      <FormLabel>{t("inventory.catalogue.genericName")}</FormLabel>
                       <FormDescription>
-                        The generic (non-brand) name of the drug
+                        {t("inventory.catalogue.genericDescription")}
                       </FormDescription>
                       <FormControl>
                         <Input {...field} value={field.value || ""} />
@@ -162,9 +170,9 @@ function RouteComponent() {
                   name="brand_name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Brand Name</FormLabel>
+                      <FormLabel>{t("inventory.catalogue.brandName")}</FormLabel>
                       <FormDescription>
-                        The commercial brand name (optional)
+                        {t("inventory.catalogue.brandDescription")}
                       </FormDescription>
                       <FormControl>
                         <Input {...field} value={field.value || ""} />
@@ -180,9 +188,9 @@ function RouteComponent() {
                   name="barcode"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Barcode</FormLabel>
+                      <FormLabel>{t("inventory.catalogue.barcode")}</FormLabel>
                       <FormDescription>
-                        Product barcode for scanning
+                        {t("inventory.catalogue.barcodeDescription")}
                       </FormDescription>
                       <FormControl>
                         <Input {...field} value={field.value || ""} />
@@ -198,10 +206,10 @@ function RouteComponent() {
                   name="manufacturer"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Manufacturer</FormLabel>
+                      <FormLabel>{t("inventory.catalogue.manufacturer")}</FormLabel>
 
                       <FormDescription>
-                        Drug manufacturer or pharmaceutical company
+                        {t("inventory.catalogue.manufacturerDescription")}
                       </FormDescription>
                       <FormControl>
                         <Input {...field} value={field.value || ""} />
@@ -215,7 +223,9 @@ function RouteComponent() {
 
             {/* Drug Form and Dosage Section */}
             <div className="space-y-4 border rounded-lg p-4">
-              <h2 className="text-lg font-semibold">Form and Dosage</h2>
+              <h2 className="text-lg font-semibold">
+                {t("inventory.catalogue.formDosage")}
+              </h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
@@ -223,16 +233,18 @@ function RouteComponent() {
                   name="form"
                   render={({ field }) => (
                     <SelectInput
-                      label="Drug Form *"
+                      label={t("inventory.catalogue.drugForm")}
                       data={EventForm.medicineForms.map((form) => ({
-                        label: upperFirst(form),
+                        label: t(`inventory.forms.${form}`, {
+                          defaultValue: upperFirst(form),
+                        }),
                         value: form,
                       }))}
                       value={field.value || ""}
                       onChange={field.onChange}
                       clearable
                       className="w-full"
-                      description="Physical form of the drug"
+                      description={t("inventory.catalogue.drugFormDescription")}
                     />
                   )}
                 />
@@ -242,16 +254,18 @@ function RouteComponent() {
                   name="route"
                   render={({ field }) => (
                     <SelectInput
-                      label="Administration Route *"
+                      label={t("inventory.catalogue.route")}
                       data={EventForm.medicineRoutes.map((route) => ({
-                        label: upperFirst(route),
+                        label: t(`inventory.routes.${route}`, {
+                          defaultValue: upperFirst(route),
+                        }),
                         value: route,
                       }))}
                       value={field.value || ""}
                       onChange={field.onChange}
                       clearable
                       className="w-full"
-                      description="How the drug is administered"
+                      description={t("inventory.catalogue.routeDescription")}
                     />
                   )}
                 />
@@ -261,8 +275,10 @@ function RouteComponent() {
                   name="dosage_quantity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Dosage Quantity *</FormLabel>
-                      <FormDescription>Amount per dose</FormDescription>
+                      <FormLabel>{t("inventory.catalogue.dosageQuantity")}</FormLabel>
+                      <FormDescription>
+                        {t("inventory.catalogue.dosageQuantityDescription")}
+                      </FormDescription>
                       <FormControl>
                         <Input
                           {...field}
@@ -284,7 +300,7 @@ function RouteComponent() {
                   name="dosage_units"
                   render={({ field }) => (
                     <SelectInput
-                      label="Dosage Units *"
+                      label={t("inventory.catalogue.dosageUnits")}
                       data={EventForm.doseUnits.map((unit) => ({
                         label: unit,
                         value: unit,
@@ -293,7 +309,7 @@ function RouteComponent() {
                       onChange={field.onChange}
                       clearable
                       className="w-full"
-                      description="Units of measurement for dosage"
+                      description={t("inventory.catalogue.dosageUnitsDescription")}
                     />
                   )}
                 />
@@ -302,7 +318,9 @@ function RouteComponent() {
 
             {/* Pricing and Inventory Section */}
             <div className="space-y-4 border rounded-lg p-4">
-              <h2 className="text-lg font-semibold">Pricing and Inventory</h2>
+              <h2 className="text-lg font-semibold">
+                {t("inventory.catalogue.pricing")}
+              </h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
@@ -310,9 +328,9 @@ function RouteComponent() {
                   name="sale_price"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Sale Price *</FormLabel>
+                      <FormLabel>{t("inventory.catalogue.salePrice")}</FormLabel>
                       <FormDescription>
-                        Unit price for this drug
+                        {t("inventory.catalogue.salePriceDescription")}
                       </FormDescription>
                       <FormControl>
                         <Input
@@ -336,12 +354,12 @@ function RouteComponent() {
                   name="sale_currency"
                   render={({ field }) => (
                     <SelectInput
-                      label="Currency"
+                      label={t("inventory.catalogue.currency")}
                       data={currencyCodesOptions}
                       value={field.value || "USD"}
                       onChange={field.onChange}
                       className="w-full"
-                      description="Currency for pricing"
+                      description={t("inventory.catalogue.currencyDescription")}
                     />
                   )}
                 />
@@ -351,9 +369,9 @@ function RouteComponent() {
                   name="min_stock_level"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Minimum Stock Level</FormLabel>
+                      <FormLabel>{t("inventory.catalogue.minStock")}</FormLabel>
                       <FormDescription>
-                        Alert when stock falls below this level
+                        {t("inventory.catalogue.minStockDescription")}
                       </FormDescription>
                       <FormControl>
                         <Input
@@ -376,9 +394,9 @@ function RouteComponent() {
                   name="max_stock_level"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Maximum Stock Level</FormLabel>
+                      <FormLabel>{t("inventory.catalogue.maxStock")}</FormLabel>
                       <FormDescription>
-                        Maximum recommended stock level
+                        {t("inventory.catalogue.maxStockDescription")}
                       </FormDescription>
                       <FormControl>
                         <Input
@@ -402,7 +420,9 @@ function RouteComponent() {
 
             {/* Storage and Control Section */}
             <div className="space-y-4 border rounded-lg p-4">
-              <h2 className="text-lg font-semibold">Storage and Control</h2>
+              <h2 className="text-lg font-semibold">
+                {t("inventory.catalogue.storage")}
+              </h2>
 
               <div className="space-y-4">
                 <FormField
@@ -417,10 +437,9 @@ function RouteComponent() {
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
-                        <FormLabel>Controlled Substance</FormLabel>
+                        <FormLabel>{t("inventory.catalogue.controlled")}</FormLabel>
                         <FormDescription>
-                          This drug is a controlled substance requiring special
-                          handling
+                          {t("inventory.catalogue.controlledDescription")}
                         </FormDescription>
                       </div>
                     </FormItem>
@@ -439,9 +458,9 @@ function RouteComponent() {
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
-                        <FormLabel>Requires Refrigeration</FormLabel>
+                        <FormLabel>{t("inventory.catalogue.refrigeration")}</FormLabel>
                         <FormDescription>
-                          This drug must be stored in a refrigerated environment
+                          {t("inventory.catalogue.refrigerationDescription")}
                         </FormDescription>
                       </div>
                     </FormItem>
@@ -460,9 +479,9 @@ function RouteComponent() {
                         />
                       </FormControl>
                       <div className="space-y-1 leading-none">
-                        <FormLabel>Active</FormLabel>
+                        <FormLabel>{t("inventory.catalogue.active")}</FormLabel>
                         <FormDescription>
-                          Drug is currently available for use and ordering
+                          {t("inventory.catalogue.activeDescription")}
                         </FormDescription>
                       </div>
                     </FormItem>
@@ -473,23 +492,25 @@ function RouteComponent() {
 
             {/* Notes Section */}
             <div className="space-y-4 border rounded-lg p-4">
-              <h2 className="text-lg font-semibold">Additional Information</h2>
+              <h2 className="text-lg font-semibold">
+                {t("inventory.catalogue.additional")}
+              </h2>
 
               <FormField
                 control={form.control}
                 name="notes"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notes</FormLabel>
+                    <FormLabel>{t("inventory.catalogue.notes")}</FormLabel>
                     <FormDescription>
-                      Additional notes or special instructions for this drug
+                      {t("inventory.catalogue.notesDescription")}
                     </FormDescription>
                     <FormControl>
                       <Textarea
                         {...field}
                         value={field.value || ""}
                         rows={4}
-                        placeholder="Enter any additional notes or special instructions..."
+                        placeholder={t("inventory.catalogue.notesPlaceholder")}
                       />
                     </FormControl>
 
@@ -508,10 +529,12 @@ function RouteComponent() {
                   navigate({ to: "/app/inventory/drug-catalogue" })
                 }
               >
-                Cancel
+                {t("common.buttons.cancel")}
               </Button>
               <Button type="submit">
-                {isEditing ? "Update Drug" : "Add Drug"}
+                {isEditing
+                  ? t("inventory.catalogue.update")
+                  : t("inventory.catalogue.add")}
               </Button>
             </div>
           </form>

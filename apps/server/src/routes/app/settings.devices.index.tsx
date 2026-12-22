@@ -28,6 +28,7 @@ import { MoreHorizontal } from "lucide-react";
 import { Logger } from "@hikmahealth/js-utils";
 import { ConnectMobileAppCard } from "@/components/connect-mobile-app-card";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 // SERVER FUNCTIONS
 
@@ -140,14 +141,18 @@ const DEVICE_TYPE_LABELS: Record<Device.DeviceTypeT, string> = {
   other: "Other",
 };
 
-function formatDate(d: string | Date | null | undefined): string {
+function formatDeviceDate(
+  d: string | Date | null | undefined,
+  formatDate: (value: string | Date, pattern: string) => string,
+): string {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString();
+  return formatDate(d, "P");
 }
 
 // COMPONENT
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { devices, isSuperAdmin } = Route.useLoaderData();
   const router = useRouter();
   const [loadingId, setLoadingId] = useState<string | null>(null);
@@ -157,25 +162,23 @@ function RouteComponent() {
   if (!isSuperAdmin) {
     return (
       <div className="container py-6">
-        <h1 className="text-2xl font-bold mb-6">Devices</h1>
+        <h1 className="text-2xl font-bold mb-6">{t("settings.devices.title")}</h1>
         <ConnectMobileAppCard />
-        <p className="text-muted-foreground">
-          Only Super Admins can view and manage registered devices.
-        </p>
+        <p className="text-muted-foreground">{t("settings.devices.forbidden")}</p>
       </div>
     );
   }
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this device?")) return;
+    if (!window.confirm(t("settings.devices.deleteConfirm"))) return;
     setLoadingId(id);
     try {
       await deleteDevice({ data: { id } });
       router.invalidate({ sync: true });
-      toast.success("Device deleted");
+      toast.success(t("settings.devices.deleted"));
     } catch (e) {
       Logger.error({ msg: "Failed to delete device:", e });
-      toast.error("Failed to delete device");
+      toast.error(t("settings.devices.deleteFailed"));
     } finally {
       setLoadingId(null);
     }
@@ -186,10 +189,14 @@ function RouteComponent() {
     try {
       await updateDeviceStatus({ data: { id, status } });
       router.invalidate({ sync: true });
-      toast.success(`Device status changed to ${status}`);
+      toast.success(
+        t("settings.devices.statusChanged", {
+          status: t(`settings.devices.status.${status}`, { defaultValue: status }),
+        }),
+      );
     } catch (e) {
       Logger.error({ msg: "Failed to update device status:", e });
-      toast.error("Failed to update device status");
+      toast.error(t("settings.devices.statusFailed"));
     } finally {
       setLoadingId(null);
     }
@@ -200,10 +207,10 @@ function RouteComponent() {
     try {
       await resetPinAttempts({ data: { id } });
       router.invalidate({ sync: true });
-      toast.success("PIN attempts reset");
+      toast.success(t("settings.devices.pinReset"));
     } catch (e) {
       Logger.error({ msg: "Failed to reset PIN attempts:", e });
-      toast.error("Failed to reset PIN attempts");
+      toast.error(t("settings.devices.pinResetFailed"));
     } finally {
       setLoadingId(null);
     }
@@ -212,10 +219,10 @@ function RouteComponent() {
   return (
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Devices</h1>
+        <h1 className="text-2xl font-bold">{t("settings.devices.title")}</h1>
         <Button asChild>
           <Link to="/app/settings/devices/edit/$" params={{ _splat: "new" }}>
-            Register New Device
+            {t("settings.devices.registerNew")}
           </Link>
         </Button>
       </div>
@@ -226,12 +233,14 @@ function RouteComponent() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Device Type</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Last Seen</TableHead>
-              <TableHead>Created At</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>{t("settings.devices.columns.name")}</TableHead>
+              <TableHead>{t("settings.devices.columns.type")}</TableHead>
+              <TableHead>{t("settings.devices.columns.status")}</TableHead>
+              <TableHead>{t("settings.devices.columns.lastSeen")}</TableHead>
+              <TableHead>{t("settings.devices.columns.createdAt")}</TableHead>
+              <TableHead className="text-right">
+                {t("settings.devices.columns.actions")}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -242,15 +251,23 @@ function RouteComponent() {
                 <TableRow key={device.id}>
                   <TableCell className="font-medium">{device.name}</TableCell>
                   <TableCell>
-                    {DEVICE_TYPE_LABELS[deviceType] ?? deviceType}
+                    {t(`settings.devices.types.${deviceType}`, {
+                      defaultValue: DEVICE_TYPE_LABELS[deviceType] ?? deviceType,
+                    })}
                   </TableCell>
                   <TableCell>
                     <Badge className={STATUS_BADGE_CLASS[status] ?? ""}>
-                      {status}
+                      {t(`settings.devices.status.${status}`, {
+                        defaultValue: status,
+                      })}
                     </Badge>
                   </TableCell>
-                  <TableCell>{formatDate(device.last_seen_at)}</TableCell>
-                  <TableCell>{formatDate(device.created_at)}</TableCell>
+                  <TableCell>
+                    {formatDeviceDate(device.last_seen_at, formatDate)}
+                  </TableCell>
+                  <TableCell>
+                    {formatDeviceDate(device.created_at, formatDate)}
+                  </TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -268,7 +285,7 @@ function RouteComponent() {
                             to="/app/settings/devices/edit/$"
                             params={{ _splat: device.id }}
                           >
-                            Edit
+                            {t("common.buttons.edit")}
                           </Link>
                         </DropdownMenuItem>
 
@@ -283,7 +300,7 @@ function RouteComponent() {
                               )
                             }
                           >
-                            Activate
+                            {t("settings.devices.activate")}
                           </DropdownMenuItem>
                         )}
                         {status !== Device.STATUS.INACTIVE && (
@@ -295,7 +312,7 @@ function RouteComponent() {
                               )
                             }
                           >
-                            Deactivate
+                            {t("settings.devices.deactivate")}
                           </DropdownMenuItem>
                         )}
                         {status !== Device.STATUS.SUSPENDED && (
@@ -307,7 +324,7 @@ function RouteComponent() {
                               )
                             }
                           >
-                            Suspend
+                            {t("settings.devices.suspend")}
                           </DropdownMenuItem>
                         )}
                         {status !== Device.STATUS.DECOMMISSIONED && (
@@ -319,7 +336,7 @@ function RouteComponent() {
                               )
                             }
                           >
-                            Decommission
+                            {t("settings.devices.decommission")}
                           </DropdownMenuItem>
                         )}
 
@@ -329,7 +346,9 @@ function RouteComponent() {
                             <DropdownMenuItem
                               onClick={() => handleResetPinAttempts(device.id)}
                             >
-                              Reset PIN Attempts ({device.failed_pin_attempts})
+                              {t("settings.devices.resetPin", {
+                                count: device.failed_pin_attempts,
+                              })}
                             </DropdownMenuItem>
                           </>
                         )}
@@ -339,7 +358,7 @@ function RouteComponent() {
                           className="text-red-600"
                           onClick={() => handleDelete(device.id)}
                         >
-                          Delete
+                          {t("common.buttons.delete")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -350,7 +369,7 @@ function RouteComponent() {
             {devices.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-4">
-                  No devices found
+                  {t("settings.devices.empty")}
                 </TableCell>
               </TableRow>
             )}

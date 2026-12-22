@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import Patient from "@/models/patient";
-import * as React from "react";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { Option } from "effect";
 import {
   LucideBox,
   LucideCalculator,
@@ -12,7 +12,7 @@ import {
   LucideLink,
   LucideTrash,
 } from "lucide-react";
-import { Option } from "effect";
+import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,17 +25,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { getPatientRegistrationForm } from "@/lib/server-functions/patient-registration-forms";
-import {
-  getAllPatients,
-  searchPatients,
-  softDeletePatientsByIds,
-} from "@/lib/server-functions/patients";
-import { getAllClinics } from "@/lib/server-functions/clinics";
-import { Result } from "@/lib/result";
-import type Clinic from "@/models/clinic";
-import PatientRegistrationForm from "@/models/patient-registration-form";
-import { createServerFn } from "@tanstack/react-start";
 import {
   Pagination,
   PaginationContent,
@@ -45,33 +34,40 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import { truncate } from "es-toolkit/compat";
+import { Result } from "@/lib/result";
 import { getCurrentUser } from "@/lib/server-functions/auth";
+import { getAllClinics } from "@/lib/server-functions/clinics";
+import { getPatientRegistrationForm } from "@/lib/server-functions/patient-registration-forms";
+import {
+  getAllPatients,
+  searchPatients,
+  softDeletePatientsByIds,
+} from "@/lib/server-functions/patients";
+import type Clinic from "@/models/clinic";
+import PatientRegistrationForm from "@/models/patient-registration-form";
+import { createServerFn } from "@tanstack/react-start";
+import { truncate } from "es-toolkit/compat";
 
-import type ExcelJS from "exceljs";
-import Event from "@/models/event";
-import EventForm from "@/models/event-form";
-import { format } from "date-fns";
-import User from "@/models/user";
-import { toast } from "sonner";
-import PatientProblem from "@/models/patient-problem";
-import PatientVital from "@/models/patient-vital";
-import { safeJSONParse } from "@/lib/utils";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useMap } from "usehooks-ts";
-import If from "@/components/if";
 import { DatePickerInput } from "@/components/date-picker-input";
-import Select from "react-select";
+import If from "@/components/if";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { safeJSONParse } from "@/lib/utils";
+import Event from "@/models/event";
+import EventForm from "@/models/event-form";
+import PatientProblem from "@/models/patient-problem";
+import PatientVital from "@/models/patient-vital";
+import User from "@/models/user";
+import type ExcelJS from "exceljs";
+import Select from "react-select";
+import { toast } from "sonner";
+import { useMap } from "usehooks-ts";
 
-import { forEach } from "ramda";
-import { useEffect } from "react";
-import { useImmerReducer } from "use-immer";
-import { Logger } from "@hikmahealth/js-utils";
 import {
   Dialog,
   DialogContent,
@@ -81,16 +77,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  ACCESS_GRANT_SCOPES,
   EXPIRY_DAYS_MIN,
   expiryDaysMax,
-  ACCESS_GRANT_SCOPES,
 } from "@/lib/access-grant-scopes";
-import {
-  type ExportAccessGrantSummary,
-  createAttachmentExportGrant,
-  listAttachmentExportGrants,
-  revokeAttachmentExportGrant,
-} from "@/lib/server-functions/export-access";
 import {
   type AttachmentColumnLayout,
   type AttachmentLinkContext,
@@ -101,6 +91,16 @@ import {
   planAttachmentColumns,
   readExportAttachments,
 } from "@/lib/export-attachment-links";
+import {
+  type ExportAccessGrantSummary,
+  createAttachmentExportGrant,
+  listAttachmentExportGrants,
+  revokeAttachmentExportGrant,
+} from "@/lib/server-functions/export-access";
+import { Logger } from "@hikmahealth/js-utils";
+import { forEach } from "ramda";
+import { useEffect } from "react";
+import { useImmerReducer } from "use-immer";
 
 const getAllPatientsForExport = createServerFn({ method: "GET" })
   .validator((data: { includeDeletedForms: boolean }) => data)
@@ -266,6 +266,7 @@ function searchReducer(draft: SearchState, action: SearchAction) {
 }
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const {
     currentUser,
     patients,
@@ -413,9 +414,11 @@ function RouteComponent() {
   };
 
   const handleDeleteSelectedPatients = async () => {
-    const confirmPrompt = `Delete ${selectedPatients.size} patients`;
+    const confirmPrompt = t("patients.list.deletePhrase", {
+      count: selectedPatients.size,
+    });
     if (
-      prompt(`Type the phrase "${confirmPrompt}" to confirm`, "") ===
+      prompt(t("patients.list.typePhrase", { phrase: confirmPrompt }), "") ===
       confirmPrompt
     ) {
       const selectedPatientIds = Array.from(selectedPatients.keys());
@@ -429,16 +432,16 @@ function RouteComponent() {
           ),
         );
         toast.success(
-          `Successfully deleted ${selectedPatientIds.length} patient(s)`,
+          t("patients.list.deleted", { count: selectedPatientIds.length }),
         );
       }
       if (error) {
         Logger.error(`Error deleting patients ${selectedPatientIds}: ${error}`);
-        toast.error(`Error deleting patient(s)`);
+        toast.error(t("patients.list.deleteError"));
       }
       actions.reset();
     } else {
-      toast.info("Invalid confirmation phrase. Not deleting patients");
+      toast.info(t("patients.list.invalidPhrase"));
     }
   };
 
@@ -446,28 +449,30 @@ function RouteComponent() {
     workbook: ExcelJS.Workbook,
     vitals: PatientVital.EncodedT[],
   ): ExcelJS.Worksheet => {
-    const vitalsWorksheet = workbook.addWorksheet("Vitals");
+    const vitalsWorksheet = workbook.addWorksheet(
+      t("patients.export.sheets.vitals"),
+    );
     const columns = {
-      id: "ID",
-      patient_id: "Patient ID",
-      visit_id: "Visit ID",
-      timestamp: "Timestamp",
-      systolic_bp: "Systolic BP",
-      diastolic_bp: "Diastolic BP",
-      bp_position: "BP Position",
-      height_cm: "Height (cm)",
-      weight_kg: "Weight (kg)",
-      bmi: "BMI",
-      waist_circumference_cm: "Waist Circumference (cm)",
-      heart_rate: "Heart Rate",
-      pulse_rate: "Pulse Rate",
-      oxygen_saturation: "Oxygen Saturation",
-      respiratory_rate: "Respiratory Rate",
-      temperature_c: "Temperature (°C)",
-      pain_level: "Pain Level",
-      recorded_by_user_id: "Recorded By User ID",
-      created_at: "Created At",
-      updated_at: "Updated At",
+      id: t("patients.export.columns.id"),
+      patient_id: t("patients.export.columns.patientId"),
+      visit_id: t("patients.export.columns.visitId"),
+      timestamp: t("patients.export.columns.timestamp"),
+      systolic_bp: t("patients.export.columns.systolicBp"),
+      diastolic_bp: t("patients.export.columns.diastolicBp"),
+      bp_position: t("patients.export.columns.bpPosition"),
+      height_cm: t("patients.export.columns.heightCm"),
+      weight_kg: t("patients.export.columns.weightKg"),
+      bmi: t("patients.export.columns.bmi"),
+      waist_circumference_cm: t("patients.export.columns.waistCm"),
+      heart_rate: t("patients.export.columns.heartRate"),
+      pulse_rate: t("patients.export.columns.pulseRate"),
+      oxygen_saturation: t("patients.export.columns.oxygenSaturation"),
+      respiratory_rate: t("patients.export.columns.respiratoryRate"),
+      temperature_c: t("patients.export.columns.temperatureC"),
+      pain_level: t("patients.export.columns.painLevel"),
+      recorded_by_user_id: t("patients.export.columns.recordedByUserId"),
+      created_at: t("patients.export.columns.createdAt"),
+      updated_at: t("patients.export.columns.updatedAt"),
     };
     const vitalsHeaderRow = Object.values(columns);
     vitalsWorksheet.addRow(vitalsHeaderRow);
@@ -509,24 +514,26 @@ function RouteComponent() {
     workbook: ExcelJS.Workbook,
     problems: PatientProblem.EncodedWithPatientName[],
   ): ExcelJS.Worksheet => {
-    const worksheet = workbook.addWorksheet("Patient Problems");
+    const worksheet = workbook.addWorksheet(
+      t("patients.export.sheets.problems"),
+    );
     const headerRow = [
-      "ID",
-      "Patient ID",
-      "Given Name",
-      "Surname",
-      "Visit ID",
-      "Code System",
-      "Code",
-      "Label",
-      "Clinical Status",
-      "Verification Status",
-      "Severity Score",
-      "Onset Date",
-      "End Date",
-      "Recorded By User ID",
-      "Created At",
-      "Updated At",
+      t("patients.export.columns.id"),
+      t("patients.export.columns.patientId"),
+      t("patients.export.columns.givenName"),
+      t("patients.export.columns.surname"),
+      t("patients.export.columns.visitId"),
+      t("patients.export.columns.codeSystem"),
+      t("patients.export.columns.code"),
+      t("patients.export.columns.label"),
+      t("patients.export.columns.clinicalStatus"),
+      t("patients.export.columns.verificationStatus"),
+      t("patients.export.columns.severityScore"),
+      t("patients.export.columns.onsetDate"),
+      t("patients.export.columns.endDate"),
+      t("patients.export.columns.recordedByUserId"),
+      t("patients.export.columns.createdAt"),
+      t("patients.export.columns.updatedAt"),
     ];
     worksheet.addRow(headerRow);
     worksheet.getRow(1).font = { bold: true };
@@ -563,10 +570,10 @@ function RouteComponent() {
     exportPatients: (typeof Patient.PatientWithAttributesSchema.Encoded)[],
   ) => {
     const headerRow = [
-      "ID",
+      t("patients.export.columns.id"),
       ...headers,
-      "Record Created At",
-      "Last Updated At",
+      t("patients.export.columns.recordCreatedAt"),
+      t("patients.export.columns.lastUpdatedAt"),
     ];
     worksheet.addRow(headerRow);
     worksheet.getRow(1).font = { bold: true };
@@ -593,8 +600,8 @@ function RouteComponent() {
           );
         }
       });
-      rowData.push(format(patient.created_at, "yyyy MMM dd"));
-      rowData.push(format(patient.updated_at, "yyyy MMM dd"));
+      rowData.push(formatDate(patient.created_at, "yyyy MMM dd"));
+      rowData.push(formatDate(patient.updated_at, "yyyy MMM dd"));
       worksheet.addRow(rowData);
     });
   };
@@ -606,7 +613,9 @@ function RouteComponent() {
     linkContext: AttachmentLinkContext | null,
   ) => {
     eventForms.forEach((eventForm) => {
-      const isDeletedPrefix = eventForm.is_deleted ? "DEL - " : "";
+      const isDeletedPrefix = eventForm.is_deleted
+        ? t("patients.export.deletedPrefix")
+        : "";
       const worksheetIdSuffix = `${eventForm.id.substring(0, 6)}`;
       const worksheetName = `${isDeletedPrefix}${truncate(eventForm.name, {
         length: 18,
@@ -615,14 +624,14 @@ function RouteComponent() {
 
       const worksheet = workbook.addWorksheet(worksheetName);
       const extraColumns = {
-        patient_id: "Patient ID",
-        patient_name: "Patient Name",
-        patient_sex: "Patient Sex",
-        patient_phone_number: "Patient Phone",
-        patient_citizenship: "Patient Citizenship",
-        patient_date_of_birth: "Patient Date of Birth",
-        visit_id: "Visit ID",
-        created_at: "Created At",
+        patient_id: t("patients.export.columns.patientId"),
+        patient_name: t("patients.export.columns.patientName"),
+        patient_sex: t("patients.export.columns.patientSex"),
+        patient_phone_number: t("patients.export.columns.patientPhone"),
+        patient_citizenship: t("patients.export.columns.patientCitizenship"),
+        patient_date_of_birth: t("patients.export.columns.patientDateOfBirth"),
+        visit_id: t("patients.export.columns.visitId"),
+        created_at: t("patients.export.columns.createdAt"),
       };
       const eventFormFields = safeJSONParse(
         eventForm.form_fields,
@@ -654,7 +663,7 @@ function RouteComponent() {
       }
 
       const headerRow = [
-        "ID",
+        t("patients.export.columns.id"),
         ...(eventFormFields ?? []).flatMap((field) => {
           const layout = attachmentLayouts.get(field.id);
           return layout
@@ -687,7 +696,11 @@ function RouteComponent() {
           }
           if (layout.hasOverflowColumn) {
             const overflow = attachmentOverflowCount(fieldData);
-            rowData.push(overflow > 0 ? `+${overflow} more` : "");
+            rowData.push(
+              overflow > 0
+                ? t("patients.export.overflowMore", { count: overflow })
+                : "",
+            );
           }
         });
 
@@ -700,7 +713,7 @@ function RouteComponent() {
         rowData.push(event?.patient?.citizenship || "");
         rowData.push(String(event?.patient?.date_of_birth || ""));
         rowData.push(event.visit_id || "");
-        rowData.push(format(event.created_at, "yyyy-MM-dd HH:mm:ss"));
+        rowData.push(formatDate(event.created_at, "yyyy-MM-dd HH:mm:ss"));
         worksheet.addRow(rowData);
       });
     });
@@ -747,7 +760,9 @@ function RouteComponent() {
     workbook.created = new Date();
     workbook.modified = new Date();
 
-    const patientsSheet = workbook.addWorksheet("Patients List");
+    const patientsSheet = workbook.addWorksheet(
+      t("patients.export.sheets.patients"),
+    );
     addPatientsWorksheet(patientsSheet, exportData.patients);
     autoSizeColumns(patientsSheet);
 
@@ -766,7 +781,7 @@ function RouteComponent() {
   const runExport = async (scope: ExportScope, options: ExportOptions) => {
     const filtered = scope === "filtered";
     try {
-      toast("Export started. Please be patient as this could take some time.", {
+      toast(t("patients.export.started"), {
         dismissible: true,
         duration: 2000,
       });
@@ -824,8 +839,10 @@ function RouteComponent() {
 
       toast.success(
         grant
-          ? `Export ready. File links expire ${format(new Date(grant.expiresAt), "yyyy MMM dd")}.`
-          : "Export ready.",
+          ? t("patients.export.readyWithExpiry", {
+              date: formatDate(new Date(grant.expiresAt), "yyyy MMM dd"),
+            })
+          : t("patients.export.ready"),
       );
     } catch (error: any) {
       Logger.error({
@@ -836,8 +853,8 @@ function RouteComponent() {
       });
       toast.error(
         filtered
-          ? "Failed to export filtered patients"
-          : "Failed to export patients",
+          ? t("patients.export.failedFiltered")
+          : t("patients.export.failed"),
       );
     }
   };
@@ -847,7 +864,7 @@ function RouteComponent() {
       setLiveGrants(await listAttachmentExportGrants());
     } catch (error) {
       Logger.error({ msg: "Error loading export file links:", error });
-      toast.error("Could not load export file links");
+      toast.error(t("patients.export.linksLoadFailed"));
     }
   };
 
@@ -855,10 +872,10 @@ function RouteComponent() {
     try {
       await revokeAttachmentExportGrant({ data: { grantId } });
       setLiveGrants(await listAttachmentExportGrants());
-      toast.success("File links revoked");
+      toast.success(t("patients.export.linksRevoked"));
     } catch (error) {
       Logger.error({ msg: `Error revoking export grant ${grantId}:`, error });
-      toast.error("Could not revoke these file links");
+      toast.error(t("patients.export.linksRevokeFailed"));
     }
   };
 
@@ -882,13 +899,15 @@ function RouteComponent() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-8">
         <div className="text-center space-y-4">
           <h2 className="text-2xl font-semibold text-gray-800">
-            No Registration Form Available
+            {t("patients.registration.unavailableTitle")}
           </h2>
           <p className="text-gray-600">
-            Please create a patient registration form first.
+            {t("patients.registration.unavailableBody")}
           </p>
           <Link to="/app/patients/customize-registration-form" className="mt-4">
-            <Button className="primary">Create Registration Form</Button>
+            <Button className="primary">
+              {t("patients.registration.createForm")}
+            </Button>
           </Link>
         </div>
       </div>
@@ -900,8 +919,8 @@ function RouteComponent() {
       <div className="w-full flex flex-col gap-3 py-4 max-w-2xl">
         <Input
           className="pl-4 pr-4 max-w-2xl"
-          placeholder="Search patients..."
-          label="Search Patients"
+          placeholder={t("patients.list.searchPlaceholder")}
+          label={t("patients.list.searchLabel")}
           type="search"
           value={searchState.searchQuery}
           onChange={(e) =>
@@ -920,15 +939,17 @@ function RouteComponent() {
               className="gap-1 px-0 text-muted-foreground hover:text-foreground"
             >
               <LucideChevronDown className="h-4 w-4 transition-transform [[data-state=open]_&]:rotate-180" />
-              Advanced filters
+              {t("patients.list.advancedFilters")}
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="flex flex-col gap-3 pt-2">
             <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium">Primary Clinic</label>
+              <label className="text-sm font-medium">
+                {t("patients.list.primaryClinic")}
+              </label>
               <Select
                 isMulti
-                placeholder="All clinics"
+                placeholder={t("patients.list.allClinics")}
                 options={clinics.map((c) => ({
                   value: c.id,
                   label: c.name ?? c.id,
@@ -950,10 +971,10 @@ function RouteComponent() {
 
             <fieldset className="flex items-end gap-2">
               <legend className="text-sm font-medium mb-1">
-                Patient was registered within this Date Range
+                {t("patients.list.registeredInRange")}
               </legend>
               <DatePickerInput
-                placeholder="From"
+                placeholder={t("patients.list.from")}
                 value={searchState.registrationDate[0] ?? undefined}
                 onChange={(date) =>
                   dispatchSearchAction({
@@ -967,7 +988,7 @@ function RouteComponent() {
                 &ndash;
               </span>
               <DatePickerInput
-                placeholder="To"
+                placeholder={t("patients.list.to")}
                 value={searchState.registrationDate[1] ?? undefined}
                 onChange={(date) =>
                   dispatchSearchAction({
@@ -981,10 +1002,10 @@ function RouteComponent() {
 
             <fieldset className="flex items-end gap-2">
               <legend className="text-sm font-medium mb-1">
-                Patient had a visit within this Date Range
+                {t("patients.list.visitInRange")}
               </legend>
               <DatePickerInput
-                placeholder="From"
+                placeholder={t("patients.list.from")}
                 value={searchState.visitsInDateRange[0] ?? undefined}
                 onChange={(date) =>
                   dispatchSearchAction({
@@ -998,7 +1019,7 @@ function RouteComponent() {
                 &ndash;
               </span>
               <DatePickerInput
-                placeholder="To"
+                placeholder={t("patients.list.to")}
                 value={searchState.visitsInDateRange[1] ?? undefined}
                 onChange={(date) =>
                   dispatchSearchAction({
@@ -1021,7 +1042,7 @@ function RouteComponent() {
             }}
             className="text-muted-foreground"
           >
-            Clear filters
+            {t("patients.list.clearFilters")}
           </Button>
 
           <Button
@@ -1029,7 +1050,9 @@ function RouteComponent() {
             onClick={() => handleSearch(1)}
             disabled={loading}
           >
-            {loading ? "Searching..." : "Search"}
+            {loading
+              ? t("patients.list.searching")
+              : t("common.buttons.search")}
           </Button>
         </div>
       </div>
@@ -1041,7 +1064,7 @@ function RouteComponent() {
           onClick={() => setPendingExport("all")}
         >
           <LucideDownload className="mr-2 h-4 w-4" />
-          Export All Patient Data
+          {t("patients.list.exportAll")}
         </Button>
         <Button
           type="button"
@@ -1050,11 +1073,11 @@ function RouteComponent() {
           disabled={!hasActiveFilters || patientsList.length === 0}
         >
           <LucideFilter className="mr-2 h-4 w-4" />
-          Export Filtered Patients ({totalItems})
+          {t("patients.list.exportFiltered", { count: totalItems })}
         </Button>
         <Button type="button" variant="ghost" onClick={openLinkManager}>
           <LucideLink className="mr-2 h-4 w-4" />
-          Manage export file links
+          {t("patients.list.manageLinks")}
         </Button>
       </div>
 
@@ -1077,7 +1100,7 @@ function RouteComponent() {
 
       <If show={selectedPatients.size > 0}>
         <div className="mt-8 font-semibold">
-          {selectedPatients.size} Patients Selected
+          {t("patients.list.selected", { count: selectedPatients.size })}
         </div>
         <div className="space-x-4">
           <Button
@@ -1087,7 +1110,7 @@ function RouteComponent() {
             className=""
           >
             <LucideBox className="mr-2 h-4 w-4" />
-            Unselect all patients
+            {t("patients.list.unselectAll")}
           </Button>
           <Button
             size={"default"}
@@ -1096,7 +1119,7 @@ function RouteComponent() {
             className="text-red-800"
           >
             <LucideTrash className="mr-2 h-4 w-4 text-red-500" />
-            Delete Selected Patients
+            {t("patients.list.deleteSelected")}
           </Button>
         </div>
       </If>
@@ -1106,10 +1129,10 @@ function RouteComponent() {
           <TableHeader>
             <TableRow>
               <TableHead className="px-6" key={"actions"}>
-                Actions
+                {t("patients.list.actions")}
               </TableHead>
               <TableHead className="px-6" key={"id"}>
-                ID
+                {t("patients.export.columns.id")}
               </TableHead>
               {headers?.map((header) => (
                 <TableHead className="px-6" key={header}>
@@ -1117,10 +1140,10 @@ function RouteComponent() {
                 </TableHead>
               ))}
               <TableHead className="px-6" key={"created_at"}>
-                Record Created At
+                {t("patients.export.columns.recordCreatedAt")}
               </TableHead>
               <TableHead className="px-6" key={"updated_at"}>
-                Last Updated At
+                {t("patients.export.columns.lastUpdatedAt")}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -1133,7 +1156,7 @@ function RouteComponent() {
                     colSpan={headers.length + 2}
                     className="px-6 py-8 text-center text-gray-500"
                   >
-                    No results found matching your search
+                    {t("patients.list.noMatches")}
                   </TableCell>
                 </TableRow>
               )}
@@ -1187,10 +1210,10 @@ function RouteComponent() {
                   ),
                 )}
                 <TableCell className="px-6" key={"created_at"}>
-                  {format(patient.created_at, "yyyy MMM dd")}
+                  {formatDate(patient.created_at, "yyyy MMM dd")}
                 </TableCell>
                 <TableCell className="px-6" key={"updated_at"}>
-                  {format(patient.created_at, "yyyy MMM dd")}
+                  {formatDate(patient.created_at, "yyyy MMM dd")}
                 </TableCell>
               </TableRow>
             ))}
@@ -1263,6 +1286,7 @@ function ExportFileLinksDialog({
   onClose: () => void;
   onRevoke: (grantId: string) => void;
 }) {
+  const { t, formatDate } = useAppTranslation();
   return (
     <Dialog
       open={grants !== null}
@@ -1272,17 +1296,16 @@ function ExportFileLinksDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Export file links</DialogTitle>
+          <DialogTitle>{t("patients.export.linksTitle")}</DialogTitle>
           <DialogDescription>
-            Each export you download gets one set of file links. Revoking a set
-            immediately breaks every link in that workbook.
+            {t("patients.export.linksDescription")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-2 py-2">
           {grants?.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              No exports of yours have live file links.
+              {t("patients.export.linksEmpty")}
             </p>
           ) : null}
           {grants?.map((grant) => (
@@ -1292,10 +1315,14 @@ function ExportFileLinksDialog({
             >
               <div>
                 <div>
-                  Exported {format(new Date(grant.createdAt), "yyyy MMM dd")}
+                  {t("patients.export.exportedOn", {
+                    date: formatDate(new Date(grant.createdAt), "yyyy MMM dd"),
+                  })}
                 </div>
                 <div className="text-muted-foreground text-xs">
-                  Expires {format(new Date(grant.expiresAt), "yyyy MMM dd")}
+                  {t("patients.export.expiresOn", {
+                    date: formatDate(new Date(grant.expiresAt), "yyyy MMM dd"),
+                  })}
                 </div>
               </div>
               <Button
@@ -1304,7 +1331,7 @@ function ExportFileLinksDialog({
                 className="text-red-800"
                 onClick={() => onRevoke(grant.id)}
               >
-                Revoke
+                {t("patients.export.revoke")}
               </Button>
             </div>
           ))}
@@ -1312,7 +1339,7 @@ function ExportFileLinksDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Close
+            {t("common.buttons.close")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1337,6 +1364,7 @@ function ExportOptionsDialog({
   const expiryDaysCeiling = expiryDaysMax(
     ACCESS_GRANT_SCOPES.EVENT_FORM_ATTACHMENTS_READ,
   );
+  const { t } = useAppTranslation();
 
   return (
     <Dialog
@@ -1347,18 +1375,20 @@ function ExportOptionsDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Export options</DialogTitle>
+          <DialogTitle>{t("patients.export.optionsTitle")}</DialogTitle>
           <DialogDescription>
-            Uploaded files are exported as links. Anyone with the workbook can
-            open those links until they expire.
+            {t("patients.export.optionsDescription")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4 py-2">
           <Input
             type="number"
-            label="File links expire after (days)"
-            description={`Between ${EXPIRY_DAYS_MIN} and ${expiryDaysCeiling} days.`}
+            label={t("patients.export.expiryLabel")}
+            description={t("patients.export.expiryRange", {
+              min: EXPIRY_DAYS_MIN,
+              max: expiryDaysCeiling,
+            })}
             min={EXPIRY_DAYS_MIN}
             max={expiryDaysCeiling}
             // Renders NaN as empty so the field can be cleared and retyped.
@@ -1384,15 +1414,13 @@ function ExportOptionsDialog({
                 })
               }
             />
-            <span>
-              Export includes deleted forms that may have patient data
-            </span>
+            <span>{t("patients.export.includeDeleted")}</span>
           </label>
         </div>
 
         <DialogFooter>
           <Button variant="ghost" onClick={onCancel}>
-            Cancel
+            {t("common.buttons.cancel")}
           </Button>
           <Button
             disabled={scope === null}
@@ -1401,7 +1429,7 @@ function ExportOptionsDialog({
             }}
           >
             <LucideDownload className="mr-2 h-4 w-4" />
-            Export
+            {t("common.buttons.export")}
           </Button>
         </DialogFooter>
       </DialogContent>

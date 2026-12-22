@@ -1,5 +1,6 @@
 import { LucidePlus, LucideX } from "lucide-react";
 
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,66 @@ import {
   type VisibilityKind,
 } from "./rule-model";
 
+// English copy lives in rule-model.ts, which this screen does not own.
+// Map those exact strings onto catalog keys so Spanish can replace them
+// while English mode keeps the original wording.
+const KIND_LABEL_KEYS: Record<string, string> = {
+  "Always visible": "formBuilder.kinds.alwaysVisible",
+  "Show when a field matches a value": "formBuilder.kinds.showComparison",
+  "Show when a field's length compares to a number":
+    "formBuilder.kinds.showLength",
+  "Show when a field has any value": "formBuilder.kinds.showTruthy",
+  "Show when a field is empty": "formBuilder.kinds.showFalsy",
+  "Show when a field includes an option": "formBuilder.kinds.showIncludes",
+  "Show when a field excludes an option": "formBuilder.kinds.showExcludes",
+  "Show when a field includes any of…": "formBuilder.kinds.showIncludesAny",
+  "Show when a field includes all of…": "formBuilder.kinds.showIncludesAll",
+  "Always valid": "formBuilder.kinds.alwaysValid",
+  "Valid when a field matches a value": "formBuilder.kinds.validComparison",
+  "Valid when a field's length compares to a number":
+    "formBuilder.kinds.validLength",
+  "Valid when a field has any value": "formBuilder.kinds.validTruthy",
+  "Valid when a field is empty": "formBuilder.kinds.validFalsy",
+  "Valid when a field includes an option": "formBuilder.kinds.validIncludes",
+  "Valid when a field excludes an option": "formBuilder.kinds.validExcludes",
+  "Valid when a field includes any of…": "formBuilder.kinds.validIncludesAny",
+  "Valid when a field includes all of…": "formBuilder.kinds.validIncludesAll",
+  "No conditional rule (use Required setting)":
+    "formBuilder.kinds.noConditional",
+  "Required when a field matches a value":
+    "formBuilder.kinds.requiredComparison",
+  "Required when a field's length compares to a number":
+    "formBuilder.kinds.requiredLength",
+  "Required when a field has any value": "formBuilder.kinds.requiredTruthy",
+  "Required when a field is empty": "formBuilder.kinds.requiredFalsy",
+  "Required when a field includes an option":
+    "formBuilder.kinds.requiredIncludes",
+  "Required when a field excludes an option":
+    "formBuilder.kinds.requiredExcludes",
+  "Required when a field includes any of…":
+    "formBuilder.kinds.requiredIncludesAny",
+  "Required when a field includes all of…":
+    "formBuilder.kinds.requiredIncludesAll",
+};
+
+const OPERATOR_LABEL_KEYS: Record<string, string> = {
+  equals: "formBuilder.operators.eq",
+  "does not equal": "formBuilder.operators.neq",
+  "is greater than": "formBuilder.operators.gt",
+  "is greater than or equal to": "formBuilder.operators.gte",
+  "is less than": "formBuilder.operators.lt",
+  "is less than or equal to": "formBuilder.operators.lte",
+};
+
+function translateKnown(
+  translate: (key: string) => string,
+  label: string,
+  keys: Record<string, string>,
+): string {
+  const key = keys[label];
+  return key ? translate(key) : label;
+}
+
 // SimpleRuleInput — template-driven editor. Fully controlled: the owner
 // holds the template and receives every change; no Save button here.
 
@@ -56,6 +117,13 @@ export function SimpleRuleInput({
   allowMultiple,
   kindLabels,
 }: SimpleRuleInputProps) {
+  const { t } = useAppTranslation();
+  const labels: Record<VisibilityKind, string> = {
+    ...kindLabels,
+  };
+  (Object.keys(labels) as VisibilityKind[]).forEach((key) => {
+    labels[key] = translateKnown(t, kindLabels[key], KIND_LABEL_KEYS);
+  });
   const primitiveFields = primitiveFieldsOf(referenceableFields);
 
   const conditions = conditionsOf(template);
@@ -87,7 +155,7 @@ export function SimpleRuleInput({
       <ConditionRow
         primitiveFields={primitiveFields}
         condition={only}
-        kindLabels={kindLabels}
+        kindLabels={labels}
         onChange={(c) => updateCondition(0, c)}
       />
     );
@@ -102,14 +170,14 @@ export function SimpleRuleInput({
     <div className="space-y-3" data-testid="condition-list">
       {conditions.length === 0 && (
         <p className="text-xs text-muted-foreground italic">
-          {kindLabels.Always}. Add a condition to restrict when this applies.
+          {t("formBuilder.logic.emptyConditions", { always: labels.Always })}
         </p>
       )}
 
       {/* One condition reads the same either way. */}
       {conditions.length > 1 && (
         <div className="space-y-1.5">
-          <Label className="text-xs">Match</Label>
+          <Label className="text-xs">{t("formBuilder.logic.match")}</Label>
           <Select
             value={connector}
             onValueChange={(v) => setConnector(v as Connector)}
@@ -118,8 +186,12 @@ export function SimpleRuleInput({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="and">all of these conditions</SelectItem>
-              <SelectItem value="or">any of these conditions</SelectItem>
+              <SelectItem value="and">
+                {t("formBuilder.logic.matchAll")}
+              </SelectItem>
+              <SelectItem value="or">
+                {t("formBuilder.logic.matchAny")}
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -133,7 +205,11 @@ export function SimpleRuleInput({
               className="text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground"
               data-testid={`condition-separator-${i}`}
             >
-              {connector}
+              {t(
+                connector === "and"
+                  ? "formBuilder.logic.and"
+                  : "formBuilder.logic.or",
+              )}
             </p>
           )}
           <div
@@ -144,7 +220,7 @@ export function SimpleRuleInput({
               <ConditionRow
                 primitiveFields={primitiveFields}
                 condition={c}
-                kindLabels={kindLabels}
+                kindLabels={labels}
                 onChange={(next) => updateCondition(i, next)}
               />
             </div>
@@ -153,7 +229,7 @@ export function SimpleRuleInput({
               variant="ghost"
               size="sm"
               onClick={() => removeCondition(i)}
-              aria-label="Remove condition"
+              aria-label={t("formBuilder.logic.removeCondition")}
               data-testid="condition-remove"
             >
               <LucideX size="0.875rem" />
@@ -170,7 +246,7 @@ export function SimpleRuleInput({
         data-testid="rule-add-condition"
       >
         <LucidePlus size="0.875rem" />
-        Add condition
+        {t("formBuilder.logic.addCondition")}
       </Button>
     </div>
   );
@@ -214,6 +290,7 @@ function ConditionRow({
   kindLabels: Record<VisibilityKind, string>;
   onChange: (c: VisibilityCondition) => void;
 }) {
+  const { t } = useAppTranslation();
   const field = primitiveFields.find((f) => f.id === condition.fieldId);
   const kind = displayKindOf(condition, field);
   const kinds = conditionKindsFor(field, condition);
@@ -280,7 +357,7 @@ function ConditionRow({
       />
 
       <div className="space-y-1.5">
-        <Label className="text-xs">When</Label>
+        <Label className="text-xs">{t("formBuilder.logic.when")}</Label>
         <Select
           value={kind}
           onValueChange={(v) => onKindChange(v as ConditionKind)}
@@ -348,13 +425,14 @@ function OptionSelect({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const { t } = useAppTranslation();
   if (options.length === 0) {
     // `unknownOptionTokens` stays silent here on purpose, but the widget knows
     // more: a token against zero options is stranded, not merely unloaded.
     return (
       <div className="space-y-1.5">
         <p className="text-xs text-muted-foreground">
-          This field has no options to choose from.
+          {t("formBuilder.logic.noOptions")}
         </p>
         {value !== "" && <StaleOptionWarning tokens={[value]} />}
       </div>
@@ -365,10 +443,10 @@ function OptionSelect({
   const [stale] = unknownOptionTokens([value], options);
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs">Option</Label>
+      <Label className="text-xs">{t("formBuilder.logic.option")}</Label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger size="sm" data-testid="rule-option">
-          <SelectValue placeholder="Pick an option" />
+          <SelectValue placeholder={t("formBuilder.logic.pickOption")} />
         </SelectTrigger>
         <SelectContent>
           {options.map((o) => (
@@ -377,7 +455,9 @@ function OptionSelect({
             </SelectItem>
           ))}
           {stale !== undefined && (
-            <SelectItem value={stale}>{stale} — no longer an option</SelectItem>
+            <SelectItem value={stale}>
+              {t("formBuilder.logic.staleOption", { token: stale })}
+            </SelectItem>
           )}
         </SelectContent>
       </Select>
@@ -389,15 +469,17 @@ function OptionSelect({
 // Shown when a rule names an option that has since been renamed or removed. The
 // rule still saves and compiles, so this prompts a re-pick rather than blocking.
 function StaleOptionWarning({ tokens }: { tokens: ReadonlyArray<string> }) {
+  const { t } = useAppTranslation();
   return (
     <p
       className="text-[0.7rem] text-destructive"
       data-testid="rule-option-stale"
     >
       {tokens.length === 1
-        ? `"${tokens[0]}" is no longer an option on this field, so this rule can never match.`
-        : `${tokens.map((t) => `"${t}"`).join(", ")} are no longer options on this field, so this rule can never match.`}{" "}
-      Pick a current option, or remove the condition.
+        ? t("formBuilder.logic.staleOne", { token: tokens[0] })
+        : t("formBuilder.logic.staleMany", {
+            tokens: tokens.map((token) => `"${token}"`).join(", "),
+          })}
     </p>
   );
 }
@@ -411,13 +493,14 @@ function MultiOptionSelect({
   values: ReadonlyArray<string>;
   onChange: (values: string[]) => void;
 }) {
+  const { t } = useAppTranslation();
   if (options.length === 0) {
     // As in OptionSelect: stranded tokens would otherwise be invisible behind
     // this placeholder.
     return (
       <div className="space-y-1.5">
         <p className="text-xs text-muted-foreground">
-          This field has no options to choose from.
+          {t("formBuilder.logic.noOptions")}
         </p>
         {values.length > 0 && <StaleOptionWarning tokens={values} />}
       </div>
@@ -432,7 +515,7 @@ function MultiOptionSelect({
   const stale = unknownOptionTokens(values, options);
   return (
     <div className="space-y-1.5" data-testid="rule-options">
-      <Label className="text-xs">Options</Label>
+      <Label className="text-xs">{t("formBuilder.logic.options")}</Label>
       <div className="space-y-1.5">
         {options.map((o) => (
           <Checkbox
@@ -444,19 +527,21 @@ function MultiOptionSelect({
             data-testid={`rule-option-${o.value}`}
           />
         ))}
-        {stale.map((t) => (
+        {stale.map((token) => (
           <Checkbox
-            key={t}
+            key={token}
             size="sm"
-            label={`${t} — no longer an option`}
+            label={t("formBuilder.logic.staleOption", { token })}
             checked
-            onCheckedChange={() => toggle(t)}
-            data-testid={`rule-option-${t}`}
+            onCheckedChange={() => toggle(token)}
+            data-testid={`rule-option-${token}`}
           />
         ))}
       </div>
       {stale.length > 0 && <StaleOptionWarning tokens={stale} />}
-      <p className="text-[0.7rem] text-muted-foreground">Pick at least two.</p>
+      <p className="text-[0.7rem] text-muted-foreground">
+        {t("formBuilder.logic.pickAtLeastTwo")}
+      </p>
     </div>
   );
 }
@@ -470,19 +555,20 @@ function FieldPickerRow({
   fieldId: string;
   onChange: (id: string) => void;
 }) {
+  const { t } = useAppTranslation();
   if (fields.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        No input fields available to reference yet.
+        {t("formBuilder.logic.noFields")}
       </p>
     );
   }
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs">Field</Label>
+      <Label className="text-xs">{t("formBuilder.logic.field")}</Label>
       <Select value={fieldId} onValueChange={onChange}>
         <SelectTrigger size="sm" data-testid="rule-field-picker">
-          <SelectValue placeholder="Pick a field" />
+          <SelectValue placeholder={t("formBuilder.logic.pickField")} />
         </SelectTrigger>
         <SelectContent>
           {fields.map((f) => (
@@ -509,10 +595,11 @@ function ComparisonInputs({
   onOpChange: (op: ComparisonOp) => void;
   onValueChange: (value: string | number | boolean | null) => void;
 }) {
+  const { t } = useAppTranslation();
   return (
     <div className="flex gap-2">
       <div className="space-y-1.5">
-        <Label className="text-xs">Operator</Label>
+        <Label className="text-xs">{t("formBuilder.logic.operator")}</Label>
         <Select value={op} onValueChange={(v) => onOpChange(v as ComparisonOp)}>
           <SelectTrigger size="sm" data-testid="rule-operator">
             <SelectValue />
@@ -520,14 +607,14 @@ function ComparisonInputs({
           <SelectContent>
             {COMPARISON_OPS.map((o) => (
               <SelectItem key={o} value={o}>
-                {COMPARISON_OP_LABELS[o]}
+                {translateKnown(t, COMPARISON_OP_LABELS[o], OPERATOR_LABEL_KEYS)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
       <div className="flex-1 space-y-1.5">
-        <Label className="text-xs">Value</Label>
+        <Label className="text-xs">{t("formBuilder.logic.value")}</Label>
         <ValueInput
           primitiveKind={primitiveKind}
           value={value}
@@ -552,10 +639,11 @@ function LengthCompareInputs({
   onOpChange: (op: ComparisonOp) => void;
   onValueChange: (value: number) => void;
 }) {
+  const { t } = useAppTranslation();
   return (
     <div className="flex gap-2">
       <div className="space-y-1.5">
-        <Label className="text-xs">Length is</Label>
+        <Label className="text-xs">{t("formBuilder.logic.lengthIs")}</Label>
         <Select value={op} onValueChange={(v) => onOpChange(v as ComparisonOp)}>
           <SelectTrigger size="sm" data-testid="rule-length-operator">
             <SelectValue />
@@ -563,14 +651,14 @@ function LengthCompareInputs({
           <SelectContent>
             {COMPARISON_OPS.map((o) => (
               <SelectItem key={o} value={o}>
-                {COMPARISON_OP_LABELS[o]}
+                {translateKnown(t, COMPARISON_OP_LABELS[o], OPERATOR_LABEL_KEYS)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
       <div className="flex-1 space-y-1.5">
-        <Label className="text-xs">Characters</Label>
+        <Label className="text-xs">{t("formBuilder.logic.characters")}</Label>
         <Input
           type="number"
           min={0}
@@ -597,6 +685,7 @@ function ValueInput({
   value: string | number | boolean | null;
   onChange: (v: string | number | boolean | null) => void;
 }) {
+  const { t } = useAppTranslation();
   if (primitiveKind === "boolean") {
     return (
       <Select
@@ -604,11 +693,11 @@ function ValueInput({
         onValueChange={(v) => onChange(v === "true")}
       >
         <SelectTrigger size="sm" data-testid="rule-value">
-          <SelectValue placeholder="Pick" />
+          <SelectValue placeholder={t("formBuilder.logic.pick")} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="true">true</SelectItem>
-          <SelectItem value="false">false</SelectItem>
+          <SelectItem value="true">{t("formBuilder.logic.true")}</SelectItem>
+          <SelectItem value="false">{t("formBuilder.logic.false")}</SelectItem>
         </SelectContent>
       </Select>
     );

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cva, type VariantProps } from "class-variance-authority";
 import {
   CheckIcon,
@@ -127,7 +128,7 @@ export const MultiSelect = React.forwardRef<
       onValueChange,
       variant,
       defaultValue = [],
-      placeholder = "Select options",
+      placeholder,
       animation = 0,
       maxCount = 3,
       modalPopover = false,
@@ -137,6 +138,9 @@ export const MultiSelect = React.forwardRef<
     },
     ref
   ) => {
+    const { t } = useAppTranslation();
+    const resolvedPlaceholder =
+      placeholder ?? t("formBuilder.widgets.selectOptions");
     const [selectedValues, setSelectedValues] =
       React.useState<string[]>(defaultValue);
     const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
@@ -279,7 +283,7 @@ export const MultiSelect = React.forwardRef<
             ) : (
               <div className="flex items-center justify-between w-full mx-auto">
                 <span className="text-sm text-muted-foreground mx-3">
-                  {placeholder}
+                  {resolvedPlaceholder}
                 </span>
                 <ChevronDown className="h-4 cursor-pointer text-muted-foreground mx-2" />
               </div>
@@ -293,11 +297,11 @@ export const MultiSelect = React.forwardRef<
         >
           <Command>
             <CommandInput
-              placeholder="Search..."
+              placeholder={t("formBuilder.widgets.search")}
               onKeyDown={handleInputKeyDown}
             />
             <CommandList>
-              <CommandEmpty>No results found.</CommandEmpty>
+              <CommandEmpty>{t("formBuilder.widgets.noResults")}</CommandEmpty>
               <CommandGroup>
                 <CommandItem
                   key="all"
@@ -314,7 +318,7 @@ export const MultiSelect = React.forwardRef<
                   >
                     <CheckIcon className="h-4 w-4" />
                   </div>
-                  <span>(Select All)</span>
+                  <span>{t("formBuilder.widgets.selectAll")}</span>
                 </CommandItem>
                 {options.map((option) => {
                   const isSelected = selectedValues.includes(option.value);
@@ -351,7 +355,7 @@ export const MultiSelect = React.forwardRef<
                         onSelect={handleClear}
                         className="flex-1 justify-center cursor-pointer"
                       >
-                        Clear
+                        {t("common.buttons.clear")}
                       </CommandItem>
                       <Separator
                         orientation="vertical"
@@ -363,7 +367,7 @@ export const MultiSelect = React.forwardRef<
                     onSelect={() => setIsPopoverOpen(false)}
                     className="flex-1 justify-center cursor-pointer max-w-full"
                   >
-                    Close
+                    {t("common.buttons.close")}
                   </CommandItem>
                 </div>
               </CommandGroup>

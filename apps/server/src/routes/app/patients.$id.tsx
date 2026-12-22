@@ -1,17 +1,10 @@
-import {
-  getPatientById,
-  softDeletePatientsByIds,
-} from "@/lib/server-functions/patients";
-import { getPatientVitals } from "@/lib/server-functions/vitals";
-import {
-  getPatientVisits,
-  type VisitWithEvents,
-} from "@/lib/server-functions/visits";
-import { getPatientPrescriptions } from "@/lib/server-functions/prescriptions";
-import { getPatientProblems } from "@/lib/server-functions/patient-problems";
-import { Result } from "@/lib/result";
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { PatientProblemsList } from "@/components/patient/PatientProblemsList";
+import { PatientVitalsCard } from "@/components/patient/PatientVitalsCard";
+import { PrescriptionsList } from "@/components/patient/PrescriptionsList";
+import { RecentVisitsList } from "@/components/patient/RecentVisitsList";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -19,29 +12,36 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Calendar, Phone, MapPin, LucideUser } from "lucide-react";
-import { format } from "date-fns";
-import type PatientVital from "@/models/patient-vital";
-import type Patient from "@/models/patient";
-import Appointment from "@/models/appointment";
-import type Prescription from "@/models/prescription";
-import type PatientProblem from "@/models/patient-problem";
-import { useEffect, useState, useCallback } from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { Result } from "@/lib/result";
 import { getAppointmentsByPatientId } from "@/lib/server-functions/appointments";
-import type Clinic from "@/models/clinic";
-import type User from "@/models/user";
 import type { Pagination } from "@/lib/server-functions/builders";
-import { PatientVitalsCard } from "@/components/patient/PatientVitalsCard";
-import { RecentVisitsList } from "@/components/patient/RecentVisitsList";
-import { PrescriptionsList } from "@/components/patient/PrescriptionsList";
-import { PatientProblemsList } from "@/components/patient/PatientProblemsList";
+import { getPatientProblems } from "@/lib/server-functions/patient-problems";
+import {
+  getPatientById,
+  softDeletePatientsByIds,
+} from "@/lib/server-functions/patients";
+import { getPatientPrescriptions } from "@/lib/server-functions/prescriptions";
+import {
+  type VisitWithEvents,
+  getPatientVisits,
+} from "@/lib/server-functions/visits";
+import { getPatientVitals } from "@/lib/server-functions/vitals";
 import { parseCivilDate } from "@/lib/utils";
+import type Appointment from "@/models/appointment";
+import type Clinic from "@/models/clinic";
+import type Patient from "@/models/patient";
+import type PatientProblem from "@/models/patient-problem";
+import type PatientVital from "@/models/patient-vital";
+import type Prescription from "@/models/prescription";
+import type User from "@/models/user";
 import { Logger } from "@hikmahealth/js-utils";
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { Calendar, LucideUser, MapPin, Phone } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/app/patients/$id")({
   component: RouteComponent,
@@ -185,6 +185,7 @@ export const Route = createFileRoute("/app/patients/$id")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const {
     patient,
     vitals: initialVitals,
@@ -308,8 +309,25 @@ function RouteComponent() {
     [patientId],
   );
 
+  const appointmentStatusLabel = (status: string | null | undefined) => {
+    switch (status) {
+      case "pending":
+        return t("appointments.status.pending");
+      case "confirmed":
+        return t("appointments.status.confirmed");
+      case "cancelled":
+        return t("appointments.status.cancelled");
+      case "completed":
+        return t("appointments.status.completed");
+      case "checked_in":
+        return t("appointments.status.checkedIn");
+      default:
+        return status || t("appointments.status.pending");
+    }
+  };
+
   if (!isEditing || !patient) {
-    toast.error("Patient not found");
+    toast.error(t("patients.detail.notFound"));
     throw redirect({
       to: "/app/patients",
       from: "/app/patients/$",
@@ -322,7 +340,7 @@ function RouteComponent() {
   // local getters below — see `parseCivilDate`.
   const calculateAge = (dob: Date | string | undefined) => {
     const birthDate = parseCivilDate(dob);
-    if (!birthDate) return "Unknown";
+    if (!birthDate) return t("patients.detail.unknown");
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
@@ -338,7 +356,7 @@ function RouteComponent() {
   const getInitials = (givenName?: string, surname?: string) => {
     const first = givenName?.[0] || "";
     const last = surname?.[0] || "";
-    return (first + last).toUpperCase() || "PT";
+    return (first + last).toUpperCase() || t("patients.detail.initials");
   };
 
   const handleEditAppointment = (appointmentId: Appointment.EncodedT["id"]) => {
@@ -348,17 +366,17 @@ function RouteComponent() {
   };
 
   const handleDeletePatient = async (patientId: string) => {
-    if (confirm("Are you sure you want to delete this patient?")) {
+    if (confirm(t("patients.detail.deleteConfirm"))) {
       const { error, success } = await softDeletePatientsByIds({
         data: { ids: [patientId] },
       });
 
       if (!error && success) {
-        toast.success("Patient deleted successfully");
+        toast.success(t("patients.detail.deleted"));
         window.history.back();
         router.invalidate({ sync: true });
       } else {
-        toast.error("Failed to delete patient");
+        toast.error(t("patients.detail.deleteFailed"));
       }
     }
   };
@@ -380,19 +398,22 @@ function RouteComponent() {
                   {patient.given_name || "—"} {patient.surname || "—"}
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  Patient ID: {patient.external_patient_id || patient.id}
+                  {t("patients.detail.patientId", {
+                    id: patient.external_patient_id || patient.id,
+                  })}
                 </CardDescription>
                 <div className="flex items-center gap-4 mt-2">
                   <Badge variant="outline" className="font-normal">
                     <LucideUser className="mr-1 h-3 w-3" />
-                    {patient.sex || "Unknown"}
+                    {patient.sex || t("patients.detail.unknown")}
                   </Badge>
                   <Badge variant="outline" className="font-normal">
                     <Calendar className="mr-1 h-3 w-3" />
-                    Age:{" "}
-                    {patient.date_of_birth
-                      ? calculateAge(patient.date_of_birth)
-                      : "Unknown"}
+                    {t("patients.detail.age", {
+                      age: patient.date_of_birth
+                        ? calculateAge(patient.date_of_birth)
+                        : t("patients.detail.unknown"),
+                    })}
                   </Badge>
                 </div>
               </div>
@@ -404,30 +425,40 @@ function RouteComponent() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Demographics</CardTitle>
+            <CardTitle className="text-lg">
+              {t("patients.detail.demographics")}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Date of Birth</span>
+              <span className="text-muted-foreground">
+                {t("patients.detail.dateOfBirth")}
+              </span>
               <span className="font-medium">
                 {patientDateOfBirth
-                  ? format(patientDateOfBirth, "MMM dd, yyyy")
+                  ? formatDate(patientDateOfBirth, "MMM dd, yyyy")
                   : "—"}
               </span>
             </div>
             <Separator />
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Sex</span>
+              <span className="text-muted-foreground">
+                {t("patients.detail.sex")}
+              </span>
               <span className="font-medium">{patient.sex || "—"}</span>
             </div>
             <Separator />
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Citizenship</span>
+              <span className="text-muted-foreground">
+                {t("patients.detail.citizenship")}
+              </span>
               <span className="font-medium">{patient.citizenship || "—"}</span>
             </div>
             <Separator />
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Government ID</span>
+              <span className="text-muted-foreground">
+                {t("patients.detail.governmentId")}
+              </span>
               <span className="font-medium">
                 {patient.government_id || "—"}
               </span>
@@ -437,13 +468,15 @@ function RouteComponent() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Contact Information</CardTitle>
+            <CardTitle className="text-lg">
+              {t("patients.detail.contact")}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground flex items-center">
                 <Phone className="mr-2 h-4 w-4" />
-                Phone
+                {t("patients.detail.phone")}
               </span>
               <span className="font-medium">{patient.phone || "—"}</span>
             </div>
@@ -451,13 +484,15 @@ function RouteComponent() {
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground flex items-center">
                 <MapPin className="mr-2 h-4 w-4" />
-                Hometown
+                {t("patients.detail.hometown")}
               </span>
               <span className="font-medium">{patient.hometown || "—"}</span>
             </div>
             <Separator />
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Camp</span>
+              <span className="text-muted-foreground">
+                {t("patients.detail.camp")}
+              </span>
               <span className="font-medium">{patient.camp || "—"}</span>
             </div>
           </CardContent>
@@ -468,11 +503,21 @@ function RouteComponent() {
 
       <Tabs defaultValue="visits" className="w-full">
         <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="visits">Recent Visits</TabsTrigger>
-          <TabsTrigger value="problems">Problems</TabsTrigger>
-          <TabsTrigger value="vitals">Vital History</TabsTrigger>
-          <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
-          <TabsTrigger value="appointments">Appointments</TabsTrigger>
+          <TabsTrigger value="visits">
+            {t("patients.detail.tabs.visits")}
+          </TabsTrigger>
+          <TabsTrigger value="problems">
+            {t("patients.detail.tabs.problems")}
+          </TabsTrigger>
+          <TabsTrigger value="vitals">
+            {t("patients.detail.tabs.vitals")}
+          </TabsTrigger>
+          <TabsTrigger value="prescriptions">
+            {t("patients.detail.tabs.prescriptions")}
+          </TabsTrigger>
+          <TabsTrigger value="appointments">
+            {t("patients.detail.tabs.appointments")}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="visits">
@@ -496,8 +541,10 @@ function RouteComponent() {
         <TabsContent value="vitals">
           <Card>
             <CardHeader>
-              <CardTitle>Vital Signs History</CardTitle>
-              <CardDescription>Historical vital measurements</CardDescription>
+              <CardTitle>{t("patients.detail.vitalsTitle")}</CardTitle>
+              <CardDescription>
+                {t("patients.detail.vitalsDescription")}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {initialVitals && initialVitals.length > 0 ? (
@@ -507,7 +554,7 @@ function RouteComponent() {
                       <div className="flex justify-between items-start">
                         <div className="space-y-1">
                           <p className="text-sm font-medium">
-                            {format(
+                            {formatDate(
                               new Date(vital.timestamp),
                               "MMM dd, yyyy HH:mm",
                             )}
@@ -515,23 +562,46 @@ function RouteComponent() {
                           <div className="flex gap-4 text-sm text-muted-foreground">
                             {vital.systolic_bp && vital.diastolic_bp && (
                               <span>
-                                BP: {vital.systolic_bp}/{vital.diastolic_bp}
+                                {t("patients.detail.bp", {
+                                  systolic: vital.systolic_bp,
+                                  diastolic: vital.diastolic_bp,
+                                })}
                               </span>
                             )}
                             {vital.heart_rate && (
-                              <span>HR: {vital.heart_rate}</span>
+                              <span>
+                                {t("patients.detail.hr", {
+                                  value: vital.heart_rate,
+                                })}
+                              </span>
                             )}
                             {vital.pulse_rate && (
-                              <span>PR: {vital.pulse_rate}</span>
+                              <span>
+                                {t("patients.detail.pr", {
+                                  value: vital.pulse_rate,
+                                })}
+                              </span>
                             )}
                             {vital.temperature_celsius && (
-                              <span>Temp: {vital.temperature_celsius}°C</span>
+                              <span>
+                                {t("patients.detail.temp", {
+                                  value: vital.temperature_celsius,
+                                })}
+                              </span>
                             )}
                             {vital.oxygen_saturation && (
-                              <span>O₂: {vital.oxygen_saturation}%</span>
+                              <span>
+                                {t("patients.detail.oxygen", {
+                                  value: vital.oxygen_saturation,
+                                })}
+                              </span>
                             )}
                             {vital.pain_level && (
-                              <span>Pain: {vital.pain_level}/10</span>
+                              <span>
+                                {t("patients.detail.pain", {
+                                  value: vital.pain_level,
+                                })}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -541,7 +611,7 @@ function RouteComponent() {
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
-                  No vital history available
+                  {t("patients.detail.vitalsEmpty")}
                 </div>
               )}
             </CardContent>
@@ -561,13 +631,15 @@ function RouteComponent() {
         <TabsContent value="appointments">
           <Card>
             <CardHeader>
-              <CardTitle>Appointments</CardTitle>
-              <CardDescription>Upcoming and past appointments</CardDescription>
+              <CardTitle>{t("patients.detail.tabs.appointments")}</CardTitle>
+              <CardDescription>
+                {t("patients.detail.appointmentsDescription")}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {appointments.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground">
-                  No appointments scheduled
+                  {t("patients.detail.appointmentsEmpty")}
                 </div>
               )}
               {appointments.map(({ appointment, provider, clinic }) => (
@@ -578,11 +650,16 @@ function RouteComponent() {
                   <div className="flex justify-between items-start mb-3">
                     <div className="space-y-1">
                       <p className="font-medium">
-                        {format(
-                          new Date(appointment.timestamp),
-                          "MMM dd, yyyy",
-                        )}{" "}
-                        at {format(new Date(appointment.timestamp), "HH:mm")}
+                        {t("patients.detail.appointmentWhen", {
+                          date: formatDate(
+                            new Date(appointment.timestamp),
+                            "MMM dd, yyyy",
+                          ),
+                          time: formatDate(
+                            new Date(appointment.timestamp),
+                            "HH:mm",
+                          ),
+                        })}
                       </p>
                       <div className="flex gap-2">
                         <Badge
@@ -598,11 +675,13 @@ function RouteComponent() {
                                     : "secondary"
                           }
                         >
-                          {appointment.status || "Pending"}
+                          {appointmentStatusLabel(appointment.status)}
                         </Badge>
                         {appointment.duration && (
                           <Badge variant="outline">
-                            {appointment.duration} min
+                            {t("patients.detail.durationMinutes", {
+                              count: appointment.duration,
+                            })}
                           </Badge>
                         )}
                         <Button
@@ -610,12 +689,14 @@ function RouteComponent() {
                           size="sm"
                           onClick={() => handleEditAppointment(appointment.id)}
                         >
-                          Edit
+                          {t("common.buttons.edit")}
                         </Button>
                       </div>
                     </div>
                     <div className="text-right text-sm">
-                      <p className="text-muted-foreground">Appointment ID</p>
+                      <p className="text-muted-foreground">
+                        {t("patients.detail.appointmentId")}
+                      </p>
                       <p className="font-mono text-xs">
                         {appointment.id.slice(0, 8)}
                       </p>
@@ -625,7 +706,7 @@ function RouteComponent() {
                   {appointment.notes && (
                     <div className="mb-3">
                       <p className="text-sm text-muted-foreground mb-1">
-                        Notes
+                        {t("patients.detail.notes")}
                       </p>
                       <p className="text-sm">{appointment.notes}</p>
                     </div>
@@ -634,19 +715,21 @@ function RouteComponent() {
                   <div className="grid grid-cols-2 gap-2 text-sm">
                     {appointment.clinic_id && (
                       <div>
-                        <span className="text-muted-foreground">Clinic: </span>
+                        <span className="text-muted-foreground">
+                          {t("patients.detail.clinic")}
+                        </span>
                         <span className="font-medium">
-                          {clinic.name || "Unknown"}
+                          {clinic.name || t("patients.detail.unknown")}
                         </span>
                       </div>
                     )}
                     {appointment.provider_id && (
                       <div>
                         <span className="text-muted-foreground">
-                          Provider:{" "}
+                          {t("patients.detail.provider")}
                         </span>
                         <span className="font-medium">
-                          {provider.name || "Unknown"}
+                          {provider.name || t("patients.detail.unknown")}
                         </span>
                       </div>
                     )}
@@ -663,18 +746,20 @@ function RouteComponent() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg text-red-700">
-              Danger Section
+              {t("patients.detail.danger")}
             </CardTitle>
           </div>
         </CardHeader>
         <CardContent>
-          <h3 className="text-md font-semibold">Delete Patient</h3>
+          <h3 className="text-md font-semibold">
+            {t("patients.detail.deletePatient")}
+          </h3>
           <Button
             variant="outline"
             onClick={() => handleDeletePatient(patient.id)}
             className=""
           >
-            I am sure I want to delete this Patient.
+            {t("patients.detail.deleteSure")}
           </Button>
         </CardContent>
       </Card>

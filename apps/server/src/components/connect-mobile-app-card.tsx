@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
   Card,
   CardContent,
@@ -35,14 +36,15 @@ function isUnreachableFromPhone(origin: string): boolean {
   }
 }
 
-const STEPS = [
-  "Open the Hikma Health app on the phone or tablet.",
-  'On the login screen, tap "Register App with QR Code".',
-  "Point the camera at the code on this page.",
-  "Sign in with the user's email address and password.",
-];
+const STEP_KEYS = [
+  "settings.connect.stepOpen",
+  "settings.connect.stepRegister",
+  "settings.connect.stepCamera",
+  "settings.connect.stepSignIn",
+] as const;
 
 export function ConnectMobileAppCard() {
+  const { t } = useAppTranslation();
   // `window` does not exist during SSR, so the origin can only be read once the
   // component has hydrated. The QR box below is reserved at its final size so
   // the page does not shift when the value arrives.
@@ -66,12 +68,11 @@ export function ConnectMobileAppCard() {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle>Connect a mobile app</CardTitle>
+        <CardTitle>{t("settings.connect.title")}</CardTitle>
         <CardDescription>
-          Scanning this code tells the mobile app which server to sync with. It
-          does not create an entry in the table below — use{" "}
-          <span className="font-medium">Register New Device</span> for a sync hub
-          or any client that needs its own API key.
+          {t("settings.connect.descriptionBefore")}{" "}
+          <span className="font-medium">{t("settings.devices.registerNew")}</span>{" "}
+          {t("settings.connect.descriptionAfter")}
         </CardDescription>
       </CardHeader>
 
@@ -95,13 +96,13 @@ export function ConnectMobileAppCard() {
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-            {STEPS.map((step) => (
-              <li key={step}>{step}</li>
+            {STEP_KEYS.map((step) => (
+              <li key={step}>{t(step)}</li>
             ))}
           </ol>
 
           <div className="space-y-1.5">
-            <div className="text-sm font-medium">Server address</div>
+            <div className="text-sm font-medium">{t("settings.connect.serverAddress")}</div>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded-md border bg-muted px-3 py-2 font-mono text-sm">
                 {origin ?? " "}
@@ -112,7 +113,7 @@ export function ConnectMobileAppCard() {
                 size="sm"
                 onClick={handleCopy}
                 disabled={!origin}
-                aria-label="Copy server address"
+                aria-label={t("settings.connect.copy")}
                 className="shrink-0"
               >
                 {copied ? (
@@ -123,8 +124,7 @@ export function ConnectMobileAppCard() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              This is the address encoded in the code above. It has to be
-              reachable from the phone, not just from this browser.
+              {t("settings.connect.addressHint")}
             </p>
           </div>
 
@@ -132,9 +132,7 @@ export function ConnectMobileAppCard() {
             <div className="flex gap-2 rounded-md border border-yellow-400 bg-yellow-50 p-3 text-sm text-yellow-900">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                This address only resolves on the machine running this browser,
-                so a phone will not be able to reach it. Open this page on the
-                server's public address before scanning.
+                {t("settings.connect.unreachable")}
               </span>
             </div>
           )}
@@ -143,8 +141,7 @@ export function ConnectMobileAppCard() {
             <div className="flex gap-2 rounded-md border border-yellow-400 bg-yellow-50 p-3 text-sm text-yellow-900">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                This server is served over plain HTTP. Traffic between the app
-                and the server will not be encrypted — use HTTPS in production.
+                {t("settings.connect.insecure")}
               </span>
             </div>
           )}

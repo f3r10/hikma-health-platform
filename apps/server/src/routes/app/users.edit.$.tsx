@@ -50,6 +50,7 @@ import {
   changedFieldNames,
   logAdminAudit,
 } from "@/lib/server-functions/audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const updateUser = createServerFn({ method: "POST" })
   .validator(
@@ -169,6 +170,7 @@ export const Route = createFileRoute("/app/users/edit/$")({
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { user, clinics, currentUserId, isSuperAdmin } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const userId = Route.useParams()._splat;
@@ -192,7 +194,7 @@ function RouteComponent() {
       if (isEditMode && userId && typeof userId === "string") {
         await updateUser({ data: { id: userId, user: data } });
         navigate({ to: "/app/users" });
-        toast.success("User updated successfully");
+        toast.success(t("users.form.updated"));
       } else {
         const newUser = User.UserSchema.make({
           id: uuidV1(),
@@ -213,7 +215,7 @@ function RouteComponent() {
         Either.match(res, {
           onLeft: (error) => {
             Logger.error({ msg: "Failed to encode user:", error });
-            toast.error("Failed to create user");
+            toast.error(t("users.form.createFailed"));
           },
           onRight: (user) => {
             registerUser({
@@ -223,7 +225,7 @@ function RouteComponent() {
               },
             })
               .then(() => {
-                toast.success("User created successfully");
+                toast.success(t("users.form.created"));
                 navigate({ to: "/app/users" });
               })
               .catch((error) => {
@@ -235,7 +237,7 @@ function RouteComponent() {
       }
     } catch (error) {
       Logger.error({ msg: "Error submitting form:", error });
-      toast.error("Failed to create user");
+      toast.error(t("users.form.createFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -245,7 +247,7 @@ function RouteComponent() {
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">
-          {isEditMode ? "Edit User" : "Create New User"}
+          {isEditMode ? t("users.form.editTitle") : t("users.form.createTitle")}
         </h1>
       </div>
 
@@ -262,12 +264,12 @@ function RouteComponent() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>{t("users.form.name")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter user name" {...field} />
+                    <Input placeholder={t("users.form.namePlaceholder")} {...field} />
                   </FormControl>
                   <FormDescription>
-                    The user's full name as it will appear in the system.
+                    {t("users.form.nameDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -279,7 +281,7 @@ function RouteComponent() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>{t("users.form.email")}</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
@@ -288,12 +290,12 @@ function RouteComponent() {
                       autoComplete="off"
                       autoCorrect="off"
                       autoSave="off"
-                      placeholder="Enter email address"
+                      placeholder={t("users.form.emailPlaceholder")}
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
-                    The email address will be used for login and notifications.
+                    {t("users.form.emailDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -305,26 +307,26 @@ function RouteComponent() {
               name="clinic_id"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Clinic</FormLabel>
+                  <FormLabel>{t("users.form.clinic")}</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value || undefined}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select a clinic" />
+                        <SelectValue placeholder={t("users.form.clinicPlaceholder")} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {clinics?.map((clinic) => (
                         <SelectItem key={clinic.id} value={clinic.id}>
-                          {clinic.name || "Unnamed Clinic"}
+                          {clinic.name || t("users.form.unnamedClinic")}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    The role determines what permissions the user will have.
+                    {t("users.form.clinicDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -338,31 +340,18 @@ function RouteComponent() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    Role{" "}
                     {currentUserId === userId
-                      ? "(Cannot be changed for current user)"
-                      : ""}
+                      ? t("users.form.roleLocked")
+                      : t("users.form.role")}{" "}
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Badge variant="outline">?</Badge>
+                        <Badge variant="outline">{t("users.form.roleHelp")}</Badge>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <p>
-                          Registrar can only register patients and cannot access
-                          patient records.
-                        </p>
-                        <p>
-                          Providers can view medical history and access patient
-                          records.
-                        </p>
-                        <p>
-                          Admins can view medical history, access patient
-                          records, and manage users.
-                        </p>
-                        <p>
-                          Superadmins can perform all actions and have full
-                          access to the system.
-                        </p>
+                        <p>{t("users.form.roleRegistrar")}</p>
+                        <p>{t("users.form.roleProvider")}</p>
+                        <p>{t("users.form.roleAdmin")}</p>
+                        <p>{t("users.form.roleSuperAdmin")}</p>
                       </TooltipContent>
                     </Tooltip>
                   </FormLabel>
@@ -373,19 +362,21 @@ function RouteComponent() {
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select a role" />
+                        <SelectValue placeholder={t("users.form.rolePlaceholder")} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {User.roles.map((role) => (
                         <SelectItem key={role} value={role}>
-                          {upperFirst(role)}
+                          {t(`users.form.roles.${role}`, {
+                            defaultValue: upperFirst(role),
+                          })}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    The role determines what permissions the user will have.
+                    {t("users.form.roleDescription")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -399,7 +390,7 @@ function RouteComponent() {
                 disabled={currentUserId === userId}
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Password</FormLabel>
+                    <FormLabel>{t("users.form.password")}</FormLabel>
                     <FormControl>
                       <Input
                         type="password"
@@ -411,8 +402,8 @@ function RouteComponent() {
                         autoSave="off"
                         placeholder={
                           isEditMode
-                            ? "Leave blank to keep current password"
-                            : "Enter password"
+                            ? t("users.form.passwordKeep")
+                            : t("users.form.passwordPlaceholder")
                         }
                         {...field}
                         value={field.value || ""}
@@ -420,8 +411,8 @@ function RouteComponent() {
                     </FormControl>
                     <FormDescription>
                       {isEditMode
-                        ? "Only fill this if you want to change the password."
-                        : "The password must be secure."}
+                        ? t("users.form.passwordEditDescription")
+                        : t("users.form.passwordCreateDescription")}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -430,14 +421,14 @@ function RouteComponent() {
             )}
             <div className="flex justify-end gap-4">
               <Button type="button" variant="outline" asChild>
-                <Link to="/app/users/">Cancel</Link>
+                <Link to="/app/users/">{t("common.buttons.cancel")}</Link>
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting
-                  ? "Saving..."
+                  ? t("users.form.saving")
                   : isEditMode
-                    ? "Update User"
-                    : "Create User"}
+                    ? t("users.form.updateUser")
+                    : t("users.form.createUser")}
               </Button>
             </div>
           </form>
@@ -480,6 +471,7 @@ function reducer(state: PasswordForm, action: PasswordFieldAction) {
 }
 
 function UserPasswordResetForm({ userId }: { userId: string }) {
+  const { t } = useAppTranslation();
   const [passwordFields, dispatch] = useImmerReducer(reducer, {
     password: "",
     confirmPassword: "",
@@ -488,18 +480,16 @@ function UserPasswordResetForm({ userId }: { userId: string }) {
 
   const handleSave = () => {
     if (passwordFields.password !== passwordFields.confirmPassword) {
-      toast.error("Passwords do not match");
+      toast.error(t("users.form.passwordMismatch"));
       return;
     }
 
     if (!passwordFields.password) {
-      toast.error("Password cannot be empty");
+      toast.error(t("users.form.passwordEmpty"));
       return;
     }
 
-    const confirmed = window.confirm(
-      "Are you sure you want to reset the password?",
-    );
+    const confirmed = window.confirm(t("users.form.resetConfirm"));
 
     if (confirmed) {
       setIsSubmitting(true);
@@ -507,12 +497,12 @@ function UserPasswordResetForm({ userId }: { userId: string }) {
         data: { password: passwordFields.password, userId },
       })
         .then(() => {
-          toast.success("Password reset successfully");
+          toast.success(t("users.form.resetSuccess"));
           dispatch({ type: "RESET" });
         })
         .catch((error) => {
           Logger.error({ msg: "Failed to reset password:", error });
-          toast.error("Failed to reset password");
+          toast.error(t("users.form.resetFailed"));
         })
         .finally(() => {
           setIsSubmitting(false);
@@ -527,22 +517,22 @@ function UserPasswordResetForm({ userId }: { userId: string }) {
   return (
     <div className="max-w-xl pt-4 space-y-4">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-xl">Change Password</h1>
+        <h1 className="text-xl">{t("users.form.changePassword")}</h1>
       </div>
 
       <Input
-        label="New Password"
+        label={t("users.form.newPassword")}
         type="password"
-        placeholder="Enter new password"
+        placeholder={t("users.form.newPasswordPlaceholder")}
         value={passwordFields.password}
         onChange={(e) =>
           dispatch({ type: "SET_PASSWORD", payload: e.target.value })
         }
       />
       <Input
-        label="Confirm Password"
+        label={t("users.form.confirmPassword")}
         type="password"
-        placeholder="Confirm new password"
+        placeholder={t("users.form.confirmPasswordPlaceholder")}
         value={passwordFields.confirmPassword}
         onChange={(e) =>
           dispatch({ type: "SET_CONFIRM_PASSWORD", payload: e.target.value })
@@ -551,7 +541,7 @@ function UserPasswordResetForm({ userId }: { userId: string }) {
 
       <div className="flex justify-end gap-4">
         <Button type="button" onClick={handleSave} disabled={isSubmitting}>
-          {isSubmitting ? "Updating..." : "Update Password"}
+          {isSubmitting ? t("users.form.updating") : t("users.form.updatePassword")}
         </Button>
       </div>
     </div>
