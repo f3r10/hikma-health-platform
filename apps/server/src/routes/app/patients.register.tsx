@@ -1,4 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  PatientRegistrationFields,
+  type RegistrationFieldView,
+  buildRegistrationFieldView,
+} from "@/components/form-builder/PatientRegistrationFields";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -6,30 +12,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import PatientRegistrationForm from "@/models/patient-registration-form";
-import Language from "@/models/language";
-import { createServerFn } from "@tanstack/react-start";
-import { Label } from "@/components/ui/label";
-import { v1 as uuidv1 } from "uuid";
-import { getAllClinics } from "@/lib/server-functions/clinics";
-import { Result } from "@/lib/result";
-import { getCookie } from "@tanstack/react-start/server";
+import {
+  ecuadorIdentityMessage,
+  ecuadorPlaceMessage,
+  withEcuadorAdminCopy,
+} from "@/i18n/ecuador-admin";
+import { useRegistrationContentLanguage } from "@/i18n/registration-language";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { createServerCaller } from "@/integrations/trpc/router";
-import { Logger } from "@hikmahealth/js-utils";
-import {
-  PatientRegistrationFields,
-  buildRegistrationFieldView,
-  type RegistrationFieldView,
-} from "@/components/form-builder/PatientRegistrationFields";
-import { adminMiddleware } from "@/middleware/auth";
+import { Result } from "@/lib/result";
+import { getAllClinics } from "@/lib/server-functions/clinics";
 import { civilDateFromLocalDate } from "@/lib/utils";
+import { adminMiddleware } from "@/middleware/auth";
+import Language from "@/models/language";
+import PatientRegistrationForm from "@/models/patient-registration-form";
 import {
-  identityDocumentMessage,
-  placeError,
   BIRTH_PLACE_COLUMN,
+  DOCUMENT_TYPE_COLUMN,
   RESIDENCE_PLACE_COLUMN,
 } from "@hikmahealth/ecuador";
 import {
@@ -37,14 +36,22 @@ import {
   computedCount,
   computedEntries,
   computedValuesEqual,
+  type fieldWithRules,
   formatComputedValue,
   getComputed,
   hasComputed,
   pruneRulesForLiveFields,
   stabilizeComputedValues,
-  type fieldWithRules,
   type validationError,
 } from "@hikmahealth/forms/Rules";
+import { Logger } from "@hikmahealth/js-utils";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
+import type { TFunction } from "i18next";
+import { useEffect, useMemo, useRef } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { v1 as uuidv1 } from "uuid";
 
 type RegisterPatientInput = {
   patient: {
@@ -111,11 +118,18 @@ export const Route = createFileRoute("/app/patients/register")({
   },
 });
 
+function formContentLanguageLabel(code: string, t: TFunction): string {
+  if (code === "en") return t("common.language.en");
+  if (code === "es") return t("patients.formLanguages.spanish");
+  if (code === "ar") return t("patients.formLanguages.arabic");
+  return code;
+}
+
 function RouteComponent() {
+  const { t } = useAppTranslation();
+  const [lang, setLang] = useRegistrationContentLanguage();
   const { patientRegistrationForm, clinicsList } = Route.useLoaderData();
   const navigate = Route.useNavigate();
-
-  const [lang, setLang] = useState<string>("en");
 
   const {
     formState,
@@ -141,7 +155,8 @@ function RouteComponent() {
   // RHF keys by `field.column` (legacy), the engine by `field.id`. Translate
   // at the scope boundary so the engine contract matches mobile's.
   const watchedValues = useWatch({ control }) as
-    Record<string, unknown> | undefined;
+    | Record<string, unknown>
+    | undefined;
   const valuesById = useMemo(() => {
     const out: Record<string, unknown> = {};
     for (const f of fields) {
@@ -242,7 +257,11 @@ function RouteComponent() {
     if (missingRequired.length > 0 || validatorErrors.length > 0) {
       const parts: string[] = [];
       if (missingRequired.length > 0) {
-        parts.push(`Missing required: ${missingRequired.join(", ")}`);
+        parts.push(
+          t("patients.registration.missingRequired", {
+            fields: missingRequired.join(", "),
+          }),
+        );
       }
       if (validatorErrors.length > 0) {
         const messages = Array.from(
@@ -254,17 +273,17 @@ function RouteComponent() {
       return;
     }
 
-    const identityMessage = identityDocumentMessage(
+    const identityMessage = ecuadorIdentityMessage(
+      t,
       data.document_type,
       data.government_id,
-      lang,
     );
     if (identityMessage) {
       alert(identityMessage);
       return;
     }
     for (const column of [BIRTH_PLACE_COLUMN, RESIDENCE_PLACE_COLUMN]) {
-      const placeMessage = placeError(data[column], lang);
+      const placeMessage = ecuadorPlaceMessage(t, data[column]);
       if (placeMessage) {
         alert(placeMessage);
         return;
@@ -337,7 +356,7 @@ function RouteComponent() {
       navigate({ to: `/app/patients/${result.patientId}` });
     } catch (error) {
       Logger.error({ msg: "Failed to register patient:", error });
-      alert("Failed to register patient. Please try again.");
+      alert(t("patients.registration.failed"));
     }
   };
 
@@ -346,13 +365,15 @@ function RouteComponent() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-8">
         <div className="text-center space-y-4">
           <h2 className="text-2xl font-semibold text-gray-800">
-            No Registration Form Available
+            {t("patients.registration.unavailableTitle")}
           </h2>
           <p className="text-gray-600">
-            Please create a patient registration form first.
+            {t("patients.registration.unavailableBody")}
           </p>
           <Link to="/app/patients/customize-registration-form" className="mt-4">
-            <Button className="primary">Create Registration Form</Button>
+            <Button className="primary">
+              {t("patients.registration.createForm")}
+            </Button>
           </Link>
         </div>
       </div>
@@ -369,25 +390,33 @@ function RouteComponent() {
     .filter((field) => field.visible && field.deleted !== true)
     .filter((field) => ruleEvaluation.isVisible(field.id));
 
+  const ecuadorForm = (patientRegistrationForm?.fields ?? []).some(
+    (field) => field.column === DOCUMENT_TYPE_COLUMN && !field.deleted,
+  );
   const fieldViews: RegistrationFieldView[] = visibleFields.map(
     (field, idx) => {
       const isComputed = hasComputed(ruleEvaluation, field.id);
       const rhfError = formState.errors[field.column]?.message;
-      return buildRegistrationFieldView(field, idx, lang, {
-        value: watch(field.column),
-        required: ruleEvaluation.isRequired(field.id),
-        computedDisplay: isComputed
-          ? formatComputedValue(getComputed(ruleEvaluation, field.id))
-          : null,
-        errorMessage: typeof rhfError === "string" ? rhfError : null,
-        validatorErrors: Array.from(
-          new Set((errorsByFieldId.get(field.id) ?? []).map((e) => e.message)),
-        ),
-        clinicOptions: clinicsList.map((clinic) => ({
-          value: clinic.id,
-          label: clinic.name,
-        })),
-      });
+      return withEcuadorAdminCopy(
+        buildRegistrationFieldView(field, idx, lang, {
+          value: watch(field.column),
+          required: ruleEvaluation.isRequired(field.id),
+          computedDisplay: isComputed
+            ? formatComputedValue(getComputed(ruleEvaluation, field.id))
+            : null,
+          errorMessage: typeof rhfError === "string" ? rhfError : null,
+          validatorErrors: Array.from(
+            new Set((errorsByFieldId.get(field.id) ?? []).map((e) => e.message)),
+          ),
+          clinicOptions: clinicsList.map((clinic) => ({
+            value: clinic.id,
+            label: clinic.name,
+          })),
+        }),
+        t,
+        lang,
+        ecuadorForm,
+      );
     },
   );
 
@@ -396,15 +425,17 @@ function RouteComponent() {
       <form onSubmit={handleSubmit(onSubmit)}>
         <div style={{ maxWidth: 500 }} className="space-y-4">
           <div className="space-y-2">
-            <Label className="text-muted-foreground">Language</Label>
+            <Label className="text-muted-foreground">
+              {t("common.language.label")}
+            </Label>
             <Select value={lang} onValueChange={setLang}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Language.supportedLanguages.map((code) => (
+                {(["es", "en", "ar"] as const).map((code) => (
                   <SelectItem key={code} value={code}>
-                    {Language.friendlyLang(code)}
+                    {formContentLanguageLabel(code, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -430,7 +461,11 @@ function RouteComponent() {
                   key={field.id}
                   type="hidden"
                   {...register(field.column, {
-                    required: required && `${fieldLabel} is required`,
+                    required:
+                      required &&
+                      t("patients.registration.fieldRequired", {
+                        label: fieldLabel,
+                      }),
                   })}
                 />
               );
@@ -441,7 +476,9 @@ function RouteComponent() {
             data-testid={"submit-button"}
             className="primary"
           >
-            {formState.isSubmitting ? "Submitting..." : "Submit"}
+            {formState.isSubmitting
+              ? t("patients.registration.submitting")
+              : t("common.buttons.submit")}
           </Button>
         </div>
       </form>

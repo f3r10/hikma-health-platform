@@ -1,30 +1,67 @@
+# OPTIONAL. Not the recommended host.
+# This is DigitalOcean App Platform, container slug apps-s-1vcpu-2gb:
+# 1 shared vCPU, 2 GiB, $25/month
+# (https://docs.digitalocean.com/products/app-platform/details/pricing/).
+# The $12 path is a Basic Droplet that runs a prebuilt image.
+# See deploy/droplet/README.md. `vite build` asks for a 5 GiB heap and
+# is killed on this container.
 spec:
   name: hikma-health-server
   services:
     - name: web
       environment_slug: node-js
-      build_command: "CI=true pnpm install --filter 'hikma-health-server...' && pnpm server:build"
-      run_command: "pnpm server:start"
+      # Install must include the workspace root (`.`). `server:build` and
+      # `server:start` call `just` and `dotenvx`, which are root
+      # devDependencies and are omitted by a server-only filter.
+      # pnpm 12 reinstalls the workspace before `pnpm run` when node_modules
+      # does not match the full lockfile. The flag on the commands skips that.
+      #
+      # Smallest current shared container with about 2 GiB RAM:
+      # apps-s-1vcpu-2gb is 1 shared vCPU, 2 GiB, $25/month
+      # (https://docs.digitalocean.com/products/app-platform/details/pricing/).
+      # No App Platform size is both ~2 GiB and $12-15/month. The $12 match
+      # is a Basic Droplet (2 GiB, 1 vCPU, $12/month), which can run the
+      # built image. `vite build` requests a 5 GiB heap
+      # (`--max-old-space-size=5120`) and is killed on this container.
+      # Build the image on a larger machine. Start and migrations do not
+      # set that heap, so no runtime NODE_OPTIONS cap is set.
+      build_command: NODE_ENV=development pnpm install --frozen-lockfile --filter "hikma-health-server..." --filter "." && pnpm_config_verify_deps_before_run=false NODE_ENV=production pnpm run server:build
+      run_command: pnpm_config_verify_deps_before_run=false pnpm run server:start
       instance_count: 1
-      instance_size_slug: apps-s-1vcpu-0.5gb
+      instance_size_slug: apps-s-1vcpu-2gb
+      http_port: 8080
+      health_check:
+        http_path: /rpc/heartbeat
+        initial_delay_seconds: 90
+        period_seconds: 10
+        timeout_seconds: 5
+        success_threshold: 1
+        failure_threshold: 5
       envs:
         - key: DATABASE_URL
           value: ${db.DATABASE_URL}
           scope: RUN_AND_BUILD_TIME
+        # Runtime only. A build-scoped NODE_ENV=production makes the Node
+        # buildpack's own install skip devDependencies, including Vite.
         - key: NODE_ENV
           value: production
-          scope: RUN_AND_BUILD_TIME
+          scope: RUN_TIME
         - key: NODE_VERSION
           value: "24.14.0"
           scope: RUN_AND_BUILD_TIME
-        - key: NODE_OPTIONS
-          value: "--max-old-space-size=5120"
-          scope: RUN_AND_BUILD_TIME
+        # Encrypt without verifying the certificate. verify-full plus
+        # DATABASE_CA_CERT is the setting database/config.ts recommends once
+        # the provider CA is available. DATABASE_SSL_OPTIONS is ignored.
+        - key: DB_SSLMODE
+          value: require
+          scope: RUN_TIME
         - key: SETUP_TOKEN
-          # Unlocks the first-run /setup page. Type your own passphrase (24+
-          # characters), or leave this value and copy the generated token from
-          # Runtime Logs. Ignored once setup is complete.
-          value: paste-a-long-passphrase-or-leave-blank-as-you-please
+          # Unlocks the first-run /setup page. This exact value is treated as
+          # unset (apps/server/src/lib/setup/setup-token.ts) and the server
+          # prints a generated token in the runtime logs. Replace it with your
+          # own passphrase of at least 24 characters to choose the token.
+          # Ignored once setup is complete.
+          value: paste-a-long-passphrase-or-leave-blank
           type: SECRET
           scope: RUN_TIME
   databases:

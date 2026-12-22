@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from "uuid"
 import database from "@/db"
 import PeerModel from "@/db/model/Peer"
 import { encode, decode } from "@/crypto/encoding"
+import { isAllowedCloudUrl } from "@/rpc/allowedCloudUrl"
 import { performHandshake, type HubSession } from "@/rpc/handshake"
 import { createEncryptedTransport, type RpcTransport } from "@/rpc/transport"
 import type { RpcResult } from "@/rpc/types"
@@ -237,16 +238,16 @@ namespace Peer {
       return params.hubId
     }
 
-    // We currently do not allow 2 cloud peers to be registered at the same time.
-    // If a cloud peer already exists, replace it with the new one.
-    // HTTPS is required to prevent Basic Auth credentials from being sent in cleartext.
+    // One cloud peer at a time: a new URL revokes whatever was registered.
+    // HTTPS for any host. HTTP only on a private network (see isAllowedCloudUrl)
+    // so Basic auth is not sent in cleartext to a public host.
     /**
      *
      * @param url string
      * @returns Promise<string> where the string is the peerId
      */
     export const upsertCloud = async (url: string): Promise<string> => {
-      if (!url.startsWith("https://")) {
+      if (!isAllowedCloudUrl(url)) {
         throw new Error("Cloud peer URL must use HTTPS")
       }
       const existing = await getActiveByType("cloud_server")
@@ -610,8 +611,9 @@ namespace Peer {
    * `getActiveUrl` prefers the hub, which has none of them.
    *
    * Inactive cloud peers count: pairing a hub demotes the cloud peer, but an
-   * upload is not a sync. `revoked` and `untrusted` never count. HTTPS only,
-   * so callers can safely put a credential on the result.
+   * upload is not a sync. `revoked` and `untrusted` never count. The URL must
+   * pass `isAllowedCloudUrl` (HTTPS, or HTTP on a private network) so a
+   * credential is not sent to a public host in cleartext.
    */
   export const getCloudApiUrl = async (): Promise<string | null> => {
     const clouds = (await DB.getAll()).filter((peer) => peer.peerType === "cloud_server")
@@ -620,7 +622,7 @@ namespace Peer {
 
     const preferred = usable.find((peer) => peer.status === "active") ?? usable[0]
     const url = getUrl(preferred)
-    return url?.startsWith("https://") ? url : null
+    return url && isAllowedCloudUrl(url) ? url : null
   }
 
   /**

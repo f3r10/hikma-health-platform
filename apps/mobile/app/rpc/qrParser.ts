@@ -2,9 +2,11 @@
  * QR code parsing for hub and cloud connections.
  *
  * Hub QR: JSON object with { type: "sync_hub", url: "http://..." }
- * Cloud QR: Plain URL string (https://...)
+ * Cloud QR: Plain URL string. HTTPS for any host, or HTTP on a private
+ * network address (see isAllowedCloudUrl).
  */
 
+import { isAllowedCloudUrl } from "./allowedCloudUrl"
 import type { QRData, HubQRData, CloudQRData } from "./types"
 
 /**
@@ -30,8 +32,9 @@ export function parseQRCode(data: string): QRData | null {
     // Not JSON — fall through to cloud check
   }
 
-  // Plain URL string → cloud (HTTPS only to prevent credential leakage over HTTP)
-  if (data.startsWith("https://")) {
+  // Plain URL string → cloud. HTTP is limited to private-network hosts so a
+  // public server never receives the password in cleartext.
+  if (isAllowedCloudUrl(data)) {
     return { type: "cloud", url: data }
   }
 

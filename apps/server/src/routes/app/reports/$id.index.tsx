@@ -14,6 +14,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { LucideTrash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 export const Route = createFileRoute("/app/reports/$id/")({
 	component: RouteComponent,
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/app/reports/$id/")({
 });
 
 function RouteComponent() {
+	const { t } = useAppTranslation();
 	const { id } = Route.useParams();
 	const navigate = useNavigate();
 	const {
@@ -50,7 +52,7 @@ function RouteComponent() {
 	if (!report) {
 		return (
 			<div className="p-6">
-				<p className="text-sm text-zinc-500">Report not found.</p>
+				<p className="text-sm text-zinc-500">{t("reports.view.notFound")}</p>
 			</div>
 		);
 	}
@@ -58,7 +60,7 @@ function RouteComponent() {
 	const handleDeleteReport = async () => {
 		if (
 			!window.confirm(
-				"Are you sure you want to delete this report? You cannot undo this later",
+				t("reports.view.confirmDelete"),
 			)
 		) {
 			return;
@@ -67,11 +69,11 @@ function RouteComponent() {
 		setIsDeleting(true);
 		try {
 			await deleteReport({ data: { id } });
-			toast.success("Report deleted successfully");
+			toast.success(t("reports.view.deleted"));
 			navigate({ to: "/app/reports" });
 		} catch (error) {
 			Logger.error({ msg: "Error deleting report:", error });
-			toast.error("Failed to delete report");
+			toast.error(t("reports.view.deleteFailed"));
 			setIsDeleting(false);
 		}
 	};
@@ -86,7 +88,7 @@ function RouteComponent() {
 				</div>
 				<div className="flex gap-2 items-center mt-2">
 					<Link to="/app/reports/$id/edit" params={{ id }}>
-						<Button variant="outline">Edit</Button>
+						<Button variant="outline">{t("common.buttons.edit")}</Button>
 					</Link>
 					<Button
 						variant="destructive"
@@ -94,7 +96,9 @@ function RouteComponent() {
 						disabled={isDeleting}
 					>
 						<LucideTrash2 />
-						{isDeleting ? "Deleting…" : "Delete"}
+						{isDeleting
+							? t("reports.view.deleting")
+							: t("common.buttons.delete")}
 					</Button>
 					{/*<NewReportComponentDialog
             reportId={report.id}

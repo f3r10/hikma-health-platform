@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as EducationRouteImport } from './routes/education'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as ApiLoginRouteImport } from './routes/api/login'
 import { Route as AppIndexRouteImport } from './routes/app/index'
@@ -78,6 +79,11 @@ const AppRoute = AppRouteImport.update({
 const EducationRoute = EducationRouteImport.update({
   id: '/education',
   path: '/education',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -358,6 +364,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/education': typeof EducationRouteWithChildren
+  '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/login': typeof ApiLoginRoute
   '/app/entries': typeof AppEntriesRoute
@@ -413,6 +420,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/login': typeof ApiLoginRoute
   '/app/entries': typeof AppEntriesRoute
@@ -471,6 +479,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/education': typeof EducationRouteWithChildren
+  '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/login': typeof ApiLoginRoute
   '/app/entries': typeof AppEntriesRoute
@@ -530,6 +539,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/education'
+    | '/login'
     | '/setup'
     | '/api/login'
     | '/app/entries'
@@ -585,6 +595,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/setup'
     | '/api/login'
     | '/app/entries'
@@ -642,6 +653,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/education'
+    | '/login'
     | '/setup'
     | '/api/login'
     | '/app/entries'
@@ -700,6 +712,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   EducationRoute: typeof EducationRouteWithChildren
+  LoginRoute: typeof LoginRoute
   SetupRoute: typeof SetupRoute
   ApiLoginRoute: typeof ApiLoginRoute
   RpcHeartbeatRoute: typeof RpcHeartbeatRoute
@@ -739,6 +752,13 @@ declare module '@tanstack/react-router' {
       path: '/education'
       fullPath: '/education'
       preLoaderRoute: typeof EducationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -1206,6 +1226,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   EducationRoute: EducationRouteWithChildren,
+  LoginRoute: LoginRoute,
   SetupRoute: SetupRoute,
   ApiLoginRoute: ApiLoginRoute,
   RpcHeartbeatRoute: RpcHeartbeatRoute,

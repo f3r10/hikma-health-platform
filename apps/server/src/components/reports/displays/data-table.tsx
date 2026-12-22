@@ -1,4 +1,5 @@
 import type { tableConfig } from "@/lib/ai-service/report.gen";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
   Table,
   TableHeader,
@@ -13,12 +14,16 @@ type Props = {
   rows: Record<string, unknown>[];
 };
 
-const formatCell = (value: unknown, format?: string): string => {
+const formatCell = (
+  value: unknown,
+  format: string | undefined,
+  formatDate: (value: Date | string | number, pattern: string) => string,
+): string => {
   if (value == null) return "—";
 
   switch (format) {
     case "Date":
-      return new Date(String(value)).toLocaleDateString();
+      return formatDate(new Date(String(value)), "P");
     case "Number":
       return Number(value).toLocaleString();
     case "Currency":
@@ -33,27 +38,30 @@ const formatCell = (value: unknown, format?: string): string => {
   }
 };
 
-export const ReportDataTable = ({ config, rows }: Props) => (
-  <div className="overflow-auto max-h-[400px]">
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {config.columns.map((col) => (
-            <TableHead key={col.key}>{col.label}</TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row, i) => (
-          <TableRow key={i}>
+export const ReportDataTable = ({ config, rows }: Props) => {
+  const { formatDate } = useAppTranslation();
+  return (
+    <div className="overflow-auto max-h-[400px]">
+      <Table>
+        <TableHeader>
+          <TableRow>
             {config.columns.map((col) => (
-              <TableCell key={col.key}>
-                {formatCell(row[col.key], col.format)}
-              </TableCell>
+              <TableHead key={col.key}>{col.label}</TableHead>
             ))}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  </div>
-);
+        </TableHeader>
+        <TableBody>
+          {rows.map((row, i) => (
+            <TableRow key={i}>
+              {config.columns.map((col) => (
+                <TableCell key={col.key}>
+                  {formatCell(row[col.key], col.format, formatDate)}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+};

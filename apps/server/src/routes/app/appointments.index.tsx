@@ -1,7 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { getCurrentUser } from "@/lib/server-functions/auth";
-import { getAllAppointmentsWithDetails } from "@/lib/server-functions/appointments";
-import ClinicDepartment from "@/models/clinic-department";
+import { SelectInput } from "@/components/select-input";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -10,20 +8,23 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import truncate from "lodash/truncate";
-import { SelectInput } from "@/components/select-input";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { getAllAppointmentsWithDetails } from "@/lib/server-functions/appointments";
 import { toggleAppointmentStatus } from "@/lib/server-functions/appointments";
-import { toast } from "sonner";
-import { useRouter } from "@tanstack/react-router";
+import { getCurrentUser } from "@/lib/server-functions/auth";
 import { parseCivilDate } from "@/lib/utils";
+import ClinicDepartment from "@/models/clinic-department";
 import { Logger } from "@hikmahealth/js-utils";
+import { createFileRoute } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
+import truncate from "lodash/truncate";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/app/appointments/")({
   component: RouteComponent,
@@ -64,14 +65,32 @@ export const Route = createFileRoute("/app/appointments/")({
 // TODO: Support pagination and search
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { appointments, departmentNames } = Route.useLoaderData();
   const router = useRouter();
+
+  const departmentStatusLabel = (status: string) => {
+    switch (status) {
+      case "pending":
+        return t("appointments.status.pending");
+      case "in_progress":
+        return t("appointments.status.inProgress");
+      case "completed":
+        return t("appointments.status.completed");
+      case "cancelled":
+        return t("appointments.status.cancelled");
+      case "checked_in":
+        return t("appointments.status.checkedIn");
+      default:
+        return status.replace("_", " ");
+    }
+  };
 
   // The DOB is a civil date, so it is parsed from local parts to match the
   // local getters below — see `parseCivilDate`.
   const calculateAge = (dateOfBirth: Date | string | null | undefined) => {
     const birthDate = parseCivilDate(dateOfBirth);
-    if (!birthDate) return "N/A";
+    if (!birthDate) return t("appointments.index.notAvailable");
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
@@ -90,37 +109,55 @@ function RouteComponent() {
   const handleStatusChange = (appointmentId: string, newStatus: string) => {
     toggleAppointmentStatus({ data: { id: appointmentId, status: newStatus } })
       .then(() => {
-        toast.success("Appointment status updated successfully");
+        toast.success(t("appointments.index.statusUpdated"));
         router.invalidate({ sync: true });
       })
       .catch((error: any) => {
         Logger.log({ error });
-        toast.error("Failed to update appointment status");
+        toast.error(t("appointments.index.statusUpdateFailed"));
       });
   };
 
   return (
     <TooltipProvider>
       <div className="container py-6">
-        <h1 className="text-2xl font-bold mb-6">Appointments</h1>
+        <h1 className="text-2xl font-bold mb-6">
+          {t("appointments.index.title")}
+        </h1>
 
         <div className="rounded-md border overflow-hidden">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Patient ID</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Appointment Time</TableHead>
-                  <TableHead>Given Name</TableHead>
-                  <TableHead>Last Name</TableHead>
-                  <TableHead>Age</TableHead>
-                  <TableHead>Clinic</TableHead>
-                  <TableHead>Provider</TableHead>
-                  <TableHead>Departments</TableHead>
-                  <TableHead>Duration (min)</TableHead>
-                  <TableHead>Notes</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.patientId")}
+                  </TableHead>
+                  <TableHead>{t("appointments.index.columns.type")}</TableHead>
+                  <TableHead>{t("appointments.index.columns.time")}</TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.givenName")}
+                  </TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.lastName")}
+                  </TableHead>
+                  <TableHead>{t("appointments.index.columns.age")}</TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.clinic")}
+                  </TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.provider")}
+                  </TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.departments")}
+                  </TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.duration")}
+                  </TableHead>
+                  <TableHead>{t("appointments.index.columns.notes")}</TableHead>
+                  <TableHead>
+                    {t("appointments.index.columns.status")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -131,26 +168,23 @@ function RouteComponent() {
                     </TableCell>
                     <TableCell>
                       {appt?.appointment?.is_walk_in ? (
-                        <Badge variant="secondary">Walk-in</Badge>
+                        <Badge variant="secondary">
+                          {t("appointments.walkIn")}
+                        </Badge>
                       ) : (
-                        <Badge variant="outline">Scheduled</Badge>
+                        <Badge variant="outline">
+                          {t("appointments.index.scheduled")}
+                        </Badge>
                       )}
                     </TableCell>
                     <TableCell>
                       {appt?.appointment?.timestamp ? (
                         <div className="text-sm">
                           <div className="font-medium">
-                            {new Date(
-                              appt.appointment.timestamp,
-                            ).toLocaleDateString()}
+                            {formatDate(appt.appointment.timestamp, "P")}
                           </div>
                           <div className="text-muted-foreground">
-                            {new Date(
-                              appt.appointment.timestamp,
-                            ).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            {formatDate(appt.appointment.timestamp, "p")}
                           </div>
                         </div>
                       ) : (
@@ -171,7 +205,9 @@ function RouteComponent() {
                           {appt.appointment.departments.map((dept: any) => {
                             const deptName = String(
                               departmentNames[dept.id] ||
-                                `Dept ${dept.id.substring(0, 8)}`,
+                                t("appointments.index.deptFallback", {
+                                  id: dept.id.substring(0, 8),
+                                }),
                             );
                             const statusIcon =
                               dept.status === "completed"
@@ -200,21 +236,25 @@ function RouteComponent() {
                                   <div className="space-y-1 text-xs">
                                     <p className="font-semibold">{deptName}</p>
                                     <p>
-                                      Status:{" "}
-                                      <span className="capitalize">
-                                        {dept.status.replace("_", " ")}
-                                      </span>
+                                      {t("appointments.index.deptStatus", {
+                                        status: departmentStatusLabel(
+                                          dept.status,
+                                        ),
+                                      })}
                                     </p>
                                     {dept.seen_at && (
                                       <p>
-                                        Seen at:{" "}
-                                        {new Date(
-                                          dept.seen_at,
-                                        ).toLocaleString()}
+                                        {t("appointments.index.seenAt", {
+                                          when: formatDate(dept.seen_at, "Pp"),
+                                        })}
                                       </p>
                                     )}
                                     {dept.seen_by && (
-                                      <p>Seen by: {String(dept.seen_by)}</p>
+                                      <p>
+                                        {t("appointments.index.seenBy", {
+                                          name: String(dept.seen_by),
+                                        })}
+                                      </p>
                                     )}
                                   </div>
                                 </TooltipContent>
@@ -224,7 +264,7 @@ function RouteComponent() {
                         </div>
                       ) : (
                         <span className="text-muted-foreground text-xs">
-                          No departments
+                          {t("appointments.index.noDepartments")}
                         </span>
                       )}
                     </TableCell>
@@ -235,12 +275,28 @@ function RouteComponent() {
                     <TableCell>
                       <SelectInput
                         value={appt?.appointment?.status}
+                        placeholder={t("appointments.selectOption")}
                         data={[
-                          { label: "Pending", value: "pending" },
-                          { label: "Confirmed", value: "confirmed" },
-                          { label: "Cancelled", value: "cancelled" },
-                          { label: "Completed", value: "completed" },
-                          { label: "Checked In", value: "checked_in" },
+                          {
+                            label: t("appointments.status.pending"),
+                            value: "pending",
+                          },
+                          {
+                            label: t("appointments.status.confirmed"),
+                            value: "confirmed",
+                          },
+                          {
+                            label: t("appointments.status.cancelled"),
+                            value: "cancelled",
+                          },
+                          {
+                            label: t("appointments.status.completed"),
+                            value: "completed",
+                          },
+                          {
+                            label: t("appointments.status.checkedIn"),
+                            value: "checked_in",
+                          },
                         ]}
                         onChange={(value) =>
                           handleStatusChange(

@@ -12,16 +12,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const LEVELS = [
-  { key: "province", en: "Province", es: "Provincia" },
-  { key: "canton", en: "Canton", es: "Cantón" },
-  { key: "parish", en: "Parish", es: "Parroquia" },
+  { key: "province", labelKey: "patients.ecuador.province" },
+  { key: "canton", labelKey: "patients.ecuador.canton" },
+  { key: "parish", labelKey: "patients.ecuador.parish" },
 ] as const;
 
 type EcuadorDpaInputsProps = {
   value: string;
-  language?: string;
   testId?: string;
   onChange: (next: string) => void;
 };
@@ -32,16 +32,15 @@ type EcuadorDpaInputsProps = {
  */
 export function EcuadorDpaInputs({
   value,
-  language = "es",
   testId,
   onChange,
 }: EcuadorDpaInputsProps) {
+  const { t } = useAppTranslation();
   const place = parsePlace(value) ?? {
     province: "",
     canton: "",
     parish: "",
   };
-  const lang = language === "en" ? "en" : "es";
   const provinces = listProvinces();
   const cantons = place.province ? listCantons(place.province) : [];
   const parishes = place.canton ? listParishes(place.canton) : [];
@@ -78,13 +77,17 @@ export function EcuadorDpaInputs({
           key={level.key}
           value={place[level.key] || undefined}
           onValueChange={(code) => choose(level.key, code)}
-          disabled={level.key !== "province" && options[level.key].length === 0 && !place[level.key]}
+          disabled={
+            level.key !== "province" &&
+            options[level.key].length === 0 &&
+            !place[level.key]
+          }
         >
           <SelectTrigger
             className="w-full"
             data-testid={testId ? `${testId}-${level.key}` : undefined}
           >
-            <SelectValue placeholder={level[lang]} />
+            <SelectValue placeholder={t(level.labelKey)} />
           </SelectTrigger>
           <SelectContent>
             {options[level.key].map((entry) => (

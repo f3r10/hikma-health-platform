@@ -1,5 +1,6 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
+import If from "@/components/if";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,23 +8,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  ArrowLeft,
-  Calendar,
-  Clock,
-  Archive,
-  Trash2,
-  Edit,
-} from "lucide-react";
-import { format } from "date-fns";
-import { Option } from "effect";
-import { useState } from "react";
-import If from "@/components/if";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
   createDepartment,
   getClinicById,
@@ -31,9 +20,20 @@ import {
 } from "@/lib/server-functions/clinics";
 import type Clinic from "@/models/clinic";
 import type ClinicDepartment from "@/models/clinic-department";
-import { Checkbox } from "@/components/ui/checkbox";
-import { toast } from "sonner";
 import { Logger } from "@hikmahealth/js-utils";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { Option } from "effect";
+import {
+  Archive,
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Edit,
+  Trash2,
+} from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/app/clinics/$id/")({
   loader: async ({ params }) => {
@@ -110,16 +110,17 @@ function ClinicRegistrationForm({
   onCancel,
   isSubmitting,
 }: ClinicRegistrationFormProps) {
+  const { t } = useAppTranslation();
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <Label htmlFor="department-name">
-          Name <span className="text-red-500">*</span>
+          {t("clinics.detail.name")} <span className="text-red-500">*</span>
         </Label>
         <Input
           id="department-name"
           type="text"
-          placeholder="e.g., Emergency Department"
+          placeholder={t("clinics.detail.namePlaceholder")}
           value={formData.name}
           onChange={(e) =>
             setFormData({
@@ -133,11 +134,11 @@ function ClinicRegistrationForm({
       </div>
 
       <div>
-        <Label htmlFor="department-code">Code (optional)</Label>
+        <Label htmlFor="department-code">{t("clinics.detail.codeLabel")}</Label>
         <Input
           id="department-code"
           type="text"
-          placeholder="e.g., ED"
+          placeholder={t("clinics.detail.codePlaceholder")}
           value={formData.code}
           onChange={(e) =>
             setFormData({
@@ -150,10 +151,12 @@ function ClinicRegistrationForm({
       </div>
 
       <div>
-        <Label htmlFor="department-description">Description (optional)</Label>
+        <Label htmlFor="department-description">
+          {t("clinics.detail.descriptionLabel")}
+        </Label>
         <Textarea
           id="department-description"
-          placeholder="Brief description of the department"
+          placeholder={t("clinics.detail.descriptionPlaceholder")}
           value={formData.description}
           onChange={(e) =>
             setFormData({
@@ -168,7 +171,7 @@ function ClinicRegistrationForm({
 
       <div className="flex flex-col gap-2">
         <Checkbox
-          label="Can Dispense Medications"
+          label={t("clinics.detail.dispenseMedications")}
           checked={formData.can_dispense_medications}
           onCheckedChange={(checked) =>
             setFormData({
@@ -180,7 +183,7 @@ function ClinicRegistrationForm({
         />
 
         <Checkbox
-          label="Can Perform Lab Tests"
+          label={t("clinics.detail.performLabTests")}
           checked={formData.can_perform_labs}
           onCheckedChange={(checked) =>
             setFormData({
@@ -194,7 +197,9 @@ function ClinicRegistrationForm({
 
       <div className="flex gap-2">
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Creating..." : "Create Department"}
+          {isSubmitting
+            ? t("clinics.detail.creating")
+            : t("clinics.detail.createDepartment")}
         </Button>
         <Button
           type="button"
@@ -202,7 +207,7 @@ function ClinicRegistrationForm({
           onClick={onCancel}
           disabled={isSubmitting}
         >
-          Cancel
+          {t("common.buttons.cancel")}
         </Button>
       </div>
     </form>
@@ -210,21 +215,27 @@ function ClinicRegistrationForm({
 }
 
 function ErrorComponent({ error }: { error: Error }) {
+  const { t } = useAppTranslation();
+  const description =
+    error.message === "Clinic ID is required"
+      ? t("clinics.detail.idRequired")
+      : error.message || t("clinics.detail.loadError");
   return (
     <div className="container mx-auto p-6">
       <Card className="border-red-200 bg-red-50">
         <CardHeader>
-          <CardTitle className="text-red-900">Error Loading Clinic</CardTitle>
+          <CardTitle className="text-red-900">
+            {t("clinics.detail.loadTitle")}
+          </CardTitle>
           <CardDescription className="text-red-700">
-            {error.message ||
-              "An error occurred while loading the clinic details"}
+            {description}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Link to="/app/clinics">
             <Button variant="outline" className="gap-2">
               <ArrowLeft className="h-4 w-4" />
-              Back to Clinics
+              {t("clinics.detail.back")}
             </Button>
           </Link>
         </CardContent>
@@ -234,6 +245,7 @@ function ErrorComponent({ error }: { error: Error }) {
 }
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { clinic, departments } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const route = useRouter();
@@ -250,14 +262,10 @@ function RouteComponent() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const formatDate = (date: Date | string | null | undefined) => {
-    if (!date) return "N/A";
-    try {
-      const dateObj = typeof date === "string" ? new Date(date) : date;
-      return format(dateObj, "PPP p");
-    } catch {
-      return "Invalid date";
-    }
+  const formatClinicTimestamp = (date: Date | string | null | undefined) => {
+    if (!date) return t("clinics.detail.notAvailable");
+    const formatted = formatDate(date, "PPP p");
+    return formatted === "—" ? t("clinics.detail.invalidDate") : formatted;
   };
 
   const handleEditClinic = () => {
@@ -269,7 +277,7 @@ function RouteComponent() {
     departmentId: string,
     capability: ClinicDepartment.DepartmentCapability,
   ) => {
-    let toastId = toast.loading("Toggling capability...");
+    const toastId = toast.loading(t("clinics.detail.toggling"));
     try {
       await toggleDepartmentCapability({
         data: { clinicId, departmentId, capability },
@@ -278,7 +286,7 @@ function RouteComponent() {
       route.invalidate({ sync: true });
     } catch (error) {
       Logger.error(error);
-      alert("Failed to toggle capability");
+      alert(t("clinics.detail.toggleFailed"));
     } finally {
       toast.dismiss(toastId);
     }
@@ -288,7 +296,7 @@ function RouteComponent() {
     e.preventDefault();
 
     if (!departmentFormData.name.trim()) {
-      alert("Department name is required");
+      alert(t("clinics.detail.nameRequired"));
       return;
     }
 
@@ -319,7 +327,7 @@ function RouteComponent() {
       }
     } catch (error) {
       Logger.error({ msg: "Failed to create department:", error });
-      alert("Failed to create department. Please try again.");
+      alert(t("clinics.detail.createFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -330,7 +338,7 @@ function RouteComponent() {
       {/* Header with navigation */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-4">
-          <h1 className="text-3xl font-bold">Clinic Details</h1>
+          <h1 className="text-3xl font-bold">{t("clinics.detail.title")}</h1>
         </div>
         <div className="flex gap-2">
           <Button
@@ -339,7 +347,7 @@ function RouteComponent() {
             className="gap-2"
           >
             <Edit className="h-4 w-4" />
-            Edit
+            {t("common.buttons.edit")}
           </Button>
         </div>
       </div>
@@ -350,10 +358,10 @@ function RouteComponent() {
           <div className="flex items-start justify-between">
             <div>
               <CardTitle className="text-2xl">
-                {clinic.name || "Unnamed Clinic"}
+                {clinic.name || t("clinics.detail.unnamed")}
               </CardTitle>
               <CardDescription className="mt-1">
-                ID:{" "}
+                {t("clinics.detail.id")}{" "}
                 <code className="text-xs bg-gray-100 px-2 py-1 rounded">
                   {clinic.id}
                 </code>
@@ -363,18 +371,18 @@ function RouteComponent() {
               {clinic.is_archived && (
                 <Badge variant="secondary" className="gap-1">
                   <Archive className="h-3 w-3" />
-                  Archived
+                  {t("clinics.detail.archived")}
                 </Badge>
               )}
               {clinic.is_deleted && (
                 <Badge variant="destructive" className="gap-1">
                   <Trash2 className="h-3 w-3" />
-                  Deleted
+                  {t("clinics.detail.deleted")}
                 </Badge>
               )}
               {!clinic.is_archived && !clinic.is_deleted && (
                 <Badge variant="default" className="bg-green-600">
-                  Active
+                  {t("clinics.detail.active")}
                 </Badge>
               )}
             </div>
@@ -384,42 +392,54 @@ function RouteComponent() {
           <div className="space-y-4">
             {/* Timestamps section */}
             <div className="border-t pt-4">
-              <h3 className="font-semibold mb-3">Timestamps</h3>
+              <h3 className="font-semibold mb-3">
+                {t("clinics.detail.timestamps")}
+              </h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="flex items-center gap-2 text-sm">
                   <Calendar className="h-4 w-4 text-gray-500" />
-                  <span className="text-gray-600">Created:</span>
+                  <span className="text-gray-600">
+                    {t("clinics.detail.created")}
+                  </span>
                   <span className="font-medium">
-                    {formatDate(clinic.created_at)}
+                    {formatClinicTimestamp(clinic.created_at)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <Clock className="h-4 w-4 text-gray-500" />
-                  <span className="text-gray-600">Updated:</span>
+                  <span className="text-gray-600">
+                    {t("clinics.detail.updated")}
+                  </span>
                   <span className="font-medium">
-                    {formatDate(clinic.updated_at)}
+                    {formatClinicTimestamp(clinic.updated_at)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <Clock className="h-4 w-4 text-gray-500" />
-                  <span className="text-gray-600">Last Modified:</span>
+                  <span className="text-gray-600">
+                    {t("clinics.detail.lastModified")}
+                  </span>
                   <span className="font-medium">
-                    {formatDate(clinic.last_modified)}
+                    {formatClinicTimestamp(clinic.last_modified)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <Calendar className="h-4 w-4 text-gray-500" />
-                  <span className="text-gray-600">Server Created:</span>
+                  <span className="text-gray-600">
+                    {t("clinics.detail.serverCreated")}
+                  </span>
                   <span className="font-medium">
-                    {formatDate(clinic.server_created_at)}
+                    {formatClinicTimestamp(clinic.server_created_at)}
                   </span>
                 </div>
                 {clinic.deleted_at && (
                   <div className="flex items-center gap-2 text-sm sm:col-span-2">
                     <Trash2 className="h-4 w-4 text-red-500" />
-                    <span className="text-gray-600">Deleted:</span>
+                    <span className="text-gray-600">
+                      {t("clinics.detail.deletedAt")}
+                    </span>
                     <span className="font-medium text-red-600">
-                      {formatDate(clinic.deleted_at)}
+                      {formatClinicTimestamp(clinic.deleted_at)}
                     </span>
                   </div>
                 )}
@@ -428,22 +448,28 @@ function RouteComponent() {
 
             {/* Additional information */}
             <div className="border-t pt-4">
-              <h3 className="font-semibold mb-3">Additional Information</h3>
+              <h3 className="font-semibold mb-3">
+                {t("clinics.detail.additional")}
+              </h3>
               <div className="bg-gray-50 rounded-lg p-4 space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">Status:</span>
+                  <span className="text-gray-600">
+                    {t("clinics.detail.status")}
+                  </span>
                   <span className="font-medium">
                     {clinic.is_deleted
-                      ? "Deleted"
+                      ? t("clinics.detail.deleted")
                       : clinic.is_archived
-                        ? "Archived"
-                        : "Active"}
+                        ? t("clinics.detail.archived")
+                        : t("clinics.detail.active")}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600">Clinic Name:</span>
+                  <span className="text-gray-600">
+                    {t("clinics.detail.clinicName")}
+                  </span>
                   <span className="font-medium">
-                    {clinic.name || "Not specified"}
+                    {clinic.name || t("clinics.detail.notSpecified")}
                   </span>
                 </div>
               </div>
@@ -455,8 +481,10 @@ function RouteComponent() {
       {/* Clinic Departments Information Card */}
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle>Clinic Departments</CardTitle>
-          <CardDescription>Manage clinic departments</CardDescription>
+          <CardTitle>{t("clinics.detail.departmentsTitle")}</CardTitle>
+          <CardDescription>
+            {t("clinics.detail.departmentsDescription")}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -471,7 +499,7 @@ function RouteComponent() {
                       <h4 className="font-medium text-sm">{department.name}</h4>
                       {department.code && (
                         <p className="text-xs text-gray-500">
-                          Code: {department.code}
+                          {t("clinics.detail.code", { code: department.code })}
                         </p>
                       )}
                       {department.description && (
@@ -484,10 +512,10 @@ function RouteComponent() {
 
                       <div className="space-y-2">
                         <p className="text-sm text-gray-600 mt-2">
-                          Capabilities:
+                          {t("clinics.detail.capabilities")}
                         </p>
                         <Checkbox
-                          label="Can Dispense Medications"
+                          label={t("clinics.detail.dispenseMedications")}
                           size="sm"
                           checked={department.can_dispense_medications}
                           onCheckedChange={() =>
@@ -500,7 +528,7 @@ function RouteComponent() {
                         />
 
                         <Checkbox
-                          label="Can Perform Labs"
+                          label={t("clinics.detail.performLabs")}
                           size="sm"
                           checked={department.can_perform_labs}
                           onCheckedChange={() =>
@@ -516,12 +544,12 @@ function RouteComponent() {
                     <div className="flex gap-2">
                       {department.can_dispense_medications && (
                         <Badge variant="secondary" className="text-xs">
-                          Can Dispense Medications
+                          {t("clinics.detail.dispenseMedications")}
                         </Badge>
                       )}
                       {department.can_perform_labs && (
                         <Badge variant="secondary" className="text-xs">
-                          Can do Lab Tests
+                          {t("clinics.detail.doLabTests")}
                         </Badge>
                       )}
                     </div>
@@ -529,14 +557,18 @@ function RouteComponent() {
                 </div>
               ))}
               {departments.length === 0 && (
-                <div className="text-gray-500">No departments found</div>
+                <div className="text-gray-500">
+                  {t("clinics.detail.noDepartments")}
+                </div>
               )}
             </div>
 
             {/* New Department Form section */}
             <If show={departmentSectionState === "edit"}>
               <div className="border-t pt-4">
-                <h3 className="font-semibold mb-3">New Department Form</h3>
+                <h3 className="font-semibold mb-3">
+                  {t("clinics.detail.newDepartment")}
+                </h3>
                 {/* CREATE THE MINIMAL FORM HERE */}
                 <ClinicRegistrationForm
                   formData={departmentFormData}
@@ -566,7 +598,7 @@ function RouteComponent() {
                   }
                   variant="outline"
                 >
-                  Add Department
+                  {t("clinics.detail.addDepartment")}
                 </Button>
               </If>
             </div>
@@ -577,19 +609,21 @@ function RouteComponent() {
       {/* Action buttons */}
       <Card>
         <CardHeader>
-          <CardTitle>Actions</CardTitle>
-          <CardDescription>Manage this clinic</CardDescription>
+          <CardTitle>{t("clinics.detail.actions")}</CardTitle>
+          <CardDescription>
+            {t("clinics.detail.actionsDescription")}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
               <Link to="/app/patients" search={{ clinicId: clinic.id }}>
-                View Patients
+                {t("clinics.detail.viewPatients")}
               </Link>
             </Button>
             <Button asChild variant="outline">
               <Link to="/app/users" search={{ clinicId: clinic.id }}>
-                View Staff
+                {t("clinics.detail.viewStaff")}
               </Link>
             </Button>
             {!clinic.is_archived && (
@@ -598,7 +632,7 @@ function RouteComponent() {
                 className="text-yellow-600 hover:text-yellow-700"
               >
                 <Archive className="h-4 w-4 mr-2" />
-                Archive Clinic
+                {t("clinics.detail.archive")}
               </Button>
             )}
             {clinic.is_archived && (
@@ -606,7 +640,7 @@ function RouteComponent() {
                 variant="outline"
                 className="text-green-600 hover:text-green-700"
               >
-                Restore Clinic
+                {t("clinics.detail.restore")}
               </Button>
             )}
           </div>

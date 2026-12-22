@@ -17,11 +17,17 @@ import {
 import { logAuditEvent } from "./audit";
 import { adminMiddleware } from "@/middleware/auth";
 import { v1 as uuidv1 } from "uuid";
+import { getCookie } from "@tanstack/react-start/server";
+import { LANGUAGE_COOKIE, resolveServerLanguage } from "@/i18n/language";
 import {
   assertEcuadorAttributes,
   assertEcuadorUpdate,
   EcuadorIdentityError,
 } from "@/lib/ecuador-identity";
+
+function adminLanguage() {
+  return resolveServerLanguage(getCookie(LANGUAGE_COOKIE));
+}
 
 type Pagination = {
   offset: number;
@@ -252,6 +258,7 @@ export const createPatient = createServerFn({ method: "POST" })
           assertEcuadorAttributes(
             data.patient.government_id,
             data.additionalAttributes,
+            adminLanguage(),
           );
           const values = buildPatientInsertValues(data.patient);
           const patientId = values.id;
@@ -371,6 +378,7 @@ export const updatePatient = createServerFn({ method: "POST" })
             governmentId: data.fields.government_id,
             governmentIdProvided: data.fields.government_id !== undefined,
             attributes: data.additional_attributes,
+            language: adminLanguage(),
           });
           const updateSet: Record<string, any> = {};
           const { fields } = data;

@@ -42,6 +42,8 @@ export function listCantons(provinceCode: string): DpaEntry[];
 export function listParishes(cantonCode: string): DpaParish[];
 export function parsePlace(value: unknown): PlaceSelection | null;
 export function serializePlace(place: Partial<PlaceSelection> | null): string;
+export type PlaceErrorCode = "invalid" | "province" | "canton" | "parish";
+export function placeErrorCode(value: unknown): PlaceErrorCode | null;
 export function placeError(value: unknown, language?: string): string | null;
 export function formatPlace(value: unknown): string;
 export function dpaSource(): {

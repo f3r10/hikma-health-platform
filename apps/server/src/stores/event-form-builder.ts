@@ -33,7 +33,7 @@ const INITIAL_FORM_BUILDER_CONTEXT: State = {
   id: uuidV1(),
   name: "",
   description: "",
-  language: "en",
+  language: "es",
   is_editable: false,
   is_snapshot_form: false,
   form_fields: [],
@@ -170,7 +170,7 @@ const eventFormStore = createStore({
           );
         }
         // TextDisplay fields store their translatable text in "content",
-        // so seed the English translation under the "name" key.
+        // so seed that text under the form's primary language.
         if (key === "content") {
           draft.translations = EventForm.upsertFieldTranslation(
             draft.translations,
@@ -307,7 +307,7 @@ const eventFormStore = createStore({
         draft.id = uuidV1();
         draft.name = "";
         draft.description = "";
-        draft.language = "en";
+        draft.language = "es";
         draft.is_editable = false;
         draft.is_snapshot_form = false;
         draft.form_fields = [];

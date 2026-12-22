@@ -21,7 +21,8 @@ describe("store translation sync", () => {
   });
 
   it("set-form-name syncs to translations at primary language", () => {
-    // Default language is "en"
+    // A new form's primary language is Spanish.
+    expect(getState().language).toBe("es");
     eventFormStore.send({ type: "set-form-name", payload: "My Form" });
     const state = getState();
     const t = EventForm.getFieldTranslation(
@@ -29,6 +30,16 @@ describe("store translation sync", () => {
       EventForm.FORM_NAME_FIELD_ID,
     );
     expect(t).toBeDefined();
+    expect(t!.name.es).toBe("My Form");
+  });
+
+  it("stores the title under English after the form language is switched", () => {
+    eventFormStore.send({ type: "set-form-language", payload: "en" });
+    eventFormStore.send({ type: "set-form-name", payload: "My Form" });
+    const t = EventForm.getFieldTranslation(
+      getState().translations,
+      EventForm.FORM_NAME_FIELD_ID,
+    );
     expect(t!.name.en).toBe("My Form");
   });
 
@@ -43,7 +54,7 @@ describe("store translation sync", () => {
       EventForm.FORM_DESCRIPTION_FIELD_ID,
     );
     expect(t).toBeDefined();
-    expect(t!.name.en).toBe("A description");
+    expect(t!.name.es).toBe("A description");
   });
 
   it("set-field-key-value syncs name to translations", () => {
@@ -73,7 +84,7 @@ describe("store translation sync", () => {
       "test-field-1",
     );
     expect(t).toBeDefined();
-    expect(t!.name.en).toBe("Blood Pressure");
+    expect(t!.name.es).toBe("Blood Pressure");
   });
 
   it("remove-field cleans up translations", () => {

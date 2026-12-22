@@ -13,6 +13,7 @@ export {
   parsePlace,
   serializePlace,
   placeError,
+  placeErrorCode,
   formatPlace,
   dpaSource,
 } from "./dpa.js";

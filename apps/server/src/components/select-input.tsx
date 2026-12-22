@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import {
@@ -69,7 +70,7 @@ const SelectInput = React.forwardRef<
       value,
       defaultValue,
       onChange,
-      placeholder = "Select an option",
+      placeholder,
       disabled = false,
       clearable = false,
       allowDeselect = true,
@@ -93,6 +94,9 @@ const SelectInput = React.forwardRef<
     },
     ref,
   ) => {
+    const { t } = useAppTranslation();
+    const resolvedPlaceholder =
+      placeholder ?? t("formBuilder.widgets.selectOption");
     const [internalValue, setInternalValue] = React.useState(defaultValue);
     const controlledValue = value !== undefined ? value : internalValue;
 
@@ -221,7 +225,7 @@ const SelectInput = React.forwardRef<
             </div>
           )}
 
-          <SelectValue placeholder={placeholder} />
+          <SelectValue placeholder={resolvedPlaceholder} />
 
           {showClearButton && (
             <button

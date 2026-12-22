@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 export function TeamSwitcher({
   teams,
@@ -32,6 +33,7 @@ export function TeamSwitcher({
   onChangeActiveTeam: (teamId: string) => void;
 }) {
   const { isMobile } = useSidebar();
+  const { t } = useAppTranslation();
   const [activeTeam, setActiveTeam] = React.useState(teams[0]);
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export function TeamSwitcher({
             sideOffset={4}
           >
             <DropdownMenuLabel className="text-muted-foreground text-xs">
-              Teams
+              {t("nav.teams")}
             </DropdownMenuLabel>
             {teams.map((team, index) => (
               <DropdownMenuItem
@@ -90,7 +92,7 @@ export function TeamSwitcher({
               </div>
               <Link to="/app/clinics/edit/$" params={{ _splat: "new" }}>
                 <div className="text-muted-foreground font-medium">
-                  Add Clinic
+                  {t("nav.addClinic")}
                 </div>
               </Link>
             </DropdownMenuItem>

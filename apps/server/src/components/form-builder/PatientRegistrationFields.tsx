@@ -17,6 +17,7 @@ import { joinCheckboxValues, splitCheckboxValues } from "@/lib/utils";
 import { Language } from "@/models/language";
 import type PatientRegistrationForm from "@/models/patient-registration-form";
 import upperFirst from "lodash/upperFirst";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 export type RegistrationFieldOption = { value: string; label: string };
 
@@ -121,6 +122,7 @@ export function PatientRegistrationFields({
   fields,
   onValueChange,
 }: PatientRegistrationFieldsProps) {
+  const { t } = useAppTranslation();
   return (
     <>
       {fields.map((field) => {
@@ -240,7 +242,11 @@ export function PatientRegistrationFields({
                 onValueChange={(value) => onValueChange(field, value)}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder={`Select ${field.label}`} />
+                  <SelectValue
+                    placeholder={t("formBuilder.registration.selectLabel", {
+                      label: field.label,
+                    })}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -320,7 +326,7 @@ export function PatientRegistrationFields({
               </Label>
               <DatePickerInput
                 required={field.required}
-                placeholder="Pick date"
+                placeholder={t("formBuilder.registration.pickDate")}
                 data-testid={"register-patient-" + field.testIndex}
                 data-inputtype="date"
                 value={field.value as Date | undefined}

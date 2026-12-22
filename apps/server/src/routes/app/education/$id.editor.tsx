@@ -2,6 +2,8 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useState, useCallback } from "react";
 import { toast } from "sonner";
+import { registrationContentLanguage } from "@/i18n/registration-language";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -203,9 +205,9 @@ type ContentFormState = {
 };
 
 const LANGUAGE_OPTIONS = [
-  { value: "en", label: "English" },
-  { value: "ar", label: "Arabic" },
-  { value: "es", label: "Spanish" },
+  { value: "en", labelKey: "education.editor.langEnglish" },
+  { value: "ar", labelKey: "education.editor.langArabic" },
+  { value: "es", labelKey: "education.editor.langSpanish" },
 ] as const;
 
 /** Tags from the DB may arrive as a JSON string or already-parsed array. */
@@ -223,6 +225,7 @@ function parseTags(raw: unknown): string[] {
 }
 
 function RouteComponent() {
+  const { t, language: appLanguage } = useAppTranslation();
   const { content } = Route.useLoaderData();
   const { id: paramId } = Route.useParams();
   const router = useRouter();
@@ -238,7 +241,7 @@ function RouteComponent() {
     resource_name: null,
     status: (content?.status as "draft" | "published") ?? "draft",
     visibility: (content?.visibility as "public" | "private") ?? "private",
-    language: content?.language ?? "en",
+    language: content?.language ?? registrationContentLanguage(appLanguage),
     tags: parseTags(content?.tags),
     metadata: (content?.metadata as Record<string, unknown>) ?? {},
   }));
@@ -255,11 +258,11 @@ function RouteComponent() {
 
   const handleSave = async () => {
     if (!form.title.trim()) {
-      toast.error("Title is required");
+      toast.error(t("education.editor.titleRequired"));
       return;
     }
     if (form.content_type === "resource" && !form.resource_id) {
-      toast.error("Please upload a file for resource-type content");
+      toast.error(t("education.editor.fileRequired"));
       return;
     }
 
@@ -282,7 +285,9 @@ function RouteComponent() {
           metadata: form.metadata,
         },
       });
-      toast.success(isNew ? "Content created" : "Content saved");
+      toast.success(
+        isNew ? t("education.editor.created") : t("education.editor.saved"),
+      );
       if (isNew && result?.id) {
         router.navigate({
           to: "/app/education/$id/editor",
@@ -290,7 +295,7 @@ function RouteComponent() {
         });
       }
     } catch {
-      toast.error("Failed to save content");
+      toast.error(t("education.editor.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -319,14 +324,14 @@ function RouteComponent() {
         });
         updateField("resource_id", resource.id);
         updateField("resource_name", file.name);
-        toast.success("File uploaded");
+        toast.success(t("education.editor.fileUploaded"));
       } catch {
-        toast.error("Failed to upload file");
+        toast.error(t("education.editor.uploadFailed"));
       } finally {
         setUploading(false);
       }
     },
-    [],
+    [t, updateField],
   );
 
   /** Upload an image from inside TipTap and return its URL. */
@@ -353,7 +358,9 @@ function RouteComponent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">
-          {isNew ? "New Education Content" : "Edit Education Content"}
+          {isNew
+            ? t("education.editor.newTitle")
+            : t("education.editor.editTitle")}
         </h1>
         <div className="flex items-center gap-2">
           {!isNew &&
@@ -365,13 +372,13 @@ function RouteComponent() {
                 rel="noopener noreferrer"
               >
                 <Button variant="outline" size="sm">
-                  <LucideEye className="mr-1 h-4 w-4" /> Preview
+                  <LucideEye className="mr-1 h-4 w-4" /> {t("education.editor.preview")}
                 </Button>
               </a>
             )}
           <Button onClick={handleSave} disabled={saving}>
             <LucideSave className="mr-1 h-4 w-4" />
-            {saving ? "Saving..." : "Save"}
+            {saving ? t("education.editor.saving") : t("common.buttons.save")}
           </Button>
         </div>
       </div>
@@ -381,22 +388,22 @@ function RouteComponent() {
       {/* Title & Description */}
       <div className="space-y-4">
         <div>
-          <Label htmlFor="title">Title</Label>
+          <Label htmlFor="title">{t("education.editor.title")}</Label>
           <Input
             id="title"
             value={form.title}
             onChange={(e) => updateField("title", e.target.value)}
-            placeholder="Enter content title..."
+            placeholder={t("education.editor.titlePlaceholder")}
             className="mt-1"
           />
         </div>
         <div>
-          <Label htmlFor="description">Description (optional)</Label>
+          <Label htmlFor="description">{t("education.editor.description")}</Label>
           <Textarea
             id="description"
             value={form.description}
             onChange={(e) => updateField("description", e.target.value)}
-            placeholder="Brief summary of the content..."
+            placeholder={t("education.editor.descriptionPlaceholder")}
             className="mt-1"
             rows={2}
           />
@@ -408,21 +415,21 @@ function RouteComponent() {
       {/* Content Type Selector */}
       <div className="space-y-4">
         <div>
-          <Label>Content Type</Label>
+          <Label>{t("education.editor.contentType")}</Label>
           <div className="flex gap-4 mt-2">
             <Button
               variant={form.content_type === "tiptap" ? "default" : "outline"}
               onClick={() => updateField("content_type", "tiptap")}
               size="sm"
             >
-              Rich Text Editor
+              {t("education.editor.richTextEditor")}
             </Button>
             <Button
               variant={form.content_type === "resource" ? "default" : "outline"}
               onClick={() => updateField("content_type", "resource")}
               size="sm"
             >
-              Upload File (PDF/Image)
+              {t("education.editor.uploadFileType")}
             </Button>
           </div>
         </div>
@@ -430,7 +437,7 @@ function RouteComponent() {
         {/* TipTap Editor */}
         {form.content_type === "tiptap" && (
           <div>
-            <Label>Content</Label>
+            <Label>{t("education.editor.content")}</Label>
             <div className="mt-2 border rounded-md">
               <TipTapEditor
                 content={form.tiptap_content}
@@ -444,12 +451,16 @@ function RouteComponent() {
         {/* File Upload */}
         {form.content_type === "resource" && (
           <div className="space-y-3">
-            <Label>Upload File</Label>
+            <Label>{t("education.editor.uploadFile")}</Label>
             <div className="flex items-center gap-4">
               <label className="cursor-pointer">
                 <div className="flex items-center gap-2 px-4 py-2 border rounded-md hover:bg-gray-50 transition-colors">
                   <LucideUpload className="h-4 w-4" />
-                  <span>{uploading ? "Uploading..." : "Choose File"}</span>
+                  <span>
+                    {uploading
+                      ? t("education.editor.uploading")
+                      : t("education.editor.chooseFile")}
+                  </span>
                 </div>
                 <input
                   type="file"
@@ -462,7 +473,9 @@ function RouteComponent() {
               {(form.resource_name || form.resource_id) && (
                 <Badge variant="secondary">
                   {form.resource_name ??
-                    `Resource: ${form.resource_id?.slice(0, 8)}...`}
+                    t("education.editor.resource", {
+                      id: form.resource_id?.slice(0, 8),
+                    })}
                 </Badge>
               )}
             </div>
@@ -476,49 +489,51 @@ function RouteComponent() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Status */}
         <div>
-          <Label>Status</Label>
+          <Label>{t("education.editor.status")}</Label>
           <div className="flex gap-2 mt-2">
             <Button
               variant={form.status === "draft" ? "default" : "outline"}
               onClick={() => updateField("status", "draft")}
               size="sm"
             >
-              Draft
+              {t("education.editor.draft")}
             </Button>
             <Button
               variant={form.status === "published" ? "default" : "outline"}
               onClick={() => updateField("status", "published")}
               size="sm"
             >
-              Published
+              {t("education.editor.published")}
             </Button>
           </div>
         </div>
 
         {/* Visibility */}
         <div>
-          <Label>Visibility</Label>
+          <Label>{t("education.editor.visibility")}</Label>
           <div className="flex gap-2 mt-2">
             <Button
               variant={form.visibility === "private" ? "default" : "outline"}
               onClick={() => updateField("visibility", "private")}
               size="sm"
             >
-              <LucideLock className="mr-1 h-3.5 w-3.5" /> Private
+              <LucideLock className="mr-1 h-3.5 w-3.5" />{" "}
+              {t("education.editor.private")}
             </Button>
             <Button
               variant={form.visibility === "public" ? "default" : "outline"}
               onClick={() => updateField("visibility", "public")}
               size="sm"
             >
-              <LucideGlobe className="mr-1 h-3.5 w-3.5" /> Public
+              <LucideGlobe className="mr-1 h-3.5 w-3.5" />{" "}
+              {t("education.editor.public")}
             </Button>
           </div>
         </div>
 
         {/* Language */}
         <div>
-          <Label htmlFor="language">Language</Label>
+          <Label htmlFor="language">{t("education.editor.language")}</Label>
           <select
             id="language"
             value={form.language}
@@ -527,7 +542,7 @@ function RouteComponent() {
           >
             {LANGUAGE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {t(opt.labelKey)}
               </option>
             ))}
           </select>
@@ -535,18 +550,18 @@ function RouteComponent() {
 
         {/* Tags */}
         <div>
-          <Label>Tags</Label>
+          <Label>{t("education.editor.tags")}</Label>
           <div className="mt-1">
             <CreatableSelect
               isMulti
-              value={form.tags.map((t) => ({ label: t, value: t }))}
+              value={form.tags.map((tag) => ({ label: tag, value: tag }))}
               onChange={(selected) =>
                 updateField(
                   "tags",
                   selected.map((s) => s.value),
                 )
               }
-              placeholder="Add tags..."
+              placeholder={t("education.editor.tagsPlaceholder")}
               classNames={{
                 control: () => "!min-h-9 !border-input !shadow-sm",
               }}

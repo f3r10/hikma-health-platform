@@ -6,8 +6,6 @@ import {
   DOCUMENT_TYPE_COLUMN,
   RESIDENCE_PLACE_COLUMN,
   formatPlace,
-  identityDocumentMessage,
-  placeError,
 } from "@hikmahealth/ecuador";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +23,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  ecuadorDocumentTypeLabel,
+  ecuadorIdentityMessage,
+  ecuadorPlaceMessage,
+} from "@/i18n/ecuador-admin";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { updatePatient } from "@/lib/server-functions/patients";
 import type Patient from "@/models/patient";
 import type PatientRegistrationForm from "@/models/patient-registration-form";
@@ -72,6 +76,7 @@ export function EcuadorIdentityCard({
   fields,
   onSaved,
 }: EcuadorIdentityCardProps) {
+  const { t } = useAppTranslation();
   const documentField = fieldByColumn(fields, DOCUMENT_TYPE_COLUMN);
   const phoneField = fieldByColumn(fields, CONTACT_PHONE_COLUMN);
   const birthField = fieldByColumn(fields, BIRTH_PLACE_COLUMN);
@@ -97,17 +102,13 @@ export function EcuadorIdentityCard({
   if (!editable && !hasStored) return null;
 
   const save = async () => {
-    const identity = identityDocumentMessage(
-      documentType,
-      documentNumber,
-      "es",
-    );
+    const identity = ecuadorIdentityMessage(t, documentType, documentNumber);
     if (identity) {
       toast.error(identity);
       return;
     }
-    const birthMessage = placeError(birth, "es");
-    const residenceMessage = placeError(residence, "es");
+    const birthMessage = ecuadorPlaceMessage(t, birth);
+    const residenceMessage = ecuadorPlaceMessage(t, residence);
     if (birthMessage || residenceMessage) {
       toast.error(birthMessage || residenceMessage || "");
       return;
@@ -148,32 +149,48 @@ export function EcuadorIdentityCard({
       toast.error(result.error);
       return;
     }
-    toast.success("Paciente actualizado");
+    toast.success(t("patients.ecuador.updated"));
     onSaved();
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Identificación y lugar</CardTitle>
+        <CardTitle className="text-lg">
+          {t("patients.ecuador.identityTitle")}
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {editable ? (
           <>
             <div className="space-y-2">
-              <Label>Tipo de documento</Label>
-              <Select value={documentType || undefined} onValueChange={setDocumentType}>
-                <SelectTrigger className="w-full" data-testid="ecuador-document-type">
-                  <SelectValue placeholder="Cédula o pasaporte" />
+              <Label>{t("patients.ecuador.documentType")}</Label>
+              <Select
+                value={documentType || undefined}
+                onValueChange={setDocumentType}
+              >
+                <SelectTrigger
+                  className="w-full"
+                  data-testid="ecuador-document-type"
+                >
+                  <SelectValue
+                    placeholder={t("patients.ecuador.documentPlaceholder")}
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="cedula">Cédula</SelectItem>
-                  <SelectItem value="pasaporte">Pasaporte</SelectItem>
+                  <SelectItem value="cedula">
+                    {t("patients.ecuador.cedula")}
+                  </SelectItem>
+                  <SelectItem value="pasaporte">
+                    {t("patients.ecuador.passport")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ecuador-document-number">Número de documento</Label>
+              <Label htmlFor="ecuador-document-number">
+                {t("patients.ecuador.documentNumber")}
+              </Label>
               <Input
                 id="ecuador-document-number"
                 data-testid="ecuador-document-number"
@@ -182,7 +199,9 @@ export function EcuadorIdentityCard({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ecuador-contact-phone">Teléfono de contacto</Label>
+              <Label htmlFor="ecuador-contact-phone">
+                {t("patients.ecuador.contactPhone")}
+              </Label>
               <Input
                 id="ecuador-contact-phone"
                 data-testid="ecuador-contact-phone"
@@ -191,7 +210,7 @@ export function EcuadorIdentityCard({
               />
             </div>
             <div className="space-y-2">
-              <Label>Lugar de nacimiento</Label>
+              <Label>{t("patients.ecuador.placeOfBirth")}</Label>
               <EcuadorDpaInputs
                 value={birth}
                 testId="ecuador-birth"
@@ -199,7 +218,7 @@ export function EcuadorIdentityCard({
               />
             </div>
             <div className="space-y-2">
-              <Label>Lugar de residencia</Label>
+              <Label>{t("patients.ecuador.placeOfResidence")}</Label>
               <EcuadorDpaInputs
                 value={residence}
                 testId="ecuador-residence"
@@ -207,16 +226,33 @@ export function EcuadorIdentityCard({
               />
             </div>
             <Button type="button" onClick={save} disabled={saving}>
-              {saving ? "Guardando..." : "Guardar"}
+              {saving
+                ? t("patients.ecuador.saving")
+                : t("common.buttons.save")}
             </Button>
           </>
         ) : (
           <dl className="space-y-2 text-sm">
-            <Row label="Tipo de documento" value={stored.documentType} />
-            <Row label="Número de documento" value={patient.government_id ?? ""} />
-            <Row label="Teléfono de contacto" value={stored.contactPhone} />
-            <Row label="Lugar de nacimiento" value={formatPlace(stored.birth)} />
-            <Row label="Lugar de residencia" value={formatPlace(stored.residence)} />
+            <Row
+              label={t("patients.ecuador.documentType")}
+              value={ecuadorDocumentTypeLabel(t, stored.documentType)}
+            />
+            <Row
+              label={t("patients.ecuador.documentNumber")}
+              value={patient.government_id ?? ""}
+            />
+            <Row
+              label={t("patients.ecuador.contactPhone")}
+              value={stored.contactPhone}
+            />
+            <Row
+              label={t("patients.ecuador.placeOfBirth")}
+              value={formatPlace(stored.birth)}
+            />
+            <Row
+              label={t("patients.ecuador.placeOfResidence")}
+              value={formatPlace(stored.residence)}
+            />
           </dl>
         )}
       </CardContent>

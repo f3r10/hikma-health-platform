@@ -97,7 +97,7 @@ const PLACE_MESSAGES = {
   },
 };
 
-function placeErrorCode(value) {
+export function placeErrorCode(value) {
   if (value == null || value === "") return null;
   const place = parsePlace(value);
   if (!place) return "invalid";

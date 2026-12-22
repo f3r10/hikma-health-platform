@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -37,6 +37,7 @@ import DrugCatalogue from "@/models/drug-catalogue";
 import { useClinicInventory } from "@/hooks/useClinicInventory";
 import type User from "@/models/user";
 import { Logger } from "@hikmahealth/js-utils";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 // Define the prescription item schema based on the migration
 const prescriptionItemSchema = z.object({
@@ -56,30 +57,37 @@ const prescriptionItemSchema = z.object({
   notes: z.string().optional(),
 });
 
-// Define the form schema
-const prescriptionFormSchema = z.object({
-  patient_id: z.string().min(1, "Patient is required"),
-  provider_id: z.string().min(1, "Provider is required"),
-  filled_by: z.string().optional().nullable(),
-  pickup_clinic_id: z.string().min(1, "Pickup clinic is required"),
-  visit_id: z.string().optional().nullable(),
-  priority: z.enum(["high", "low", "normal", "emergency"]),
-  expiration_date: z.string().optional().nullable(),
-  prescribed_at: z.string().optional(),
-  filled_at: z.string().optional().nullable(),
-  status: z.enum([
-    "pending",
-    "prepared",
-    "picked-up",
-    "not-picked-up",
-    "partially-picked-up",
-    "cancelled",
-    "other",
-  ]),
-  notes: z.string(),
-});
+function createPrescriptionFormSchema(copy: {
+  patientRequired: string;
+  providerRequired: string;
+  pickupClinicRequired: string;
+}) {
+  return z.object({
+    patient_id: z.string().min(1, copy.patientRequired),
+    provider_id: z.string().min(1, copy.providerRequired),
+    filled_by: z.string().optional().nullable(),
+    pickup_clinic_id: z.string().min(1, copy.pickupClinicRequired),
+    visit_id: z.string().optional().nullable(),
+    priority: z.enum(["high", "low", "normal", "emergency"]),
+    expiration_date: z.string().optional().nullable(),
+    prescribed_at: z.string().optional(),
+    filled_at: z.string().optional().nullable(),
+    status: z.enum([
+      "pending",
+      "prepared",
+      "picked-up",
+      "not-picked-up",
+      "partially-picked-up",
+      "cancelled",
+      "other",
+    ]),
+    notes: z.string(),
+  });
+}
 
-export type PrescriptionFormValues = z.infer<typeof prescriptionFormSchema>;
+export type PrescriptionFormValues = z.infer<
+  ReturnType<typeof createPrescriptionFormSchema>
+>;
 export type PrescriptionItemValues = z.infer<typeof prescriptionItemSchema>;
 
 type MedicationOption = {
@@ -156,6 +164,16 @@ export function PrescriptionForm({
   onSubmit,
   onPickupClinicChange,
 }: PrescriptionFormProps) {
+  const { t } = useAppTranslation();
+  const prescriptionFormSchema = useMemo(
+    () =>
+      createPrescriptionFormSchema({
+        patientRequired: t("prescriptions.validation.patientRequired"),
+        providerRequired: t("prescriptions.validation.providerRequired"),
+        pickupClinicRequired: t("prescriptions.validation.pickupClinicRequired"),
+      }),
+    [t],
+  );
   const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>(
     {},
   );
@@ -309,7 +327,7 @@ export function PrescriptionForm({
         {/* Patient and Provider Information */}
         <Card>
           <CardHeader>
-            <CardTitle>Patient & Provider Information</CardTitle>
+            <CardTitle>{t("prescriptions.form.section")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -317,7 +335,7 @@ export function PrescriptionForm({
               <div className="space-y-2">
                 {isEditMode ? (
                   <FormItem>
-                    <FormLabel>Patient</FormLabel>
+                    <FormLabel>{t("prescriptions.form.patient")}</FormLabel>
                     <div className="flex items-center h-10 px-3 border rounded-md bg-muted">
                       <span>
                         {patientName ||
@@ -329,7 +347,7 @@ export function PrescriptionForm({
                   </FormItem>
                 ) : (
                   <PatientSearchSelect
-                    label="Patient"
+                    label={t("prescriptions.form.patient")}
                     withAsterisk
                     isMulti={false}
                     value={form.watch("patient_id")}
@@ -370,7 +388,7 @@ export function PrescriptionForm({
                 name="provider_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Provider</FormLabel>
+                    <FormLabel>{t("prescriptions.form.provider")}</FormLabel>
                     <ReactSelect
                       options={providers.map((provider) => ({
                         label: provider.name,
@@ -382,7 +400,7 @@ export function PrescriptionForm({
                         ) || ""
                       }
                       onChange={({ value }) => field.onChange(value)}
-                      placeholder="Select provider"
+                      placeholder={t("prescriptions.form.providerPlaceholder")}
                       className="w-full"
                     />
                   </FormItem>
@@ -397,14 +415,16 @@ export function PrescriptionForm({
                 name="pickup_clinic_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Pickup Clinic</FormLabel>
+                    <FormLabel>{t("prescriptions.form.pickupClinic")}</FormLabel>
                     <Select
                       onValueChange={field.onChange}
                       defaultValue={field.value}
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select pickup clinic" />
+                          <SelectValue
+                            placeholder={t("prescriptions.form.pickupPlaceholder")}
+                          />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -426,21 +446,27 @@ export function PrescriptionForm({
                 name="priority"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Priority</FormLabel>
+                    <FormLabel>{t("prescriptions.form.priority")}</FormLabel>
                     <Select
                       onValueChange={field.onChange}
                       defaultValue={field.value}
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select priority" />
+                          <SelectValue
+                            placeholder={t("prescriptions.form.priorityPlaceholder")}
+                          />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="normal">Normal</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                        <SelectItem value="emergency">Emergency</SelectItem>
+                        <SelectItem value="low">{t("prescriptions.priority.low")}</SelectItem>
+                        <SelectItem value="normal">
+                          {t("prescriptions.priority.normal")}
+                        </SelectItem>
+                        <SelectItem value="high">{t("prescriptions.priority.high")}</SelectItem>
+                        <SelectItem value="emergency">
+                          {t("prescriptions.priority.emergency")}
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -456,28 +482,40 @@ export function PrescriptionForm({
                 name="status"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Status</FormLabel>
+                    <FormLabel>{t("prescriptions.form.status")}</FormLabel>
                     <Select
                       onValueChange={field.onChange}
                       defaultValue={field.value}
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select status" />
+                          <SelectValue
+                            placeholder={t("prescriptions.form.statusPlaceholder")}
+                          />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="pending">Pending</SelectItem>
-                        <SelectItem value="prepared">Prepared</SelectItem>
-                        <SelectItem value="picked-up">Picked Up</SelectItem>
+                        <SelectItem value="pending">
+                          {t("prescriptions.status.pending")}
+                        </SelectItem>
+                        <SelectItem value="prepared">
+                          {t("prescriptions.status.prepared")}
+                        </SelectItem>
+                        <SelectItem value="picked-up">
+                          {t("prescriptions.status.picked-up")}
+                        </SelectItem>
                         <SelectItem value="not-picked-up">
-                          Not Picked Up
+                          {t("prescriptions.status.not-picked-up")}
                         </SelectItem>
                         <SelectItem value="partially-picked-up">
-                          Partially Picked Up
+                          {t("prescriptions.status.partially-picked-up")}
                         </SelectItem>
-                        <SelectItem value="cancelled">Cancelled</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        <SelectItem value="cancelled">
+                          {t("prescriptions.status.cancelled")}
+                        </SelectItem>
+                        <SelectItem value="other">
+                          {t("prescriptions.status.other")}
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -491,12 +529,12 @@ export function PrescriptionForm({
                 name="expiration_date"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Expiration Date</FormLabel>
+                    <FormLabel>{t("prescriptions.form.expiration")}</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} value={field.value || ""} />
                     </FormControl>
                     <FormDescription>
-                      Optional: When this prescription expires
+                      {t("prescriptions.form.expirationDescription")}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -510,10 +548,10 @@ export function PrescriptionForm({
               name="notes"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Prescription Notes</FormLabel>
+                  <FormLabel>{t("prescriptions.form.notes")}</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Enter any additional notes for this prescription"
+                      placeholder={t("prescriptions.form.notesPlaceholder")}
                       className="resize-none"
                       rows={3}
                       {...field}
@@ -530,7 +568,7 @@ export function PrescriptionForm({
         <Card>
           <CardHeader>
             <div className="flex justify-between items-center">
-              <CardTitle>Medications</CardTitle>
+              <CardTitle>{t("prescriptions.form.medications")}</CardTitle>
               <Button
                 type="button"
                 onClick={addMedicationItem}
@@ -538,14 +576,14 @@ export function PrescriptionForm({
                 size="sm"
               >
                 <Plus className="h-4 w-4 mr-2" />
-                Add Medication
+                {t("prescriptions.form.addMedication")}
               </Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {prescriptionItems.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                No medications added yet. Click "Add Medication" to start.
+                {t("prescriptions.form.emptyMedications")}
               </div>
             ) : (
               prescriptionItems.map((item, index) => {
@@ -578,7 +616,8 @@ export function PrescriptionForm({
                           {/* Medication Selection */}
                           <div className="space-y-2">
                             <label className="text-sm font-medium">
-                              Medication <span className="text-red-500">*</span>
+                              {t("prescriptions.form.medication")}{" "}
+                              <span className="text-red-500">*</span>
                             </label>
                             <ReactSelect<(typeof inventoryItems)[0]>
                               // TODO: for updating things
@@ -601,7 +640,7 @@ export function PrescriptionForm({
                               //   label: `${option.brand_name} (${option.generic_name}) - ${option.form} - ${option.dosage_quantity}${option.dosage_units}`,
                               // }))}
                               options={inventoryItems}
-                              placeholder="Search and select medication..."
+                              placeholder={t("prescriptions.form.medicationPlaceholder")}
                               isClearable
                               getOptionValue={(option) => option.drug_id}
                               isSearchable
@@ -617,8 +656,10 @@ export function PrescriptionForm({
                                     <span className="text-sm text-muted-foreground">
                                       {parseFloat(option.dosage_quantity || 0)}{" "}
                                       {option.dosage_units} • {option.form} •{" "}
-                                      {option.route} • {option.quantity}{" "}
-                                      remaining
+                                      {option.route} •{" "}
+                                      {t("prescriptions.form.remaining", {
+                                        quantity: option.quantity,
+                                      })}
                                     </span>
                                   )}
                                 </div>
@@ -641,29 +682,37 @@ export function PrescriptionForm({
                             <div className="mt-3 p-3 bg-muted rounded-md space-y-1">
                               <div className="text-sm">
                                 <span className="font-medium">
-                                  Generic Name:
+                                  {t("prescriptions.form.genericName")}
                                 </span>{" "}
                                 {medicationDetails.generic_name}
                               </div>
                               {medicationDetails.brand_name && (
                                 <div className="text-sm">
                                   <span className="font-medium">
-                                    Brand Name:
+                                    {t("prescriptions.form.brandName")}
                                   </span>{" "}
                                   {medicationDetails.brand_name}
                                 </div>
                               )}
                               <div className="text-sm">
-                                <span className="font-medium">Form:</span>{" "}
-                                {medicationDetails.form || "N/A"}
+                                <span className="font-medium">
+                                  {t("prescriptions.form.form")}
+                                </span>{" "}
+                                {medicationDetails.form ||
+                                  t("prescriptions.notAvailable")}
                               </div>
                               <div className="text-sm">
-                                <span className="font-medium">Route:</span>{" "}
-                                {medicationDetails.route || "N/A"}
+                                <span className="font-medium">
+                                  {t("prescriptions.form.route")}
+                                </span>{" "}
+                                {medicationDetails.route ||
+                                  t("prescriptions.notAvailable")}
                               </div>
                               {medicationDetails.dosage_quantity && (
                                 <div className="text-sm">
-                                  <span className="font-medium">Dosage:</span>{" "}
+                                  <span className="font-medium">
+                                    {t("prescriptions.form.dosage")}
+                                  </span>{" "}
                                   {parseFloat(
                                     medicationDetails.dosage_quantity,
                                   )}{" "}
@@ -672,12 +721,14 @@ export function PrescriptionForm({
                               )}
                               <div className="text-sm">
                                 <span className="font-medium">
-                                  Quantity Remaining:
+                                  {t("prescriptions.form.quantityRemaining")}
                                 </span>{" "}
-                                {parseFloat(
-                                  String(medicationDetails.quantity),
-                                ) || 0}{" "}
-                                units
+                                {t("prescriptions.form.units", {
+                                  count:
+                                    parseFloat(
+                                      String(medicationDetails.quantity),
+                                    ) || 0,
+                                })}
                               </div>
                             </div>
                           )}
@@ -716,11 +767,11 @@ export function PrescriptionForm({
                           {/* Dosage Instructions */}
                           <div className="space-y-2">
                             <label className="text-sm font-medium">
-                              Dosage Instructions{" "}
+                              {t("prescriptions.form.dosageInstructions")}{" "}
                               <span className="text-red-500">*</span>
                             </label>
                             <Textarea
-                              placeholder="e.g., Take 2 tablets by mouth twice daily after meals"
+                              placeholder={t("prescriptions.form.dosagePlaceholder")}
                               value={item.dosage_instructions}
                               onChange={(e) =>
                                 updateMedicationItem(
@@ -737,7 +788,8 @@ export function PrescriptionForm({
                             {/* Quantity Prescribed */}
                             <div className="space-y-2">
                               <label className="text-sm font-medium">
-                                Quantity <span className="text-red-500">*</span>
+                                {t("prescriptions.form.quantity")}{" "}
+                                <span className="text-red-500">*</span>
                               </label>
                               <Input
                                 type="number"
@@ -756,7 +808,7 @@ export function PrescriptionForm({
                             {/* Refills Authorized */}
                             <div className="space-y-2">
                               <label className="text-sm font-medium">
-                                Refills Authorized
+                                {t("prescriptions.form.refills")}
                               </label>
                               <Input
                                 type="number"
@@ -775,7 +827,7 @@ export function PrescriptionForm({
                             {/* Item Status */}
                             <div className="space-y-2">
                               <label className="text-sm font-medium">
-                                Status
+                                {t("prescriptions.form.status")}
                               </label>
                               <Select
                                 value={item.item_status}
@@ -791,15 +843,17 @@ export function PrescriptionForm({
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="active">Active</SelectItem>
+                                  <SelectItem value="active">
+                                    {t("prescriptions.itemStatus.active")}
+                                  </SelectItem>
                                   <SelectItem value="completed">
-                                    Completed
+                                    {t("prescriptions.itemStatus.completed")}
                                   </SelectItem>
                                   <SelectItem value="cancelled">
-                                    Cancelled
+                                    {t("prescriptions.itemStatus.cancelled")}
                                   </SelectItem>
                                   <SelectItem value="partially_dispensed">
-                                    Partially Dispensed
+                                    {t("prescriptions.itemStatus.partially_dispensed")}
                                   </SelectItem>
                                 </SelectContent>
                               </Select>
@@ -809,10 +863,10 @@ export function PrescriptionForm({
                           {/* Item Notes */}
                           <div className="space-y-2">
                             <label className="text-sm font-medium">
-                              Item Notes
+                              {t("prescriptions.form.itemNotes")}
                             </label>
                             <Textarea
-                              placeholder="Special instructions or notes for this medication"
+                              placeholder={t("prescriptions.form.itemNotesPlaceholder")}
                               value={item.notes || ""}
                               onChange={(e) =>
                                 updateMedicationItem(
@@ -838,10 +892,10 @@ export function PrescriptionForm({
         <div className="flex justify-end gap-4">
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting
-              ? "Saving..."
+              ? t("prescriptions.form.saving")
               : isEditMode
-                ? "Update Prescription"
-                : "Create Prescription"}
+                ? t("prescriptions.update")
+                : t("prescriptions.create")}
           </Button>
         </div>
       </form>
