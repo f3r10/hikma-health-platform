@@ -398,7 +398,7 @@ function RouteComponent() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {Language.supportedLanguages.map((code) => (
+                {(["es", "en", "ar"] as const).map((code) => (
                   <SelectItem key={code} value={code}>
                     {formContentLanguageLabel(code, t)}
                   </SelectItem>

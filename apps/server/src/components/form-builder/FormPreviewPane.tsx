@@ -146,7 +146,7 @@ export function FormPreviewPane({
     // omitted; rules referencing them won't fire in preview.
     const scope = {
       form: seededForm,
-      ctx: { now: new Date().toISOString(), language: language || "en" },
+      ctx: { now: new Date().toISOString(), language: language || "es" },
     };
     return stabilizeComputedValues(evaluator, scope).evaluation;
   }, [evaluator, previewValues, fields, language]);

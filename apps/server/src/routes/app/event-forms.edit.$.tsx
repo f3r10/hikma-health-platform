@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { Logger } from "@hikmahealth/js-utils";
 import { adminMiddleware, superAdminMiddleware } from "@/middleware/auth";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { registrationContentLanguage } from "@/i18n/registration-language";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const getFormById = createServerFn({ method: "GET" })
@@ -125,7 +126,7 @@ export const Route = createFileRoute("/app/event-forms/edit/$")({
 const ALLOWED_MULTIPLE_FIELD_ENTRIES = ["separator", "text"];
 
 function RouteComponent() {
-  const { t } = useAppTranslation();
+  const { t, language: appLanguage } = useAppTranslation();
   const { form: initialForm, clinics } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const formId = Route.useParams()._splat;
@@ -151,7 +152,17 @@ function RouteComponent() {
     }
     if (!isEditing || !initialForm || !formId) {
       eventFormStore.send({ type: "reset" });
+      // A saved form keeps its stored language. A new form follows the admin UI.
+      if (!isEditing) {
+        eventFormStore.send({
+          type: "set-form-language",
+          payload: registrationContentLanguage(appLanguage),
+        });
+      }
     }
+    // Read appLanguage only to seed a new form. Re-running this effect when the
+    // admin language changes would wipe an in-progress draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialForm, isEditing, formId]);
 
   const handleSaveForm = async (event: React.FormEvent) => {
@@ -368,12 +379,11 @@ function RouteComponent() {
                   payload: value,
                 })
               }
-              data={Object.entries(Language.defaultLanguages).map(
-                ([key, value]) => ({
-                  value: key,
-                  label: value,
-                }),
-              )}
+              data={[
+                { value: "es", label: t("common.language.es") },
+                { value: "en", label: t("common.language.en") },
+                { value: "ar", label: t("patients.formLanguages.arabic") },
+              ]}
             />
             <Input
               label={t("eventForms.formDescription")}

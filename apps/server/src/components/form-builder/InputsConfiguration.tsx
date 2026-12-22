@@ -123,7 +123,7 @@ export function InputsConfiguration({
   onFieldUnitChange,
   onRemoveField,
   translations = [],
-  primaryLanguage = "en",
+  primaryLanguage = "es",
   onTranslationChange,
   onOptionTranslationChange,
   onFieldRulesChange,

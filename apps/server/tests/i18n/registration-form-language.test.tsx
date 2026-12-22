@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { buildRegistrationFieldView } from "@/components/form-builder/PatientRegistrationFields";
 import { baseFields } from "@/data/registration-form-base-fields";
 import { LanguageProvider } from "@/i18n/language-context";
 import { Language } from "@/models/language";
@@ -60,6 +61,25 @@ describe("registration form content language", () => {
         "Formulario de registro de pacientes",
       ),
     ).toBe("Clínica Norte");
+  });
+
+  it("renders registration fields in the active language and keeps stored option values", () => {
+    const sex = baseFields.find((field) => field.column === "sex");
+    const dynamic = {
+      value: undefined,
+      required: true,
+      computedDisplay: null,
+      errorMessage: null,
+      validatorErrors: [],
+      clinicOptions: [],
+    };
+    const spanish = buildRegistrationFieldView(sex!, 0, "es", dynamic);
+    const english = buildRegistrationFieldView(sex!, 0, "en", dynamic);
+
+    expect(spanish.label).toBe("Sexo");
+    expect(spanish.options[0]).toEqual({ value: "male", label: "Masculino" });
+    expect(english.label).toBe("Sex");
+    expect(english.options[0]).toEqual({ value: "male", label: "Male" });
   });
 
   it("keeps an English-only saved label when Spanish is missing", () => {

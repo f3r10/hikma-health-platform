@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useState, useCallback } from "react";
 import { toast } from "sonner";
+import { registrationContentLanguage } from "@/i18n/registration-language";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -224,7 +225,7 @@ function parseTags(raw: unknown): string[] {
 }
 
 function RouteComponent() {
-  const { t } = useAppTranslation();
+  const { t, language: appLanguage } = useAppTranslation();
   const { content } = Route.useLoaderData();
   const { id: paramId } = Route.useParams();
   const router = useRouter();
@@ -240,7 +241,7 @@ function RouteComponent() {
     resource_name: null,
     status: (content?.status as "draft" | "published") ?? "draft",
     visibility: (content?.visibility as "public" | "private") ?? "private",
-    language: content?.language ?? "en",
+    language: content?.language ?? registrationContentLanguage(appLanguage),
     tags: parseTags(content?.tags),
     metadata: (content?.metadata as Record<string, unknown>) ?? {},
   }));
