@@ -337,22 +337,23 @@ function RouteComponent() {
 
   const handleSeedPrasDepartments = async () => {
     setIsSeedingDepartments(true);
-    const toastId = toast.loading("Adding PRAS areas...");
+    const toastId = toast.loading(t("clinics.detail.pras.adding"));
     try {
       const result = await seedPrasDepartmentsForClinic({
         data: { clinicId: clinic.id },
       });
       toast.success(
-        `PRAS areas ready (${result.created.length} created, ${result.updated.length} updated, ${result.revived.length} restored)`,
+        t("clinics.detail.pras.ready", {
+          created: result.created.length,
+          updated: result.updated.length,
+          restored: result.revived.length,
+        }),
         { id: toastId },
       );
       route.invalidate({ sync: true });
     } catch (error) {
       Logger.error({ msg: "Failed to add PRAS areas:", error });
-      toast.error(
-        error instanceof Error ? error.message : "Failed to add PRAS areas",
-        { id: toastId },
-      );
+      toast.error(t("clinics.detail.pras.failed"), { id: toastId });
     } finally {
       setIsSeedingDepartments(false);
     }
@@ -620,7 +621,9 @@ function RouteComponent() {
                 onClick={handleSeedPrasDepartments}
                 disabled={isSeedingDepartments}
               >
-                {isSeedingDepartments ? "Adding PRAS areas..." : "Add PRAS areas"}
+                {isSeedingDepartments
+                  ? t("clinics.detail.pras.adding")
+                  : t("clinics.detail.pras.add")}
               </Button>
               <If show={departmentSectionState === "view"}>
                 <Button
@@ -636,9 +639,7 @@ function RouteComponent() {
               </If>
             </div>
             <p className="text-sm text-gray-600">
-              Adds Enfermería / triaje, Atención médica, Nutrición, Psicología,
-              Odontología and Farmacia for this clinic. Running it again updates
-              those areas in place and leaves other departments alone.
+              {t("clinics.detail.pras.help")}
             </p>
           </div>
         </CardContent>

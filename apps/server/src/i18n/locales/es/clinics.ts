@@ -80,6 +80,14 @@ export const catalog = {
     nameRequired: "El nombre del departamento es obligatorio",
     createFailed: "No se pudo crear el departamento. Intente de nuevo.",
     addDepartment: "Agregar departamento",
+    pras: {
+      add: "Agregar áreas PRAS",
+      adding: "Agregando áreas PRAS...",
+      ready:
+        "Áreas PRAS listas ({{created}} creadas, {{updated}} actualizadas, {{restored}} restauradas)",
+      failed: "No se pudieron agregar las áreas PRAS",
+      help: "Agrega Enfermería / triaje, Atención médica, Nutrición, Psicología, Odontología y Farmacia para esta clínica. Si se ejecuta de nuevo, actualiza esas áreas en su lugar y no modifica los demás departamentos.",
+    },
     actions: "Acciones",
     actionsDescription: "Administre esta clínica",
     viewPatients: "Ver pacientes",

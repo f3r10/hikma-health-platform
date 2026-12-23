@@ -95,6 +95,33 @@ export const catalog = {
     updateFailed: "No se pudo actualizar el permiso",
     added: "Permisos de clínica agregados correctamente",
     addFailed: "No se pudieron agregar los permisos de clínica",
+    pras: {
+      label: "Aplicar perfil PRAS:",
+      clinicAria: "Clínica para el perfil PRAS",
+      profileAria: "Perfil PRAS",
+      profilePlaceholder: "Seleccione un perfil",
+      applying: "Aplicando...",
+      apply: "Aplicar perfil",
+      applied: "Se aplicó {{name}}",
+      applyFailed: "No se pudo aplicar el perfil PRAS",
+      hint: "Reemplaza todos los permisos de esa clínica. El inventario sigue a cargo de los administradores de la clínica. Se puede aplicar de nuevo.",
+      profiles: {
+        enfermeria: {
+          name: "Enfermería",
+          description:
+            "Registra pacientes y signos vitales o triaje. No prescribe ni dispensa.",
+        },
+        medico: {
+          name: "Médico",
+          description:
+            "Lee pacientes y escribe consultas, diagnósticos y prescripciones.",
+        },
+        farmacia: {
+          name: "Farmacia",
+          description: "Ve prescripciones y dispensa. No administra el inventario.",
+        },
+      },
+    },
     columns: {
       clinic: "Nombre de la clínica",
       registerPatients: "Registrar pacientes",

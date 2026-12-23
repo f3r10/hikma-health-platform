@@ -361,13 +361,15 @@ function RouteComponent() {
             : perm,
         );
       });
-      toast.success(`Applied ${result.label}`);
+      toast.success(
+        t("users.permissionsPage.pras.applied", {
+          name: t(`users.permissionsPage.pras.profiles.${result.profileId}.name`),
+        }),
+      );
       router.invalidate({ sync: true });
     } catch (error) {
       Logger.error({ msg: "Failed to apply PRAS profile:", error });
-      toast.error(
-        error instanceof Error ? error.message : "Failed to apply PRAS profile",
-      );
+      toast.error(t("users.permissionsPage.pras.applyFailed"));
     } finally {
       setIsApplyingProfile(false);
     }
@@ -418,10 +420,15 @@ function RouteComponent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-4 p-4 border rounded-lg">
-          <span className="font-medium">Apply PRAS profile:</span>
+          <span className="font-medium">{t("users.permissionsPage.pras.label")}</span>
           <Select value={profileClinicId} onValueChange={setProfileClinicId}>
-            <SelectTrigger className="w-64" aria-label="Clinic for PRAS profile">
-              <SelectValue placeholder="Select a clinic" />
+            <SelectTrigger
+              className="w-64"
+              aria-label={t("users.permissionsPage.pras.clinicAria")}
+            >
+              <SelectValue
+                placeholder={t("users.permissionsPage.clinicPlaceholder")}
+              />
             </SelectTrigger>
             <SelectContent>
               {clinics.map((clinic) => (
@@ -432,13 +439,18 @@ function RouteComponent() {
             </SelectContent>
           </Select>
           <Select value={profileId} onValueChange={setProfileId}>
-            <SelectTrigger className="w-64" aria-label="PRAS profile">
-              <SelectValue placeholder="Select a profile" />
+            <SelectTrigger
+              className="w-64"
+              aria-label={t("users.permissionsPage.pras.profileAria")}
+            >
+              <SelectValue
+                placeholder={t("users.permissionsPage.pras.profilePlaceholder")}
+              />
             </SelectTrigger>
             <SelectContent>
               {PRAS_PROFILES.map((profile) => (
                 <SelectItem key={profile.id} value={profile.id}>
-                  {prasLabel(profile.label)}
+                  {t(`users.permissionsPage.pras.profiles.${profile.id}.name`)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -447,15 +459,24 @@ function RouteComponent() {
             onClick={handleApplyProfile}
             disabled={!profileClinicId || !profileId || isApplyingProfile}
           >
-            {isApplyingProfile ? "Applying..." : "Apply profile"}
+            {isApplyingProfile
+              ? t("users.permissionsPage.pras.applying")
+              : t("users.permissionsPage.pras.apply")}
           </Button>
-          <p className="w-full text-sm text-muted-foreground">
-            Replaces every permission flag at that clinic. Enfermería registers
-            patients and records vitals, and cannot prescribe or dispense.
-            Médico reads patients and writes consultations, diagnoses and
-            prescriptions. Farmacia views prescriptions and dispenses. Inventory
-            stays with clinic admins. Safe to apply again.
-          </p>
+          <div className="w-full space-y-1 text-sm text-muted-foreground">
+            <p>{t("users.permissionsPage.pras.hint")}</p>
+            <ul className="list-disc pl-5">
+              {PRAS_PROFILES.map((profile) => (
+                <li key={profile.id}>
+                  {t(`users.permissionsPage.pras.profiles.${profile.id}.name`)}
+                  {": "}
+                  {t(
+                    `users.permissionsPage.pras.profiles.${profile.id}.description`,
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         {/* Permissions Table */}
