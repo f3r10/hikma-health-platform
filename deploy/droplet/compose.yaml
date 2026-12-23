@@ -1,0 +1,36 @@
+# Runs a prebuilt image. There is no `build:` key: the 2 GiB Droplet must
+# not compile the server. `vite build` asks for a 5 GiB heap.
+#
+# Image: ghcr.io/f3r10/hikma-health-server
+# Built by .github/workflows/server-image.yaml (manual workflow_dispatch
+# on ubuntu-latest). See deploy/droplet/README.md.
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hikma
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: hikma
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  server:
+    image: ghcr.io/f3r10/hikma-health-server:${SERVER_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      # `db` is a private Docker hostname. Production would otherwise
+      # negotiate TLS. This Postgres container has no TLS.
+      DATABASE_URL: postgresql://hikma:${POSTGRES_PASSWORD}@db:5432/hikma?sslmode=disable
+      DB_SSLMODE: disable
+      NODE_ENV: production
+      PORT: "8080"
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+
+volumes:
+  pgdata:

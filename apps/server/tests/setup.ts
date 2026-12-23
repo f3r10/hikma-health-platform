@@ -1,6 +1,8 @@
 // This file is used to set up global test configurations
 // It is automatically imported by Vitest before running tests
 
+import "@/i18n/instance";
+
 process.env.TEST_DATABASE_URL ??=
   "postgresql://test:test@localhost:5432/test";
 

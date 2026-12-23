@@ -21,6 +21,7 @@ import {
   getSyncAuditAccounts,
   getSyncEvents,
 } from "@/lib/server-functions/sync-audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 const ALL_ACCOUNTS = "all";
 
@@ -58,16 +59,17 @@ export const Route = createFileRoute("/app/audit/sync-attempts")({
 const formatDuration = (startedAt: number, finishedAt: number | null) =>
   finishedAt === null ? "—" : `${((finishedAt - startedAt) / 1000).toFixed(1)}s`;
 
-const OUTCOME_LABEL: Record<string, string> = {
-  completed: "Completed",
-  failed: "Failed",
-  started: "In progress",
+const OUTCOME_KEY: Record<string, string> = {
+  completed: "audit.outcome.completed",
+  failed: "audit.outcome.failed",
+  started: "audit.outcome.started",
 };
 
 const OUTCOME_VARIANT: Record<string, "default" | "secondary" | "destructive"> =
   { completed: "default", started: "secondary", failed: "destructive" };
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { isSuperAdmin, accounts, events, hasNextPage } =
     Route.useLoaderData();
   const { page, userId } = Route.useSearch();
@@ -76,17 +78,15 @@ function RouteComponent() {
   if (!isSuperAdmin) {
     return (
       <div className="container py-6">
-        <h1 className="text-2xl font-bold mb-6">Sync Attempts</h1>
-        <p className="text-muted-foreground">
-          Only Super Admins can view the sync audit log.
-        </p>
+        <h1 className="text-2xl font-bold mb-6">{t("audit.title")}</h1>
+        <p className="text-muted-foreground">{t("audit.forbidden")}</p>
       </div>
     );
   }
 
   return (
     <div className="container py-6 space-y-4">
-      <h1 className="text-2xl font-bold">Sync Attempts</h1>
+      <h1 className="text-2xl font-bold">{t("audit.title")}</h1>
 
       <div className="max-w-md">
         <Select
@@ -101,10 +101,10 @@ function RouteComponent() {
           }
         >
           <SelectTrigger>
-            <SelectValue placeholder="All accounts" />
+            <SelectValue placeholder={t("audit.allAccounts")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_ACCOUNTS}>All accounts</SelectItem>
+            <SelectItem value={ALL_ACCOUNTS}>{t("audit.allAccounts")}</SelectItem>
             {accounts.map((account) => (
               <SelectItem key={account.id} value={account.id}>
                 {account.label}
@@ -117,33 +117,33 @@ function RouteComponent() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Started</TableHead>
-            <TableHead>Account</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Outcome</TableHead>
-            <TableHead>Duration</TableHead>
-            <TableHead className="text-right">Received</TableHead>
-            <TableHead className="text-right">Sent</TableHead>
-            <TableHead>Device</TableHead>
-            <TableHead>IP</TableHead>
-            <TableHead>Error</TableHead>
+            <TableHead>{t("audit.columns.started")}</TableHead>
+            <TableHead>{t("audit.columns.account")}</TableHead>
+            <TableHead>{t("audit.columns.type")}</TableHead>
+            <TableHead>{t("audit.columns.outcome")}</TableHead>
+            <TableHead>{t("audit.columns.duration")}</TableHead>
+            <TableHead className="text-right">{t("audit.columns.received")}</TableHead>
+            <TableHead className="text-right">{t("audit.columns.sent")}</TableHead>
+            <TableHead>{t("audit.columns.device")}</TableHead>
+            <TableHead>{t("audit.columns.ip")}</TableHead>
+            <TableHead>{t("audit.columns.error")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {events.length === 0 ? (
             <TableRow>
               <TableCell colSpan={10} className="text-center py-6">
-                No syncs recorded.
+                {t("audit.empty")}
               </TableCell>
             </TableRow>
           ) : (
             events.map((event) => (
               <TableRow key={event.id}>
                 <TableCell className="whitespace-nowrap">
-                  {new Date(event.startedAt).toLocaleString()}
+                  {formatDate(event.startedAt, "Pp")}
                 </TableCell>
                 <TableCell>
-                  {event.userName ?? "Unknown user"}
+                  {event.userName ?? t("audit.unknownUser")}
                   {event.userEmail && (
                     <div className="text-xs text-muted-foreground">
                       {event.userEmail}
@@ -151,11 +151,15 @@ function RouteComponent() {
                   )}
                 </TableCell>
                 <TableCell>
-                  {event.kind === "manual_sync" ? "Manual sync" : "Sync"}
+                  {event.kind === "manual_sync"
+                    ? t("audit.manualSync")
+                    : t("audit.sync")}
                 </TableCell>
                 <TableCell>
                   <Badge variant={OUTCOME_VARIANT[event.outcome]}>
-                    {OUTCOME_LABEL[event.outcome]}
+                    {OUTCOME_KEY[event.outcome]
+                      ? t(OUTCOME_KEY[event.outcome])
+                      : event.outcome}
                   </Badge>
                 </TableCell>
                 <TableCell>
@@ -168,7 +172,7 @@ function RouteComponent() {
                   {event.recordsSent}
                   {event.recordsRejected > 0 && (
                     <div className="text-xs text-destructive">
-                      {event.recordsRejected} rejected
+                      {t("audit.rejected", { count: event.recordsRejected })}
                     </div>
                   )}
                 </TableCell>
@@ -187,14 +191,16 @@ function RouteComponent() {
       </Table>
 
       <div className="flex items-center justify-end gap-2">
-        <span className="text-sm text-muted-foreground">Page {page}</span>
+        <span className="text-sm text-muted-foreground">
+          {t("audit.page", { page })}
+        </span>
         <Button
           variant="outline"
           size="sm"
           disabled={page <= 1}
           onClick={() => navigate({ search: { page: page - 1, userId } })}
         >
-          Previous
+          {t("common.buttons.previous")}
         </Button>
         <Button
           variant="outline"
@@ -202,7 +208,7 @@ function RouteComponent() {
           disabled={!hasNextPage}
           onClick={() => navigate({ search: { page: page + 1, userId } })}
         >
-          Next
+          {t("common.buttons.next")}
         </Button>
       </div>
     </div>

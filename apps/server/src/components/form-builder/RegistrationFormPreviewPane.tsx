@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import sortBy from "lodash/sortBy";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 import type { Language } from "@/models/language";
 import PatientRegistrationForm from "@/models/patient-registration-form";
@@ -44,6 +45,7 @@ export function RegistrationFormPreviewPane({
   language,
   clinics = [],
 }: RegistrationFormPreviewPaneProps) {
+  const { t } = useAppTranslation();
   // Throwaway form values, keyed by field id (the engine's key), so the
   // author can drive rules without touching the saved form.
   const [previewValues, setPreviewValues] = useState<Record<string, unknown>>(
@@ -122,10 +124,12 @@ export function RegistrationFormPreviewPane({
       data-testid="registration-form-preview"
     >
       <div>
-        <h3 className="text-lg font-semibold">Form preview</h3>
+        <h3 className="text-lg font-semibold">
+          {t("formBuilder.registration.title")}
+        </h3>
         <p className="text-sm text-muted-foreground">
-          How the registration form appears to clinicians. <br />
-          Fill it in to test your rules — nothing here is saved.
+          {t("formBuilder.registration.howItAppears")} <br />
+          {t("formBuilder.registration.fillToTest")}
         </p>
       </div>
 

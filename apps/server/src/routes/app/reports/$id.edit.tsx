@@ -26,6 +26,7 @@ import Report from "@/models/report";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useImmerReducer } from "use-immer";
 
 export const Route = createFileRoute("/app/reports/$id/edit")({
@@ -67,6 +68,7 @@ function reportToEditorState(report: ReportType): PromptEditorState {
 }
 
 function RouteComponent() {
+	const { t } = useAppTranslation();
 	const { id } = Route.useParams();
 	const { existingReport, existingData, isSuperAdmin } = Route.useLoaderData();
 	const isNew = id === "new";
@@ -124,10 +126,12 @@ function RouteComponent() {
 			dispatch({
 				type: "REFINE_ERROR",
 				error:
-					error instanceof Error ? error.message : "Failed to refine prompt",
+					error instanceof Error
+						? error.message
+						: t("reports.edit.refineFailed"),
 			});
 		}
-	}, [buildInput, dispatch, state.prompt]);
+	}, [buildInput, dispatch, state.prompt, t]);
 
 	const handleGenerate = useCallback(async () => {
 		if (!state.prompt.trim()) return;
@@ -143,10 +147,12 @@ function RouteComponent() {
 			dispatch({
 				type: "GENERATE_ERROR",
 				error:
-					error instanceof Error ? error.message : "Failed to generate report",
+					error instanceof Error
+						? error.message
+						: t("reports.edit.generateFailed"),
 			});
 		}
-	}, [buildInput, dispatch, state.prompt]);
+	}, [buildInput, dispatch, state.prompt, t]);
 
 	const handleSave = useCallback(async () => {
 		if (!result) return;
@@ -163,24 +169,26 @@ function RouteComponent() {
 					},
 				},
 			});
-			toast.success(isNew ? "Report created" : "Report updated");
+			toast.success(
+				isNew ? t("reports.edit.created") : t("reports.edit.updated"),
+			);
 		} catch (error) {
 			toast.error(
-				error instanceof Error ? error.message : "Failed to save report",
+				error instanceof Error ? error.message : t("reports.edit.saveFailed"),
 			);
 		} finally {
 			setSaving(false);
 		}
-	}, [result, isNew]);
+	}, [result, isNew, t]);
 
 	return (
 		<div className="p-6 space-y-6">
 			<div>
 				<h1 className="text-xl font-semibold">
-					{isNew ? "Create Report" : "Edit Report"}
+					{isNew ? t("reports.edit.createTitle") : t("reports.edit.editTitle")}
 				</h1>
 				<p className="text-sm text-zinc-400 mt-1">
-					Describe the report you want to generate
+					{t("reports.edit.subtitle")}
 				</p>
 			</div>
 
@@ -195,7 +203,7 @@ function RouteComponent() {
 				<>
 					<div className="flex gap-2 items-center">
 						<Button onClick={handleSave} disabled={saving}>
-							{saving ? "Saving..." : "Save"}
+							{saving ? t("reports.edit.saving") : t("common.buttons.save")}
 						</Button>
 						<NewReportComponentDialog
 							reportId={result.report.id}

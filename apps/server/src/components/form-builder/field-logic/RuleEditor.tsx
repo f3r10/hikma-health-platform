@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer } from "react";
 
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import type { JsonLogicRule } from "@/models/form-rules";
@@ -70,6 +71,7 @@ export function RuleEditor({
   defaultFieldId,
   onChange,
 }: RuleEditorProps) {
+  const { t } = useAppTranslation();
   const config: EditorConfig = useMemo(
     () => ({ allowAlways, allowMultiple, fields: referenceableFields }),
     [allowAlways, allowMultiple, referenceableFields],
@@ -102,10 +104,10 @@ export function RuleEditor({
     >
       <TabsList>
         <TabsTrigger value="simple" data-testid="rule-mode-simple">
-          Simple
+          {t("formBuilder.logic.simple")}
         </TabsTrigger>
         <TabsTrigger value="advanced" data-testid="rule-mode-advanced">
-          Advanced (JSON)
+          {t("formBuilder.logic.advancedJson")}
         </TabsTrigger>
       </TabsList>
 

@@ -38,7 +38,8 @@ import User from "@/models/user";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 import db from "@/db";
-import { PRAS_PROFILES, prasLabel } from "@/lib/pras/catalog";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { PRAS_PROFILES } from "@/lib/pras/catalog";
 import { applyPrasProfile, permissionChanges } from "@/lib/pras/seed";
 
 const addClinicPermissions = createServerFn({ method: "POST" })
@@ -224,6 +225,7 @@ export const Route = createFileRoute("/app/users/manage-permissions/$")({
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const router = useRouter();
   const { user, userClinicPermissions, clinics, currentUserId } =
     Route.useLoaderData();
@@ -266,11 +268,11 @@ function RouteComponent() {
         ),
       );
 
-      toast.success("Permission updated successfully");
+      toast.success(t("users.permissionsPage.updated"));
       router.invalidate({ sync: true });
     } catch (error) {
       Logger.error({ msg: "Failed to update permission:", error });
-      toast.error("Failed to update permission");
+      toast.error(t("users.permissionsPage.updateFailed"));
     } finally {
       setUpdatingPermission(null);
     }
@@ -317,10 +319,10 @@ function RouteComponent() {
 
       setPermissions((prev) => [...prev, newPermission]);
       setSelectedClinicId("");
-      toast.success("Clinic permissions added successfully");
+      toast.success(t("users.permissionsPage.added"));
     } catch (error) {
       Logger.error({ msg: "Failed to add clinic permissions:", error });
-      toast.error("Failed to add clinic permissions");
+      toast.error(t("users.permissionsPage.addFailed"));
     } finally {
       setIsAddingClinic(false);
     }
@@ -379,23 +381,23 @@ function RouteComponent() {
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold">User Permissions</h1>
+          <h1 className="text-2xl font-bold">{t("users.permissionsPage.title")}</h1>
           <p className="text-muted-foreground">
-            Managing permissions for {user.name}
+            {t("users.permissionsPage.managing", { name: user.name })}
           </p>
         </div>
         <Link to="/app/users">
-          <Button variant="outline">Back to Users</Button>
+          <Button variant="outline">{t("users.permissionsPage.back")}</Button>
         </Link>
       </div>
 
       <div className="space-y-6">
         {/* Add New Clinic Section */}
         <div className="flex items-center gap-4 p-4 border rounded-lg">
-          <span className="font-medium">Add clinic permissions:</span>
+          <span className="font-medium">{t("users.permissionsPage.addLabel")}</span>
           <Select value={selectedClinicId} onValueChange={setSelectedClinicId}>
             <SelectTrigger className="w-64">
-              <SelectValue placeholder="Select a clinic" />
+              <SelectValue placeholder={t("users.permissionsPage.clinicPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               {availableClinics.map((clinic) => (
@@ -409,7 +411,9 @@ function RouteComponent() {
             onClick={handleAddClinic}
             disabled={!selectedClinicId || isAddingClinic}
           >
-            {isAddingClinic ? "Adding..." : "Add Clinic"}
+            {isAddingClinic
+              ? t("users.permissionsPage.adding")
+              : t("users.permissionsPage.addClinic")}
           </Button>
         </div>
 
@@ -459,21 +463,39 @@ function RouteComponent() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Clinic Name</TableHead>
-                <TableHead className="text-center">Register Patients</TableHead>
-                <TableHead className="text-center">View History</TableHead>
-                <TableHead className="text-center">Edit Records</TableHead>
-                <TableHead className="text-center">Delete Records</TableHead>
-                <TableHead className="text-center">Clinic Admin</TableHead>
+                <TableHead>{t("users.permissionsPage.columns.clinic")}</TableHead>
                 <TableHead className="text-center">
-                  Edit Provider Event
+                  {t("users.permissionsPage.columns.registerPatients")}
                 </TableHead>
-                <TableHead className="text-center">Download Reports</TableHead>
-                <TableHead className="text-center">Prescribe Meds</TableHead>
-                <TableHead className="text-center">Dispense Meds</TableHead>
-                <TableHead className="text-center">Delete Visits</TableHead>
                 <TableHead className="text-center">
-                  Delete Patient Records
+                  {t("users.permissionsPage.columns.viewHistory")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.editRecords")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.deleteRecords")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.clinicAdmin")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.editProviderEvent")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.downloadReports")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.prescribeMeds")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.dispenseMeds")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.deleteVisits")}
+                </TableHead>
+                <TableHead className="text-center">
+                  {t("users.permissionsPage.columns.deletePatientRecords")}
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -481,7 +503,7 @@ function RouteComponent() {
               {permissions.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={12} className="text-center py-8">
-                    No clinic permissions assigned
+                    {t("users.permissionsPage.empty")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -493,7 +515,7 @@ function RouteComponent() {
                   return (
                     <TableRow key={permission.clinic_id}>
                       <TableCell className="font-medium">
-                        {clinic?.name || "Unknown Clinic"}
+                        {clinic?.name || t("users.permissionsPage.unknownClinic")}
                       </TableCell>
                       <TableCell className="text-center">
                         <Checkbox

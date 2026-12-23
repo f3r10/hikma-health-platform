@@ -52,8 +52,10 @@ const PUBLIC_ALLOWLIST: Record<string, string> = {
     "Public education library, non-PHI, handler filters to published+public",
   "routes/education/$id.tsx::getPublicContentById":
     "Public education article, non-PHI, handler filters to published+public",
-  "routes/index.tsx::checkToken":
-    "Pre-login probe deciding whether to redirect to /app; returns a boolean only",
+  "components/auth/web-session.ts::checkWebSession":
+    "Pre-login probe deciding whether to redirect to /app or /setup; returns booleans only",
+  "i18n/request-language.ts::getRequestLanguage":
+    "Reads the hh_lang cookie and returns es or en. No patient data.",
   "lib/server-functions/setup.ts::getSetupStatusFn":
     "Pre-setup probe deciding whether /setup exists; returns a boolean only",
   "lib/server-functions/setup.ts::checkSetupTokenFn":

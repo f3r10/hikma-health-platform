@@ -31,7 +31,7 @@ Now unified into a single, modern full-stack application built with **TypeScript
 Migration is straightforward and takes just a few minutes:
 
 1. **Deploy the new version**
-   - If you previously deployed to Render (as recommended), simply click the "Deploy to Render" button above
+   - If you previously deployed to Render, use the optional Deploy to Render button in the root README ($25/month web plan)
    - Render will automatically copy over your existing database configuration
    - The new deployment will use your existing PostgreSQL database
    - Your mobile app users will need to signout and re-scan the QR code
