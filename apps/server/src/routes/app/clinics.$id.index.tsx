@@ -14,7 +14,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   createDepartment,
+  deleteDepartment,
   getClinicById,
   seedPrasDepartmentsForClinic,
   toggleDepartmentCapability,
@@ -263,6 +272,11 @@ function RouteComponent() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSeedingDepartments, setIsSeedingDepartments] = useState(false);
+  const [departmentToRemove, setDepartmentToRemove] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isRemovingDepartment, setIsRemovingDepartment] = useState(false);
 
   const formatClinicTimestamp = (date: Date | string | null | undefined) => {
     if (!date) return t("clinics.detail.notAvailable");
@@ -329,9 +343,39 @@ function RouteComponent() {
       }
     } catch (error) {
       Logger.error({ msg: "Failed to create department:", error });
-      alert(t("clinics.detail.createFailed"));
+      const code = error instanceof Error ? error.message : "";
+      alert(
+        code === "code_taken"
+          ? t("clinics.detail.codeTaken")
+          : t("clinics.detail.createFailed"),
+      );
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleRemoveDepartment = async () => {
+    if (!departmentToRemove) return;
+    setIsRemovingDepartment(true);
+    const toastId = toast.loading(t("clinics.detail.removing"));
+    try {
+      await deleteDepartment({
+        data: {
+          clinicId: clinic.id,
+          departmentId: departmentToRemove.id,
+        },
+      });
+      toast.success(
+        t("clinics.detail.removed", { name: departmentToRemove.name }),
+        { id: toastId },
+      );
+      setDepartmentToRemove(null);
+      route.invalidate({ sync: true });
+    } catch (error) {
+      Logger.error({ msg: "Failed to remove department:", error });
+      toast.error(t("clinics.detail.removeFailed"), { id: toastId });
+    } finally {
+      setIsRemovingDepartment(false);
     }
   };
 
@@ -567,17 +611,32 @@ function RouteComponent() {
                         />
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      {department.can_dispense_medications && (
-                        <Badge variant="secondary" className="text-xs">
-                          {t("clinics.detail.dispenseMedications")}
-                        </Badge>
-                      )}
-                      {department.can_perform_labs && (
-                        <Badge variant="secondary" className="text-xs">
-                          {t("clinics.detail.doLabTests")}
-                        </Badge>
-                      )}
+                    <div className="flex flex-col items-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setDepartmentToRemove({
+                            id: department.id,
+                            name: department.name,
+                          })
+                        }
+                      >
+                        {t("clinics.detail.remove")}
+                      </Button>
+                      <div className="flex gap-2">
+                        {department.can_dispense_medications && (
+                          <Badge variant="secondary" className="text-xs">
+                            {t("clinics.detail.dispenseMedications")}
+                          </Badge>
+                        )}
+                        {department.can_perform_labs && (
+                          <Badge variant="secondary" className="text-xs">
+                            {t("clinics.detail.doLabTests")}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -644,6 +703,44 @@ function RouteComponent() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog
+        open={departmentToRemove !== null}
+        onOpenChange={(open) => {
+          if (!open && !isRemovingDepartment) setDepartmentToRemove(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("clinics.detail.removeConfirmTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("clinics.detail.removeConfirm", {
+                name: departmentToRemove?.name ?? "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isRemovingDepartment}
+              onClick={() => setDepartmentToRemove(null)}
+            >
+              {t("common.buttons.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isRemovingDepartment}
+              onClick={handleRemoveDepartment}
+            >
+              {isRemovingDepartment
+                ? t("clinics.detail.removing")
+                : t("clinics.detail.remove")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Action buttons */}
       <Card>
