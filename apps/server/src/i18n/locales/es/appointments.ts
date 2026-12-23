@@ -28,7 +28,7 @@ export const catalog = {
       givenName: "Nombre",
       lastName: "Apellido",
       age: "Edad",
-      clinic: "Clínica",
+      clinic: "Brigada",
       provider: "Profesional",
       departments: "Departamentos",
       duration: "Duración (min)",
@@ -45,7 +45,7 @@ export const catalog = {
     patient: "Paciente",
     patientDescription: "Seleccione el paciente de la cita",
     provider: "Profesional",
-    clinic: "Clínica",
+    clinic: "Brigada",
     departments: "Departamentos",
     departmentsPlaceholder: "Seleccione departamentos...",
     departmentsDescription:

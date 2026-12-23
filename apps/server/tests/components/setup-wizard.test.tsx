@@ -42,7 +42,7 @@ const unlock = async () => {
 
 const fillOrganization = async () => {
   type(/organization name/i, " Northern Health ");
-  type(/clinic name/i, "North Wing");
+  type(/brigade name/i, "North Wing");
   submit();
   await screen.findByLabelText(/your name/i);
 };
@@ -145,7 +145,7 @@ describe("SetupWizard", () => {
     submit();
 
     await screen.findByText(/rejected by server/i);
-    expect(screen.getByLabelText(/clinic name/i)).toBeTruthy();
+    expect(screen.getByLabelText(/brigade name/i)).toBeTruthy();
   });
 
   it("returns to the token step when the token stopped working", async () => {

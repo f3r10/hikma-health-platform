@@ -28,7 +28,7 @@ export const catalog = {
       givenName: "Given Name",
       lastName: "Last Name",
       age: "Age",
-      clinic: "Clinic",
+      clinic: "Brigade",
       provider: "Provider",
       departments: "Departments",
       duration: "Duration (min)",
@@ -45,7 +45,7 @@ export const catalog = {
     patient: "Patient",
     patientDescription: "Select the patient for the appointment",
     provider: "Provider",
-    clinic: "Clinic",
+    clinic: "Brigade",
     departments: "Departments",
     departmentsPlaceholder: "Select departments...",
     departmentsDescription:
