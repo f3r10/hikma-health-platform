@@ -2,6 +2,8 @@ export const catalog = {
   dashboard: "Panel",
   stationHub: "Estaciones",
   stationTriage: "Enfermería / Triaje",
+  stationPharmacy: "Farmacia",
+  stationSpecialty: "Especialidad",
   patients: "Pacientes",
   patientsList: "Lista de pacientes",
   registerPatient: "Registrar paciente",

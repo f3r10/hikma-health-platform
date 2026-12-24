@@ -77,6 +77,7 @@ export const catalog = {
     backToHub: "Volver a estaciones",
     waitingTitle: "En espera",
     attendedTitle: "Atendidos",
+    attendedCount: "{{count}} atendidos hoy",
     emptyWaiting: "No hay pacientes en espera para esta especialidad hoy.",
     emptyAttended: "No hay pacientes atendidos en esta especialidad hoy.",
     openChart: "Abrir historia",

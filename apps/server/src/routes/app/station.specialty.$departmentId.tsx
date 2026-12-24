@@ -14,7 +14,7 @@ import {
   getStationSpecialtyQueue,
 } from "@/lib/server-functions/station";
 import type { StationQueueItem } from "@/lib/station-flow";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -55,7 +55,7 @@ function StationSpecialtyPage() {
     Route.useLoaderData();
   const { departmentId } = Route.useParams();
   const navigate = Route.useNavigate();
-  const router = Route.useRouter();
+  const router = useRouter();
   const [completingId, setCompletingId] = useState<string | null>(null);
   const clinicSearch = clinicId ? { clinicId } : {};
 
@@ -162,7 +162,9 @@ function StationSpecialtyPage() {
               <CardDescription>
                 {attended.length === 0
                   ? t("station.specialty.emptyAttended")
-                  : t("station.hub.waiting", { count: attended.length })}
+                  : t("station.specialty.attendedCount", {
+                      count: attended.length,
+                    })}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3">
