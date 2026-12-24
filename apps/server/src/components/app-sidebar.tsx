@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   LayoutDashboard,
+  Activity,
   Users,
   UserPlus,
   Building2,
@@ -66,6 +67,22 @@ export const navData = {
       icon: LayoutDashboard,
       isActive: true,
       items: [],
+    },
+    {
+      titleKey: "nav.stationHub",
+      url: "/app/station",
+      icon: Activity,
+      isActive: true,
+      items: [
+        {
+          titleKey: "nav.stationHub",
+          url: "/app/station",
+        },
+        {
+          titleKey: "nav.stationTriage",
+          url: "/app/station/triage",
+        },
+      ],
     },
     {
       titleKey: "nav.patients",

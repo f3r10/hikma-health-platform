@@ -215,6 +215,18 @@ function getBreadcrumbs(path: string, items: typeof navData.navMain) {
           name: "",
           url: subItem.url,
         });
+      } else if (mainSection === "station" && pathParts[1] === "pharmacy") {
+        breadcrumbs.push({
+          nameKey: "nav.stationPharmacy",
+          name: "",
+          url: fullSubPath,
+        });
+      } else if (mainSection === "station" && pathParts[1] === "specialty") {
+        breadcrumbs.push({
+          nameKey: "nav.stationSpecialty",
+          name: "",
+          url: fullSubPath,
+        });
       } else {
         // If no exact match found, just add the subpath as is
         breadcrumbs.push({
