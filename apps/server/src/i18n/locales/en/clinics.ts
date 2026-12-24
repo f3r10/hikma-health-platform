@@ -79,7 +79,23 @@ export const catalog = {
     toggleFailed: "Failed to toggle capability",
     nameRequired: "Department name is required",
     createFailed: "Failed to create department. Please try again.",
+    codeTaken: "A department with this code already exists.",
     addDepartment: "Add Department",
+    remove: "Remove",
+    removing: "Removing...",
+    removeConfirmTitle: "Remove this department?",
+    removeConfirm:
+      "Remove {{name}} from this brigade? Past appointments keep it. You can add it again later.",
+    removed: "Removed {{name}}",
+    removeFailed: "Failed to remove the department",
+    pras: {
+      add: "Add PRAS areas",
+      adding: "Adding PRAS areas...",
+      ready:
+        "PRAS areas ready ({{created}} created, {{updated}} updated, {{restored}} restored)",
+      failed: "Failed to add PRAS areas",
+      help: "Adds Nursing / triage, Medical care, Nutrition, Psychology, Dentistry and Pharmacy for this brigade. Running it again updates those areas in place, restores any that were removed, and leaves other departments alone.",
+    },
     actions: "Actions",
     actionsDescription: "Manage this brigade",
     viewPatients: "View Patients",

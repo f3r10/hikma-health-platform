@@ -94,6 +94,33 @@ export const catalog = {
     updateFailed: "Failed to update permission",
     added: "Brigade permissions added successfully",
     addFailed: "Failed to add brigade permissions",
+    pras: {
+      label: "Apply PRAS profile:",
+      clinicAria: "Brigade for PRAS profile",
+      profileAria: "PRAS profile",
+      profilePlaceholder: "Select a profile",
+      applying: "Applying...",
+      apply: "Apply profile",
+      applied: "Applied {{name}}",
+      applyFailed: "Failed to apply PRAS profile",
+      hint: "Replaces every permission flag at that brigade. Inventory stays with brigade admins. Safe to apply again.",
+      profiles: {
+        enfermeria: {
+          name: "Nursing",
+          description:
+            "Register patients and record vitals or triage. Cannot prescribe or dispense.",
+        },
+        medico: {
+          name: "Physician",
+          description:
+            "Read patients and write consultations, diagnoses and prescriptions.",
+        },
+        farmacia: {
+          name: "Pharmacy",
+          description: "View prescriptions and dispense. Does not manage inventory.",
+        },
+      },
+    },
     columns: {
       clinic: "Brigade Name",
       registerPatients: "Register Patients",

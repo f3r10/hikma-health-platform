@@ -79,7 +79,23 @@ export const catalog = {
     toggleFailed: "No se pudo cambiar la capacidad",
     nameRequired: "El nombre del departamento es obligatorio",
     createFailed: "No se pudo crear el departamento. Intente de nuevo.",
+    codeTaken: "Ya existe un departamento con ese código.",
     addDepartment: "Agregar departamento",
+    remove: "Quitar",
+    removing: "Quitando...",
+    removeConfirmTitle: "¿Quitar este departamento?",
+    removeConfirm:
+      "¿Quitar {{name}} de esta brigada? Las citas anteriores lo conservan. Puede volver a agregarlo después.",
+    removed: "Se quitó {{name}}",
+    removeFailed: "No se pudo quitar el departamento",
+    pras: {
+      add: "Agregar áreas PRAS",
+      adding: "Agregando áreas PRAS...",
+      ready:
+        "Áreas PRAS listas ({{created}} creadas, {{updated}} actualizadas, {{restored}} restauradas)",
+      failed: "No se pudieron agregar las áreas PRAS",
+      help: "Agrega Enfermería / triaje, Atención médica, Nutrición, Psicología, Odontología y Farmacia para esta brigada. Si se ejecuta de nuevo, actualiza esas áreas en su lugar, restaura las que se hayan quitado y no modifica los demás departamentos.",
+    },
     actions: "Acciones",
     actionsDescription: "Administre esta brigada",
     viewPatients: "Ver pacientes",
