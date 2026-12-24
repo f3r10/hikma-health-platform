@@ -8,6 +8,7 @@ import { catalog as enShell } from "./locales/en/shell";
 import { catalog as enPatientsUi } from "./locales/en/patientsUi";
 import { catalog as enPatients } from "./locales/en/patients";
 import { catalog as enAppointments } from "./locales/en/appointments";
+import { catalog as enStation } from "./locales/en/station";
 import { catalog as enClinics } from "./locales/en/clinics";
 import { catalog as enUsers } from "./locales/en/users";
 import { catalog as enSettings } from "./locales/en/settings";
@@ -28,6 +29,7 @@ import { catalog as esShell } from "./locales/es/shell";
 import { catalog as esPatientsUi } from "./locales/es/patientsUi";
 import { catalog as esPatients } from "./locales/es/patients";
 import { catalog as esAppointments } from "./locales/es/appointments";
+import { catalog as esStation } from "./locales/es/station";
 import { catalog as esClinics } from "./locales/es/clinics";
 import { catalog as esUsers } from "./locales/es/users";
 import { catalog as esSettings } from "./locales/es/settings";
@@ -50,6 +52,7 @@ export const en = {
   patientsUi: enPatientsUi,
   patients: enPatients,
   appointments: enAppointments,
+  station: enStation,
   clinics: enClinics,
   users: enUsers,
   settings: enSettings,
@@ -73,6 +76,7 @@ export const es = {
   patientsUi: esPatientsUi satisfies DeepString<typeof enPatientsUi>,
   patients: esPatients satisfies DeepString<typeof enPatients>,
   appointments: esAppointments satisfies DeepString<typeof enAppointments>,
+  station: esStation satisfies DeepString<typeof enStation>,
   clinics: esClinics satisfies DeepString<typeof enClinics>,
   users: esUsers satisfies DeepString<typeof enUsers>,
   settings: esSettings satisfies DeepString<typeof enSettings>,
