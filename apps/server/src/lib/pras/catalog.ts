@@ -116,8 +116,8 @@ export const PRAS_DEPARTMENTS: readonly PrasDepartment[] = [
     code: "FAR",
     name: { en: "Pharmacy", es: "Farmacia" },
     description: {
-      en: "Dispensing. Inventory management is a separate clinic-admin grant.",
-      es: "Dispensación. El inventario sigue siendo un permiso de administración de la clínica.",
+      en: "Dispensing. Inventory management is a separate brigade-admin grant.",
+      es: "Dispensación. El inventario sigue siendo un permiso de administración de la brigada.",
     },
     can_dispense_medications: true,
     can_perform_labs: false,
