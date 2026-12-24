@@ -1,12 +1,12 @@
 export const catalog = {
-  clinicUsers: "Clinic Users",
-  clinicUsersDescription: "Users in your clinic's account",
+  clinicUsers: "Brigade Users",
+  clinicUsersDescription: "Users in your brigade's account",
   totalPatients: "Total Patients",
-  totalPatientsDescription: "All patients registered to your clinic",
+  totalPatientsDescription: "All patients registered to your brigade",
   totalVisits: "Total Visits",
-  totalVisitsDescription: "Visits across your clinic",
+  totalVisitsDescription: "Visits across your brigade",
   totalForms: "Total Forms",
-  totalFormsDescription: "Forms created in your clinic",
+  totalFormsDescription: "Forms created in your brigade",
   recentActivity: "Recent Activity",
   activityPlaceholder: "Activity chart will go here",
 };

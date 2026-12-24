@@ -1,5 +1,5 @@
 export const catalog = {
-  unnamedClinic: "Unnamed Clinic",
+  unnamedClinic: "Unnamed Brigade",
   controlled: "Controlled",
   refrigerate: "Refrigerate",
   active: "Active",
@@ -43,9 +43,9 @@ export const catalog = {
     placeholder: "Search for a drug",
   },
   clinic: {
-    title: "Clinic Inventory",
+    title: "Brigade Inventory",
     searchPlaceholder: "Search for drug by name ...",
-    clinicPlaceholder: "Select a clinic to view inventory",
+    clinicPlaceholder: "Select a brigade to view inventory",
     sortLabel: "Sort inventory by",
     sort: {
       brand_name: "Brand name (A–Z)",
@@ -58,10 +58,10 @@ export const catalog = {
     clearShelves: "Clear Shelves",
     addItem: "Add New Item",
     counting: "Counting medicines...",
-    countOne: "{{count}} medicine in this clinic",
-    countOther: "{{count}} medicines in this clinic",
-    countMatchOne: "{{count}} medicine in this clinic matching your search",
-    countMatchOther: "{{count}} medicines in this clinic matching your search",
+    countOne: "{{count}} medicine in this brigade",
+    countOther: "{{count}} medicines in this brigade",
+    countMatchOne: "{{count}} medicine in this brigade matching your search",
+    countMatchOther: "{{count}} medicines in this brigade matching your search",
     columns: {
       name: "Drug Name",
       form: "Form",
@@ -76,13 +76,13 @@ export const catalog = {
     outOfStock: "Out of Stock",
     inStock: "In Stock",
     removing: "Removing...",
-    removeFromClinic: "Remove from Clinic",
-    empty: "No inventory items found for this clinic",
-    selectClinic: "Please select a clinic to view its inventory",
+    removeFromClinic: "Remove from Brigade",
+    empty: "No inventory items found for this brigade",
+    selectClinic: "Please select a brigade to view its inventory",
     loadFailed: "Failed to load inventory",
-    waitForLoad: "Wait for the clinic's inventory to finish loading.",
-    removeFailed: "Failed to remove drug from clinic",
-    clearFailed: "Failed to clear the clinic's inventory",
+    waitForLoad: "Wait for the brigade's inventory to finish loading.",
+    removeFailed: "Failed to remove drug from brigade",
+    clearFailed: "Failed to clear the brigade's inventory",
     stockCountSoon: "Stock count functionality coming soon",
     medicineOne: "{{count}} medicine",
     medicineOther: "{{count}} medicines",
@@ -90,17 +90,17 @@ export const catalog = {
     allOne: "all {{count}} medicine",
     allOther: "all {{count}} medicines",
     filterWarning:
-      "\n\nYour search filter does NOT narrow this. Every medicine in the clinic goes, not just the ones listed.",
+      "\n\nYour search filter does NOT narrow this. Every medicine in the brigade goes, not just the ones listed.",
     clearPrompt:
-      "Clear the shelves at {{clinic}}? This removes {{scope}} from that clinic and destroys the free stock of each.{{filterWarning}}\n\n" +
+      "Clear the shelves at {{clinic}}? This removes {{scope}} from that brigade and destroys the free stock of each.{{filterWarning}}\n\n" +
       "Units reserved for prescriptions already in flight stay put, so those medicines remain on the shelves.\n\n" +
-      "Drugs stay in the drug catalogue, stock at other clinics is untouched, and medications already prescribed or dispensed are not affected.\n\n" +
+      "Drugs stay in the drug catalogue, stock at other brigades is untouched, and medications already prescribed or dispensed are not affected.\n\n" +
       "It cannot be undone.",
     removeReserved:
       " {{count}} reserved units stay put for prescriptions already in flight.",
     removePrompt:
-      "Remove {{name}} from {{clinic}}? This destroys {{free}} units and takes the product off that clinic's shelves.{{reserved}}\n\n" +
-      "The drug stays in the drug catalogue, its stock at other clinics is untouched, and medications already prescribed or dispensed are not affected.\n\n" +
+      "Remove {{name}} from {{clinic}}? This destroys {{free}} units and takes the product off that brigade's shelves.{{reserved}}\n\n" +
+      "The drug stays in the drug catalogue, its stock at other brigades is untouched, and medications already prescribed or dispensed are not affected.\n\n" +
       "It cannot be undone.",
     removedKept:
       "{{name}} removed from {{clinic}}. {{destroyed}} units destroyed, {{retained}} reserved units kept for prescriptions in flight.",
@@ -197,7 +197,7 @@ export const catalog = {
   batch: {
     title: "Add Inventory via Batch",
     intro:
-      "Add new products to your clinic's inventory by creating batches. Each batch represents a shipment or purchase of drugs.",
+      "Add new products to your brigade's inventory by creating batches. Each batch represents a shipment or purchase of drugs.",
     drugInfo: "Drug Information",
     addingFor: "Adding batches for this drug",
     selectToAdd: "Select a drug from the catalogue to add batches",
@@ -212,9 +212,9 @@ export const catalog = {
     requiresRefrigeration: "Requires Refrigeration",
     createTitle: "Create New Batch",
     createDescription: "Add a new batch to create inventory for this drug",
-    clinic: "Clinic *",
-    clinicLabel: "Clinic",
-    clinicPlaceholder: "Select a clinic",
+    clinic: "Brigade *",
+    clinicLabel: "Brigade",
+    clinicPlaceholder: "Select a brigade",
     batchNumber: "Batch Number *",
     batchNumberPlaceholder: "Enter batch number",
     newBatch: "New Batch: {{name}}",
@@ -225,7 +225,7 @@ export const catalog = {
     pickDateOptional: "Pick a date (optional)",
     quantityReceived: "Quantity Received *",
     quantityPlaceholder: "Number of units in this batch",
-    quantityDescription: "This quantity will be added to the clinic's inventory",
+    quantityDescription: "This quantity will be added to the brigade's inventory",
     supplier: "Supplier Name",
     supplierPlaceholder: "Enter supplier name",
     supplierColumn: "Supplier",
@@ -245,25 +245,25 @@ export const catalog = {
     available: "Available",
     depleted: "Depleted",
     expired: "Expired",
-    removeTitle: "Remove From Clinic",
+    removeTitle: "Remove From Brigade",
     removeDescription:
-      "Destroy a single clinic's stock of {{drug}} and take the product off that clinic's shelves.",
-    thisClinic: "this clinic",
+      "Destroy a single brigade's stock of {{drug}} and take the product off that brigade's shelves.",
+    thisClinic: "this brigade",
     noStock: "No stock of {{drug}} is recorded at {{clinic}}.",
     stock: "{{units}} units across {{batches}} batches at {{clinic}}.",
     stockReserved:
       "{{units}} units across {{batches}} batches at {{clinic}}, {{reserved}} of them reserved.",
-    removeFromClinic: "Remove from clinic",
+    removeFromClinic: "Remove from brigade",
     removing: "Removing...",
     dialogTitle: "Remove {{drug}} from {{clinic}}?",
     dialogBody:
-      "This destroys the {{units}} units held at {{clinic}} and takes the product off that clinic's shelves. It cannot be undone.",
+      "This destroys the {{units}} units held at {{clinic}} and takes the product off that brigade's shelves. It cannot be undone.",
     dialogReserved:
       "{{count}} units reserved for prescriptions already in flight are kept and stay dispensable.",
     dialogUnaffected:
-      "Medications already prescribed or dispensed are not affected. The drug stays in the drug catalogue and its stock at other clinics is untouched.",
+      "Medications already prescribed or dispensed are not affected. The drug stays in the drug catalogue and its stock at other brigades is untouched.",
     selectDrugFirst: "Please select a drug first",
-    selectClinic: "Please select a clinic",
+    selectClinic: "Please select a brigade",
     created:
       "Batch created successfully. {{quantity}} units of {{drug}} added to inventory.",
     createFailed: "Failed to create batch",
