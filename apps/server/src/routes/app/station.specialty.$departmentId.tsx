@@ -470,6 +470,7 @@ function QueueCard({
                 </Button>
               ) : null}
               <Select
+                value={item.providerId ?? UNASSIGNED_VALUE}
                 disabled={reassigningId === item.appointmentId || !clinicId}
                 onValueChange={(value) =>
                   onReassign(
