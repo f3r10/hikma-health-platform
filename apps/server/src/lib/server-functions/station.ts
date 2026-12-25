@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { adminMiddleware } from "@/middleware/auth";
+import { clinicalMiddleware } from "@/middleware/auth";
 import Clinic from "@/models/clinic";
 import {
   completeSpecialtyAppointment,
@@ -28,7 +28,7 @@ export const getStationBootstrap = createServerFn({ method: "GET" })
   .validator(
     (data: { clinicId?: string | null; userClinicId?: string | null }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const clinics = await loadClinics();
     const clinicId = resolveActiveClinicId(
@@ -51,7 +51,7 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
       patientId?: string | null;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data, context }) => {
     const clinics = await loadClinics();
     const clinicId = resolveActiveClinicId(
@@ -120,7 +120,7 @@ export const registerStationPatient = createServerFn({ method: "POST" })
       phone?: string | null;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data, context }) => {
     if (!context.userId) {
       throw new Error("Unauthorized");
@@ -140,7 +140,7 @@ export const saveStationVitals = createServerFn({ method: "POST" })
       vitals: StationVitalsInput;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data, context }) => {
     if (!context.userId) {
       throw new Error("Unauthorized");
@@ -161,7 +161,7 @@ export const sendStationPatientToSpecialties = createServerFn({ method: "POST" }
       visitId?: string | null;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data, context }) => {
     if (!context.userId) {
       throw new Error("Unauthorized");
@@ -181,7 +181,7 @@ export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
       departmentId: string;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const clinics = await loadClinics();
     const clinicId = resolveActiveClinicId(
@@ -210,7 +210,7 @@ export const completeStationSpecialty = createServerFn({ method: "POST" })
       departmentId: string;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data, context }) => {
     if (!context.userId) {
       throw new Error("Unauthorized");
@@ -225,7 +225,7 @@ export const getStationPharmacyQueue = createServerFn({ method: "GET" })
   .validator(
     (data: { clinicId?: string | null; userClinicId?: string | null }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const clinics = await loadClinics();
     const clinicId = resolveActiveClinicId(

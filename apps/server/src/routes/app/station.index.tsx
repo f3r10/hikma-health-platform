@@ -13,8 +13,10 @@ import { getStationBootstrap } from "@/lib/server-functions/station";
 import type { StationCard } from "@/lib/station-flow";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity, Pill, Stethoscope } from "lucide-react";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/station/")({
+  beforeLoad: requireClinicalRoute,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId:
       typeof search.clinicId === "string" && search.clinicId.length > 0

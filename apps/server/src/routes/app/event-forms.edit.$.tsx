@@ -46,6 +46,7 @@ import { adminMiddleware, superAdminMiddleware } from "@/middleware/auth";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 import { registrationContentLanguage } from "@/i18n/registration-language";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const getFormById = createServerFn({ method: "GET" })
   .validator((data: { id: string }) => data)
@@ -110,6 +111,7 @@ const saveForm = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/event-forms/edit/$")({
+  beforeLoad: requireAdminRoute,
   // ssr: false,
   component: RouteComponent,
   loader: async ({ params }) => {

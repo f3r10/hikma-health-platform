@@ -43,7 +43,8 @@ import {
   type PrescriptionItemValues,
 } from "@/components/prescription-form";
 import { Logger } from "@hikmahealth/js-utils";
-import { adminMiddleware } from "@/middleware/auth";
+import { clinicalMiddleware } from "@/middleware/auth";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
 const savePrescription = createServerFn({ method: "POST" })
   .validator(
@@ -55,7 +56,7 @@ const savePrescription = createServerFn({ method: "POST" })
       currentClinicId: string;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const { prescription, items, id, currentUserName, currentClinicId } = data;
 
@@ -72,7 +73,7 @@ const savePrescription = createServerFn({ method: "POST" })
 
 const getPrescriptionById = createServerFn({ method: "POST" })
   .validator((data: { id: string }) => data)
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const { id } = data;
     const res = await db
@@ -86,6 +87,7 @@ const getPrescriptionById = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/prescriptions/edit/$")({
+  beforeLoad: requireClinicalRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const prescriptionId = params["_splat"];

@@ -32,6 +32,7 @@ import {
 } from "@/action/register.reporter";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const saveConfiguration = createServerFn({ method: "POST" })
   .validator(
@@ -161,6 +162,7 @@ const upsertServerVariable = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/settings/configurations/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const [

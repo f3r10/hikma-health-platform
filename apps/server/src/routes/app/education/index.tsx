@@ -24,6 +24,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { sql } from "kysely";
 import type EducationContent from "@/models/education-content";
 import { adminMiddleware } from "@/middleware/auth";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 type ContentRow = EducationContent.Serialized;
 
@@ -53,6 +54,7 @@ const deleteEducationContent = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/education/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const content = await getEducationContent();

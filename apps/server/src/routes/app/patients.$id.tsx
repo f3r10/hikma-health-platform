@@ -38,12 +38,22 @@ import type PatientVital from "@/models/patient-vital";
 import type Prescription from "@/models/prescription";
 import type User from "@/models/user";
 import { Logger } from "@hikmahealth/js-utils";
-import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  getRouteApi,
+  redirect,
+  useRouter,
+} from "@tanstack/react-router";
 import { Calendar, LucideUser, MapPin, Phone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
+import { isAdminWebRole } from "@/lib/auth/web-access";
+
+const appRoute = getRouteApi("/app");
 
 export const Route = createFileRoute("/app/patients/$id")({
+  beforeLoad: requireClinicalRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const patientId = params["id"];
@@ -203,6 +213,8 @@ function RouteComponent() {
   const router = useRouter();
   const patientId = params.id;
   const isEditing = !!patientId && patientId !== "new";
+  const { currentUser } = appRoute.useLoaderData();
+  const canAdminPatients = isAdminWebRole(currentUser?.role);
   // Optional-chained: the `!patient` guard is further down, after the hooks, so
   // this runs even when the patient failed to load.
   const patientDateOfBirth = parseCivilDate(patient?.date_of_birth);
@@ -742,6 +754,7 @@ function RouteComponent() {
       </Tabs>
 
       {/* Danger Section */}
+      {canAdminPatients && (
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -763,6 +776,7 @@ function RouteComponent() {
           </Button>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

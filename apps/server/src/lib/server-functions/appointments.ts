@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import Appointment from "@/models/appointment";
 import type User from "@/models/user";
-import { adminMiddleware } from "@/middleware/auth";
+import { adminMiddleware, clinicalMiddleware } from "@/middleware/auth";
 
 export const getAllAppointments = createServerFn({ method: "GET" })
   .middleware([adminMiddleware])
@@ -22,7 +22,7 @@ export const getAppointmentById = createServerFn({ method: "GET" })
 /** A patient's appointments, earliest first. */
 export const getAppointmentsByPatientId = createServerFn({ method: "GET" })
   .validator((data: { patientId: string }) => data)
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,

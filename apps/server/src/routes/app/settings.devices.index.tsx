@@ -29,6 +29,7 @@ import { Logger } from "@hikmahealth/js-utils";
 import { ConnectMobileAppCard } from "@/components/connect-mobile-app-card";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 // SERVER FUNCTIONS
 
@@ -101,6 +102,7 @@ const resetPinAttempts = createServerFn({ method: "POST" })
 // ROUTE
 
 export const Route = createFileRoute("/app/settings/devices/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const isSuperAdmin = await currentUserHasRole({

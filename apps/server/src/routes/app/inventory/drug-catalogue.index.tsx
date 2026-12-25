@@ -32,10 +32,12 @@ import {
 import { currentUserHasRole } from "@/lib/server-functions/users";
 import { Logger } from "@hikmahealth/js-utils";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const ITEMS_PER_PAGE = 100;
 
 export const Route = createFileRoute("/app/inventory/drug-catalogue/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const [drugs, stats, isSuperAdmin] = await Promise.all([

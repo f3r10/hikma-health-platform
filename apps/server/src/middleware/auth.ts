@@ -1,6 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { deleteCookie } from "@tanstack/react-start/server";
 import { getCookieToken } from "@/lib/auth/request";
+import { requireSessionRole } from "@/lib/auth/session-role";
 import Token from "@/models/token";
 import { Option, pipe } from "effect";
 import User from "@/models/user";
@@ -39,8 +40,8 @@ export const superAdminMiddleware = createMiddleware({
 
 /**
  * Middleware that rejects requests from users who are not admin or super_admin.
- * The default gate for server functions — the web app is an administrative
- * surface; providers and registrars use mobile.
+ * Admin configuration, user management, and destructive tools stay behind this
+ * gate even after providers can sign into the web app.
  *
  * Throws rather than passing a flag downstream, so an endpoint that forgets to
  * check its context still fails closed.
@@ -48,34 +49,27 @@ export const superAdminMiddleware = createMiddleware({
 export const adminMiddleware = createMiddleware({
   type: "function",
 }).server(async ({ next }) => {
-  const token = getCookieToken();
-  if (!token) {
-    throw new Error("Unauthorized: no session token");
-  }
+  const context = await requireSessionRole(
+    [User.ROLES.ADMIN, User.ROLES.SUPER_ADMIN],
+    "Unauthorized: admin role required",
+  );
 
-  const caller = await Token.getUser(token);
+  return next({ context });
+});
 
-  if (Option.isNone(caller)) {
-    deleteCookie("token");
-  }
+/**
+ * Middleware for clinical station workflows. Allows provider, admin, and
+ * super_admin. Registrars and anonymous callers fail closed.
+ */
+export const clinicalMiddleware = createMiddleware({
+  type: "function",
+}).server(async ({ next }) => {
+  const context = await requireSessionRole(
+    [User.ROLES.PROVIDER, User.ROLES.ADMIN, User.ROLES.SUPER_ADMIN],
+    "Unauthorized: clinical role required",
+  );
 
-  const role = Option.map(caller, (c) => c.role);
-
-  // None is checked explicitly so an absent role can't pass by comparing
-  // undefined against the allowed values.
-  if (
-    Option.isNone(role) ||
-    (role.value !== User.ROLES.ADMIN && role.value !== User.ROLES.SUPER_ADMIN)
-  ) {
-    throw new Error("Unauthorized: admin role required");
-  }
-
-  return next({
-    context: {
-      userId: Option.getOrNull(Option.map(caller, (c) => c.id)),
-      role: role.value,
-    },
-  });
+  return next({ context });
 });
 
 export const authMiddleware = createMiddleware({ type: "function" })

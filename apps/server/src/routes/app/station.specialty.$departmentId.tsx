@@ -17,8 +17,10 @@ import type { StationQueueItem } from "@/lib/station-flow";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/station/specialty/$departmentId")({
+  beforeLoad: requireClinicalRoute,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId:
       typeof search.clinicId === "string" && search.clinicId.length > 0

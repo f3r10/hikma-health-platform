@@ -101,6 +101,8 @@ import { Logger } from "@hikmahealth/js-utils";
 import { forEach } from "ramda";
 import { useEffect } from "react";
 import { useImmerReducer } from "use-immer";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
+import { isAdminWebRole } from "@/lib/auth/web-access";
 
 const getAllPatientsForExport = createServerFn({ method: "GET" })
   .validator((data: { includeDeletedForms: boolean }) => data)
@@ -167,6 +169,7 @@ const getFilteredPatientsForExport = createServerFn({ method: "GET" })
   });
 
 export const Route = createFileRoute("/app/patients/")({
+  beforeLoad: requireClinicalRoute,
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId: typeof search.clinicId === "string" ? search.clinicId : undefined,
@@ -275,6 +278,7 @@ function RouteComponent() {
     clinics,
   } = Route.useLoaderData();
   const { clinicId: clinicIdFromUrl } = Route.useSearch();
+  const canAdminPatients = isAdminWebRole(currentUser?.role);
 
   const [patientsList, setPatientsList] =
     React.useState<(typeof Patient.PatientWithAttributesSchema.Encoded)[]>(
@@ -902,13 +906,20 @@ function RouteComponent() {
             {t("patients.registration.unavailableTitle")}
           </h2>
           <p className="text-gray-600">
-            {t("patients.registration.unavailableBody")}
+            {canAdminPatients
+              ? t("patients.registration.unavailableBody")
+              : t("patients.registration.unavailableProviderBody")}
           </p>
-          <Link to="/app/patients/customize-registration-form" className="mt-4">
-            <Button className="primary">
-              {t("patients.registration.createForm")}
-            </Button>
-          </Link>
+          {canAdminPatients && (
+            <Link
+              to="/app/patients/customize-registration-form"
+              className="mt-4"
+            >
+              <Button className="primary">
+                {t("patients.registration.createForm")}
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
     );
@@ -1057,6 +1068,7 @@ function RouteComponent() {
         </div>
       </div>
 
+      {canAdminPatients && (
       <div className="pt-4 flex gap-3">
         <Button
           type="button"
@@ -1080,6 +1092,7 @@ function RouteComponent() {
           {t("patients.list.manageLinks")}
         </Button>
       </div>
+      )}
 
       <ExportFileLinksDialog
         grants={liveGrants}
@@ -1098,7 +1111,7 @@ function RouteComponent() {
         }}
       />
 
-      <If show={selectedPatients.size > 0}>
+      <If show={canAdminPatients && selectedPatients.size > 0}>
         <div className="mt-8 font-semibold">
           {t("patients.list.selected", { count: selectedPatients.size })}
         </div>
@@ -1173,21 +1186,25 @@ function RouteComponent() {
                   }}
                   key={"actions"}
                 >
-                  <Checkbox
-                    checked={selectedPatients.has(patient.id)}
-                    onCheckedChange={() => {
-                      handleToggleSelectedPatients(
-                        patient.id,
-                        patient.given_name,
-                      );
-                    }}
-                  />
-                  <Button
-                    onClick={(evt) => handleCreateAppointment(evt, patient.id)}
-                    variant="outline"
-                  >
-                    <LucideCalendarPlus />
-                  </Button>
+                  {canAdminPatients && (
+                    <Checkbox
+                      checked={selectedPatients.has(patient.id)}
+                      onCheckedChange={() => {
+                        handleToggleSelectedPatients(
+                          patient.id,
+                          patient.given_name,
+                        );
+                      }}
+                    />
+                  )}
+                  {canAdminPatients && (
+                    <Button
+                      onClick={(evt) => handleCreateAppointment(evt, patient.id)}
+                      variant="outline"
+                    >
+                      <LucideCalendarPlus />
+                    </Button>
+                  )}
                 </TableCell>
                 <TableCell className="px-6" key={"id"}>
                   {truncate(patient.id, { length: 12, omission: "…" })}

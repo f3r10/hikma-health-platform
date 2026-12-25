@@ -41,6 +41,7 @@ import db from "@/db";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { PRAS_PROFILES } from "@/lib/pras/catalog";
 import { applyPrasProfile, permissionChanges } from "@/lib/pras/seed";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const addClinicPermissions = createServerFn({ method: "POST" })
   .validator(
@@ -175,6 +176,7 @@ const applyPrasProfileToUser = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/users/manage-permissions/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const isSuperAdmin = await currentUserHasRole({

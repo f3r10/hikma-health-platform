@@ -18,7 +18,9 @@ import { createServerCaller } from "@/integrations/trpc/router";
 import { Result } from "@/lib/result";
 import { getAllClinics } from "@/lib/server-functions/clinics";
 import { civilDateFromLocalDate } from "@/lib/utils";
-import { adminMiddleware } from "@/middleware/auth";
+import { clinicalMiddleware } from "@/middleware/auth";
+import { isAdminWebRole } from "@/lib/auth/web-access";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 import Language from "@/models/language";
 import PatientRegistrationForm from "@/models/patient-registration-form";
 import {
@@ -35,7 +37,7 @@ import {
   type validationError,
 } from "@hikmahealth/forms/Rules";
 import { Logger } from "@hikmahealth/js-utils";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import type { TFunction } from "i18next";
@@ -74,7 +76,7 @@ type RegisterPatientInput = {
 
 export const createPatient = createServerFn({ method: "POST" })
   .validator((data: RegisterPatientInput) => data)
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const token = getCookie("token");
     if (!token) throw new Error("Unauthorized");
@@ -94,12 +96,13 @@ export const createPatient = createServerFn({ method: "POST" })
 export const getAllPatientRegistrationForms = createServerFn({
   method: "GET",
 })
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async () => {
     return PatientRegistrationForm.getAll();
   });
 
 export const Route = createFileRoute("/app/patients/register")({
+  beforeLoad: requireClinicalRoute,
   component: RouteComponent,
   loader: async () => {
     const patientRegistrationForm = await getAllPatientRegistrationForms();
@@ -115,10 +118,14 @@ function formContentLanguageLabel(code: string, t: TFunction): string {
   return code;
 }
 
+const appRoute = getRouteApi("/app");
+
 function RouteComponent() {
   const { t } = useAppTranslation();
   const [lang, setLang] = useRegistrationContentLanguage();
   const { patientRegistrationForm, clinicsList } = Route.useLoaderData();
+  const { currentUser } = appRoute.useLoaderData();
+  const canAdminPatients = isAdminWebRole(currentUser?.role);
   const navigate = Route.useNavigate();
 
   const {
@@ -341,13 +348,20 @@ function RouteComponent() {
             {t("patients.registration.unavailableTitle")}
           </h2>
           <p className="text-gray-600">
-            {t("patients.registration.unavailableBody")}
+            {canAdminPatients
+              ? t("patients.registration.unavailableBody")
+              : t("patients.registration.unavailableProviderBody")}
           </p>
-          <Link to="/app/patients/customize-registration-form" className="mt-4">
-            <Button className="primary">
-              {t("patients.registration.createForm")}
-            </Button>
-          </Link>
+          {canAdminPatients && (
+            <Link
+              to="/app/patients/customize-registration-form"
+              className="mt-4"
+            >
+              <Button className="primary">
+                {t("patients.registration.createForm")}
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
     );

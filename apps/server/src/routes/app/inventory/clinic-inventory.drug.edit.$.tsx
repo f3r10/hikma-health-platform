@@ -69,6 +69,7 @@ import { currencyCodesOptions } from "@/data/currencies";
 import Creatable from "react-select/creatable";
 import { Logger } from "@hikmahealth/js-utils";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 type NewBatchFormValues = {
   batch_number: string;
@@ -97,6 +98,7 @@ const DEFAULT_BATCH_VALUES: NewBatchFormValues = {
 export const Route = createFileRoute(
   "/app/inventory/clinic-inventory/drug/edit/$",
 )({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   // Carried from the inventory list so both clinic pickers open on the clinic
   // the user was already looking at.

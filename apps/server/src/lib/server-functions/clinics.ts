@@ -27,12 +27,13 @@ export const getAllClinics = createServerFn({ method: "GET" })
     // loader, where a throw takes down every page rather than one widget.
     if (
       !context.userId ||
-      (context.role !== User.ROLES.ADMIN &&
+      (context.role !== User.ROLES.PROVIDER &&
+        context.role !== User.ROLES.ADMIN &&
         context.role !== User.ROLES.SUPER_ADMIN)
     ) {
       return Result.err({
         _tag: "Unauthorized" as const,
-        message: "Unauthorized: admin role required",
+        message: "Unauthorized: clinical role required",
       });
     }
     return Sentry.startSpan({ name: "Get all clinics" }, async () => {
@@ -155,10 +156,14 @@ export const toggleDepartmentCapability = createServerFn({ method: "POST" })
   )
   .middleware([permissionsMiddleware])
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
+    if (
+      !context.userId ||
+      (context.role !== User.ROLES.ADMIN &&
+        context.role !== User.ROLES.SUPER_ADMIN)
+    ) {
       return Promise.reject({
-        message: "Unauthorized: Isufficient permissions",
-        source: "deleteDepartment",
+        message: "Unauthorized: admin role required",
+        source: "toggleDepartmentCapability",
       });
     }
 

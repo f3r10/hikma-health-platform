@@ -28,8 +28,10 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useImmerReducer } from "use-immer";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/reports/$id/edit")({
+  beforeLoad: requireAdminRoute,
 	component: RouteComponent,
 	loader: async ({ params }) => {
 		if (params.id === "new") {

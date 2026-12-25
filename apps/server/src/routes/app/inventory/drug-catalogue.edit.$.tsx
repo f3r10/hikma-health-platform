@@ -30,6 +30,7 @@ import {
 import { currencyCodesOptions } from "@/data/currencies";
 import { Logger } from "@hikmahealth/js-utils";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const DEFAULT_FORM_VALUES: Partial<DrugCatalogue.ApiDrug> = {
   barcode: null,
@@ -53,6 +54,7 @@ const DEFAULT_FORM_VALUES: Partial<DrugCatalogue.ApiDrug> = {
 };
 
 export const Route = createFileRoute("/app/inventory/drug-catalogue/edit/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const drugId = params["_splat"];

@@ -8,4 +8,7 @@ export const catalog = {
   signingIn: "Iniciando sesión...",
   signIn: "Iniciar sesión",
   invalidCredentials: "El correo o la contraseña no son correctos.",
+  unauthorizedTitle: "No tiene acceso a esta página",
+  unauthorizedBody:
+    "Esta área está limitada a administradores. Puede continuar desde Estaciones.",
 };

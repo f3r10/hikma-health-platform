@@ -8,4 +8,7 @@ export const catalog = {
   signingIn: "Signing in...",
   signIn: "Sign in",
   invalidCredentials: "Invalid credentials",
+  unauthorizedTitle: "You do not have access to this page",
+  unauthorizedBody:
+    "This area is limited to administrators. You can continue from Estaciones.",
 };

@@ -27,6 +27,7 @@ import { logAdminAudit } from "@/lib/server-functions/audit";
 import { adminMiddleware, superAdminMiddleware } from "@/middleware/auth";
 import Clinic from "@/models/clinic";
 import { Logger } from "@hikmahealth/js-utils";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const buildFormSchema = (nameRequired: string) =>
   z.object({
@@ -81,6 +82,7 @@ const saveClinic = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/clinics/edit/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const clinicId = params["_splat"];

@@ -12,6 +12,8 @@ export const catalog = {
   registration: {
     unavailableTitle: "No Registration Form Available",
     unavailableBody: "Please create a patient registration form first.",
+    unavailableProviderBody:
+      "Ask an administrator to create a patient registration form.",
     createForm: "Create Registration Form",
     missingRequired: "Missing required: {{fields}}",
     fieldRequired: "{{label}} is required",
