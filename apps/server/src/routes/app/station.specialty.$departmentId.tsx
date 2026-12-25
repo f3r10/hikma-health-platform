@@ -119,6 +119,18 @@ function StationSpecialtyPage() {
                   <div className="flex flex-wrap gap-2">
                     <Button asChild variant="outline" size="sm">
                       <Link
+                        to="/app/station/specialty/$departmentId/consult/$appointmentId"
+                        params={{
+                          departmentId,
+                          appointmentId: item.appointmentId,
+                        }}
+                        search={clinicSearch}
+                      >
+                        {t("station.specialty.openConsult")}
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                      <Link
                         to="/app/patients/$id"
                         params={{ id: item.patientId }}
                       >
@@ -178,11 +190,25 @@ function StationSpecialtyPage() {
                   <div className="font-medium">
                     {patientLabel(item, t("station.specialty.unknownPatient"))}
                   </div>
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="/app/patients/$id" params={{ id: item.patientId }}>
-                      {t("station.specialty.openChart")}
-                    </Link>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline" size="sm">
+                      <Link
+                        to="/app/station/specialty/$departmentId/consult/$appointmentId"
+                        params={{
+                          departmentId,
+                          appointmentId: item.appointmentId,
+                        }}
+                        search={clinicSearch}
+                      >
+                        {t("station.specialty.openConsult")}
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                      <Link to="/app/patients/$id" params={{ id: item.patientId }}>
+                        {t("station.specialty.openChart")}
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
               ))}
             </CardContent>

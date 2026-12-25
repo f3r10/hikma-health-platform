@@ -138,5 +138,9 @@ describe("station i18n keys", () => {
     expect(es.nav.stationHub).toBe("Estaciones");
     expect(en.station.hub.triageTitle).toBe("Nursing / Triage");
     expect(es.station.hub.triageTitle).toBe("Enfermería / Triaje");
+    expect(en.station.consult.vitalsTitle).toBe("Today's vital signs");
+    expect(es.station.consult.vitalsTitle).toBe("Signos vitales de hoy");
+    expect(en.station.specialty.openConsult).toBe("Open consultation");
+    expect(es.station.specialty.openConsult).toBe("Abrir consulta");
   });
 });

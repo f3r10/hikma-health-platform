@@ -1,0 +1,419 @@
+import { EventFormRenderer } from "@/components/station/event-form-renderer";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { SelectInput } from "@/components/select-input";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { summarizeFormData } from "@/lib/event-form-data";
+import { completeStationSpecialty } from "@/lib/server-functions/station";
+import {
+  saveStationConsultationEvent,
+  saveStationConsultationPrescription,
+} from "@/lib/server-functions/station-consultation";
+import type { ConsultationWorkspace } from "@/lib/station-consultation";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+
+type Props = {
+  clinicId: string;
+  departmentId: string;
+  workspace: ConsultationWorkspace;
+};
+
+function vitalValue(vitals: Record<string, unknown> | null, key: string) {
+  if (!vitals) return "—";
+  const value = vitals[key];
+  return value === null || value === undefined || value === ""
+    ? "—"
+    : String(value);
+}
+
+export function ConsultationWorkspaceView({
+  clinicId,
+  departmentId,
+  workspace,
+}: Props) {
+  const { t, formatDate } = useAppTranslation();
+  const router = useRouter();
+  const clinicSearch = { clinicId };
+  const patientName =
+    `${workspace.patient.givenName ?? ""} ${workspace.patient.surname ?? ""}`.trim() ||
+    t("station.specialty.unknownPatient");
+
+  const [formId, setFormId] = useState(workspace.eventForms[0]?.id ?? "");
+  const selectedForm = useMemo(
+    () => workspace.eventForms.find((form) => form.id === formId) ?? null,
+    [formId, workspace.eventForms],
+  );
+  const [values, setValues] = useState<Record<string, unknown>>({});
+  const [savingForm, setSavingForm] = useState(false);
+
+  const [drugId, setDrugId] = useState(workspace.drugs[0]?.id ?? "");
+  const [dosage, setDosage] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [rxNotes, setRxNotes] = useState("");
+  const [savingRx, setSavingRx] = useState(false);
+  const [markingDone, setMarkingDone] = useState(false);
+
+  const alreadyDone =
+    workspace.appointment.status === "completed" ||
+    workspace.appointment.departmentStatus === "completed";
+
+  return (
+    <div className="flex flex-col gap-6 py-6">
+      <div className="flex flex-col gap-2">
+        <Link
+          to="/app/station/specialty/$departmentId"
+          params={{ departmentId }}
+          search={clinicSearch}
+          className="text-sm text-muted-foreground underline"
+        >
+          {t("station.consult.backToQueue")}
+        </Link>
+        <h1 className="text-2xl font-semibold">
+          {t("station.consult.title", { name: patientName })}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {t("station.consult.description")}
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{patientName}</CardTitle>
+          <CardDescription>
+            {[
+              workspace.patient.dateOfBirth
+                ? t("station.consult.dateOfBirth", {
+                    date: workspace.patient.dateOfBirth,
+                  })
+                : null,
+              workspace.patient.sex,
+              workspace.patient.phone,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to="/app/patients/$id"
+              params={{ id: workspace.patient.id }}
+            >
+              {t("station.specialty.openChart")}
+            </Link>
+          </Button>
+          <Button
+            size="sm"
+            disabled={alreadyDone || markingDone}
+            onClick={async () => {
+              setMarkingDone(true);
+              try {
+                await completeStationSpecialty({
+                  data: {
+                    appointmentId: workspace.appointment.appointmentId,
+                    clinicId,
+                    departmentId,
+                  },
+                });
+                toast.success(t("station.specialty.markedDone"));
+                await router.invalidate();
+              } catch {
+                toast.error(t("station.specialty.markDoneFailed"));
+              } finally {
+                setMarkingDone(false);
+              }
+            }}
+          >
+            {alreadyDone
+              ? t("station.consult.alreadyDone")
+              : markingDone
+                ? t("station.specialty.markingDone")
+                : t("station.specialty.markDone")}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("station.consult.vitalsTitle")}</CardTitle>
+          <CardDescription>
+            {workspace.vitals
+              ? t("station.consult.vitalsDescription")
+              : t("station.consult.noVitals")}
+          </CardDescription>
+        </CardHeader>
+        {workspace.vitals && (
+          <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Vital
+              label={t("station.triage.systolic")}
+              value={vitalValue(workspace.vitals, "systolic_bp")}
+            />
+            <Vital
+              label={t("station.triage.diastolic")}
+              value={vitalValue(workspace.vitals, "diastolic_bp")}
+            />
+            <Vital
+              label={t("station.triage.heartRate")}
+              value={vitalValue(workspace.vitals, "heart_rate")}
+            />
+            <Vital
+              label={t("station.triage.temperature")}
+              value={vitalValue(workspace.vitals, "temperature_celsius")}
+            />
+            <Vital
+              label={t("station.triage.oxygen")}
+              value={vitalValue(workspace.vitals, "oxygen_saturation")}
+            />
+            <Vital
+              label={t("station.triage.respiratoryRate")}
+              value={vitalValue(workspace.vitals, "respiratory_rate")}
+            />
+            <Vital
+              label={t("station.triage.weight")}
+              value={vitalValue(workspace.vitals, "weight_kg")}
+            />
+            <Vital
+              label={t("station.triage.height")}
+              value={vitalValue(workspace.vitals, "height_cm")}
+            />
+          </CardContent>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("station.consult.eventsTitle")}</CardTitle>
+            <CardDescription>
+              {workspace.events.length === 0
+                ? t("station.consult.noEvents")
+                : t("station.consult.eventsCount", {
+                    count: workspace.events.length,
+                  })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {workspace.events.map((event) => (
+              <div key={event.id} className="rounded-lg border p-3">
+                <div className="font-medium">
+                  {event.eventType || t("station.consult.untitledEvent")}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {formatDate(event.createdAt, "p")}
+                </div>
+                <p className="text-sm">{summarizeFormData(event.formData)}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("station.consult.prescriptionsTitle")}</CardTitle>
+            <CardDescription>
+              {workspace.prescriptions.length === 0
+                ? t("station.consult.noPrescriptions")
+                : t("station.consult.prescriptionsCount", {
+                    count: workspace.prescriptions.length,
+                  })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {workspace.prescriptions.map((prescription) => (
+              <div key={prescription.id} className="rounded-lg border p-3">
+                <div className="font-medium">
+                  {t("station.pharmacy.pending")} ·{" "}
+                  {formatDate(prescription.prescribedAt, "p")}
+                </div>
+                {prescription.items.map((item) => (
+                  <div key={item.id} className="text-sm">
+                    {item.drugName ?? item.drugId} · {item.dosageInstructions} ·{" "}
+                    {item.quantityPrescribed}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("station.consult.eventFormTitle")}</CardTitle>
+          <CardDescription>
+            {t("station.consult.eventFormDescription")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {workspace.eventForms.length === 0 ? (
+            <p>{t("station.consult.noEventForms")}</p>
+          ) : (
+            <>
+              <SelectInput
+                label={t("station.consult.pickForm")}
+                data={workspace.eventForms.map((form) => ({
+                  label: form.name,
+                  value: form.id,
+                }))}
+                value={formId}
+                onChange={(next) => {
+                  setFormId(next ?? "");
+                  setValues({});
+                }}
+              />
+              {selectedForm && (
+                <EventFormRenderer
+                  fields={selectedForm.formFields}
+                  values={values}
+                  onChange={(fieldId, value) =>
+                    setValues((prev) => ({ ...prev, [fieldId]: value }))
+                  }
+                />
+              )}
+              <Button
+                disabled={!selectedForm || savingForm}
+                onClick={async () => {
+                  if (!selectedForm) return;
+                  setSavingForm(true);
+                  try {
+                    await saveStationConsultationEvent({
+                      data: {
+                        clinicId,
+                        departmentId,
+                        appointmentId: workspace.appointment.appointmentId,
+                        formId: selectedForm.id,
+                        values,
+                      },
+                    });
+                    toast.success(t("station.consult.eventSaved"));
+                    setValues({});
+                    await router.invalidate();
+                  } catch {
+                    toast.error(t("station.consult.eventSaveFailed"));
+                  } finally {
+                    setSavingForm(false);
+                  }
+                }}
+              >
+                {savingForm
+                  ? t("station.consult.savingEvent")
+                  : t("station.consult.saveEvent")}
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("station.consult.prescriptionTitle")}</CardTitle>
+          <CardDescription>
+            {t("station.consult.prescriptionDescription")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          {workspace.drugs.length === 0 ? (
+            <p>{t("station.consult.noDrugs")}</p>
+          ) : (
+            <>
+              <SelectInput
+                label={t("prescriptions.form.medication")}
+                data={workspace.drugs.map((drug) => ({
+                  label: drug.brandName
+                    ? `${drug.genericName} (${drug.brandName})`
+                    : drug.genericName,
+                  value: drug.id,
+                }))}
+                value={drugId}
+                onChange={(next) => setDrugId(next ?? "")}
+              />
+              <div className="grid gap-1">
+                <Label>{t("prescriptions.form.dosageInstructions")}</Label>
+                <Textarea
+                  value={dosage}
+                  onChange={(event) => setDosage(event.target.value)}
+                  placeholder={t("prescriptions.form.dosagePlaceholder")}
+                />
+              </div>
+              <Input
+                type="number"
+                label={t("prescriptions.form.quantity")}
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+              />
+              <div className="grid gap-1">
+                <Label>{t("prescriptions.form.notes")}</Label>
+                <Textarea
+                  value={rxNotes}
+                  onChange={(event) => setRxNotes(event.target.value)}
+                  placeholder={t("prescriptions.form.notesPlaceholder")}
+                />
+              </div>
+              <Button
+                disabled={
+                  savingRx ||
+                  !drugId ||
+                  !dosage.trim() ||
+                  Number(quantity) < 1
+                }
+                onClick={async () => {
+                  setSavingRx(true);
+                  try {
+                    await saveStationConsultationPrescription({
+                      data: {
+                        clinicId,
+                        departmentId,
+                        appointmentId: workspace.appointment.appointmentId,
+                        notes: rxNotes,
+                        items: [
+                          {
+                            drugId,
+                            dosageInstructions: dosage.trim(),
+                            quantityPrescribed: Number(quantity),
+                          },
+                        ],
+                      },
+                    });
+                    toast.success(t("station.consult.prescriptionSaved"));
+                    setDosage("");
+                    setRxNotes("");
+                    setQuantity("1");
+                    await router.invalidate();
+                  } catch {
+                    toast.error(t("station.consult.prescriptionSaveFailed"));
+                  } finally {
+                    setSavingRx(false);
+                  }
+                }}
+              >
+                {savingRx
+                  ? t("station.consult.savingPrescription")
+                  : t("station.consult.savePrescription")}
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Vital({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="font-medium">{value}</div>
+    </div>
+  );
+}
