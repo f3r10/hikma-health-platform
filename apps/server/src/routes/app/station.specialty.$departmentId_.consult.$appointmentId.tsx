@@ -6,7 +6,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 
 export const Route = createFileRoute(
-  "/app/station/specialty/$departmentId/consult/$appointmentId",
+  "/app/station/specialty/$departmentId_/consult/$appointmentId",
 )({
   beforeLoad: requireClinicalRoute,
   validateSearch: (search: Record<string, unknown>) => ({

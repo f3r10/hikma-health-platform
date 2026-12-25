@@ -111,7 +111,7 @@ const CLINICAL_ROUTE_FILES = [
   "routes/app/station.triage.tsx",
   "routes/app/station.pharmacy.tsx",
   "routes/app/station.specialty.$departmentId.tsx",
-  "routes/app/station.specialty.$departmentId.consult.$appointmentId.tsx",
+  "routes/app/station.specialty.$departmentId_.consult.$appointmentId.tsx",
   "routes/app/patients.index.tsx",
   "routes/app/patients.register.tsx",
   "routes/app/patients.$id.tsx",
@@ -255,6 +255,25 @@ describe("route beforeLoad gates", () => {
     const src = readFileSync(join(SERVER_SRC, "routes/app.tsx"), "utf8");
     expect(src).toContain("canAccessWebPath");
     expect(src).toContain("PROVIDER_LANDING_PATH");
+  });
+
+  it("keeps the consultation workspace un-nested from the specialty queue route", () => {
+    const consultFile =
+      "routes/app/station.specialty.$departmentId_.consult.$appointmentId.tsx";
+    expect(
+      readFileSync(join(SERVER_SRC, consultFile), "utf8"),
+    ).toContain("requireClinicalRoute");
+
+    const tree = readFileSync(join(SERVER_SRC, "routeTree.gen.ts"), "utf8");
+    expect(tree).toContain(
+      "station.specialty.$departmentId_.consult.$appointmentId",
+    );
+    expect(tree).toMatch(
+      /AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute\s*=\s*[\s\S]*?getParentRoute: \(\) => AppRoute/,
+    );
+    expect(tree).not.toMatch(
+      /AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute\s*=\s*[\s\S]*?getParentRoute: \(\) => AppStationSpecialtyDepartmentIdRoute/,
+    );
   });
 });
 
