@@ -16,6 +16,7 @@ import { truncate } from "es-toolkit/compat";
 import { AlertTriangleIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const getAllReports = createServerFn({ method: "GET" })
   .middleware([superAdminMiddleware])
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/app/reports/")({
     return { reports, aiConfig };
   },
   beforeLoad: async () => {
+    await requireAdminRoute();
     const [reports, aiConfig] = await Promise.all([
       getAllReports(),
       checkAiConfig().catch(() => ({ hasUrl: false, hasProxyKey: false })),

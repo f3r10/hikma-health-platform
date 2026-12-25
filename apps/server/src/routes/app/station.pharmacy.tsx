@@ -11,8 +11,10 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { getCurrentUser } from "@/lib/server-functions/auth";
 import { getStationPharmacyQueue } from "@/lib/server-functions/station";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/station/pharmacy")({
+  beforeLoad: requireClinicalRoute,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId:
       typeof search.clinicId === "string" && search.clinicId.length > 0

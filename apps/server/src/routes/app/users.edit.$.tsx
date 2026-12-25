@@ -51,6 +51,7 @@ import {
   logAdminAudit,
 } from "@/lib/server-functions/audit";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const updateUser = createServerFn({ method: "POST" })
   .validator(
@@ -69,7 +70,11 @@ const updateUser = createServerFn({ method: "POST" })
   )
   .middleware([permissionsMiddleware])
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
+    if (
+      !context.userId ||
+      (context.role !== User.ROLES.ADMIN &&
+        context.role !== User.ROLES.SUPER_ADMIN)
+    ) {
       return Promise.reject({
         message: "Unauthorized: Insufficient permissions",
         source: "updateUser",
@@ -111,7 +116,11 @@ const registerUser = createServerFn({ method: "POST" })
   }))
   .middleware([permissionsMiddleware])
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
+    if (
+      !context.userId ||
+      (context.role !== User.ROLES.ADMIN &&
+        context.role !== User.ROLES.SUPER_ADMIN)
+    ) {
       return Promise.reject({
         message: "Unauthorized: Insufficient permissions",
         source: "registerUser",
@@ -157,6 +166,7 @@ const userFormSchema = Schema.Struct({
 type UserFormValues = typeof userFormSchema.Encoded;
 
 export const Route = createFileRoute("/app/users/edit/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const userId = params._splat === "new" ? null : params._splat;

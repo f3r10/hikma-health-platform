@@ -15,8 +15,10 @@ import { LucideTrash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/reports/$id/")({
+  beforeLoad: requireAdminRoute,
 	component: RouteComponent,
 	loader: async ({ params }) => {
 		const report = await getReport({ data: { id: params.id } });

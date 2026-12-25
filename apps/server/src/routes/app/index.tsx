@@ -8,6 +8,7 @@ import db from "@/db";
 import { sql } from "kysely";
 import { adminMiddleware } from "@/middleware/auth";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const getSummaryStats = createServerFn({
   method: "GET",
@@ -40,7 +41,7 @@ const getSummaryStats = createServerFn({
   });
 
 export const Route = createFileRoute("/app/")({
-  beforeLoad: async ({ location }) => {},
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => await getSummaryStats(),
 });

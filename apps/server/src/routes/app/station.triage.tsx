@@ -30,8 +30,10 @@ import type { StationVitalsInput } from "@/lib/station-flow";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/station/triage")({
+  beforeLoad: requireClinicalRoute,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId:
       typeof search.clinicId === "string" && search.clinicId.length > 0

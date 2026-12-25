@@ -63,6 +63,7 @@ import {
 import React from "react";
 import { v1 as uuidv1 } from "uuid";
 import { z } from "zod";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 function formContentLanguageLabel(code: string, t: TFunction): string {
   if (code === "en") return t("common.language.en");
@@ -106,6 +107,7 @@ const saveForm = createServerFn({ method: "POST" })
 export const Route = createFileRoute(
   "/app/patients/customize-registration-form",
 )({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const form = await getPatientRegistrationForm();

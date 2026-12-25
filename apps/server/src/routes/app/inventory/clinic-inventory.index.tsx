@@ -44,6 +44,7 @@ import { Logger } from "@hikmahealth/js-utils";
 import { formatDrugStrength } from "@/lib/utils";
 import { upperFirst } from "es-toolkit/compat";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const ITEMS_PER_PAGE = 100;
 
@@ -71,6 +72,7 @@ const EMPTY_INVENTORY: InventoryPage = {
 };
 
 export const Route = createFileRoute("/app/inventory/clinic-inventory/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const clinics = Result.getOrElse(await getAllClinics(), []);

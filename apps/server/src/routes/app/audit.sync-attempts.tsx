@@ -22,12 +22,14 @@ import {
   getSyncEvents,
 } from "@/lib/server-functions/sync-audit";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const ALL_ACCOUNTS = "all";
 
 type Search = { page: number; userId?: string };
 
 export const Route = createFileRoute("/app/audit/sync-attempts")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): Search => {
     const page = Number(search.page);

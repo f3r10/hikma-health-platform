@@ -28,6 +28,7 @@ import {
   LucideView,
 } from "lucide-react";
 import { toast } from "sonner";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const deleteClinic = createServerFn({ method: "POST" })
   .validator((data: { id: string }) => data)
@@ -56,6 +57,7 @@ export const archiveClinic = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/clinics/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const clinics = Result.getOrElse(await getAllClinics(), []);

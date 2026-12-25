@@ -43,6 +43,7 @@ import { useForm } from "react-hook-form";
 import Select from "react-select";
 import { toast } from "sonner";
 import { v1 as uuidV1 } from "uuid";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const saveAppointment = createServerFn({ method: "POST" })
   .validator(
@@ -60,6 +61,7 @@ const saveAppointment = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/appointments/edit/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params, location }) => {
     const appointmentId = params["_splat"];

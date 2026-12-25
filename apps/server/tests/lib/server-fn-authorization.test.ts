@@ -17,7 +17,11 @@ const SERVER_SRC = join(__dirname, "../../src");
  * its own. `permissionsMiddleware` is excluded: it calls `next()` with
  * `userId: null` when there is no token, so it proves nothing by itself.
  */
-const ENFORCING_MIDDLEWARE = ["superAdminMiddleware", "adminMiddleware"];
+const ENFORCING_MIDDLEWARE = [
+  "superAdminMiddleware",
+  "adminMiddleware",
+  "clinicalMiddleware",
+];
 
 /** Authorization checks available inside a handler body. */
 const IN_BODY_AUTH_MARKERS = [
@@ -167,7 +171,7 @@ describe("createServerFn authorization coverage", () => {
       ungated,
       `These createServerFn endpoints have no authorization gate and are not on the\n` +
         `public allowlist. They are reachable over HTTP by anonymous callers.\n\n` +
-        `Fix by attaching superAdminMiddleware/adminMiddleware, or by checking\n` +
+        `Fix by attaching superAdminMiddleware/adminMiddleware/clinicalMiddleware, or by checking\n` +
         `context in the handler and rejecting. Only add to PUBLIC_ALLOWLIST if the\n` +
         `endpoint is genuinely meant to serve unauthenticated users.\n\n` +
         ungated.map((k) => `  - ${k}`).join("\n") +

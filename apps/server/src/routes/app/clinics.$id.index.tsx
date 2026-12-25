@@ -44,8 +44,10 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/clinics/$id/")({
+  beforeLoad: requireAdminRoute,
   loader: async ({ params }) => {
     // Extract the clinic ID from the splat parameter
     const clinicId = params.id;

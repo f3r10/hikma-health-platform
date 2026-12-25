@@ -31,8 +31,10 @@ import upperFirst from "lodash/upperFirst";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/prescriptions/")({
+  beforeLoad: requireClinicalRoute,
   component: RouteComponent,
   // Anything that is not a whole page number falls back to the first page.
   validateSearch: (search: Record<string, unknown>) => ({

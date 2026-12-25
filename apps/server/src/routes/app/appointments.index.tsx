@@ -25,8 +25,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRouter } from "@tanstack/react-router";
 import truncate from "lodash/truncate";
 import { toast } from "sonner";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/appointments/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const appointments = await getAllAppointmentsWithDetails();

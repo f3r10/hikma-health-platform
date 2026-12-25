@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 // import { getCookieToken } from "@/lib/auth/request";
 // import Token from "@/models/token";
 // import { Option } from "effect";
@@ -65,6 +66,7 @@ const deleteUser = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/users/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId:
