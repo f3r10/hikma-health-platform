@@ -158,7 +158,16 @@ async function sendSyntheticPatient(
       patientId,
       providerId: nurseId,
       providerName: "Synthetic Nurse",
-      vitals: { heart_rate: 72 },
+      vitals: {
+        systolic_bp: 118,
+        diastolic_bp: 76,
+        heart_rate: 72,
+        temperature_celsius: 36.6,
+        oxygen_saturation: 98,
+        respiratory_rate: 16,
+        weight_kg: 70,
+        height_cm: 165,
+      },
     },
     testDb,
   );

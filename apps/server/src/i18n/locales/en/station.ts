@@ -64,7 +64,10 @@ export const catalog = {
     vitalsFailed: "Could not save vitals",
     vitalsOnFile: "Vital signs are already recorded for today's visit.",
     vitalsRequired:
-      "Record at least one vital sign before sending the patient to a specialty.",
+      "Complete every vital sign before saving or sending the patient.",
+    vitalsInvalid: "Enter a valid value for every vital sign.",
+    vitalMissing: "This vital sign is required.",
+    vitalInvalid: "Enter a valid value.",
     specialtiesTitle: "Specialties for today's visit",
     specialtiesDescription:
       "Pick one or more active specialties. Each specialty receives its own queue entry.",

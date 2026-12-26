@@ -13,6 +13,17 @@ import {
 } from "@/lib/station-triage-rules";
 import { ASSIGNED_USER_IDS_METADATA_KEY } from "@/lib/user-area-assignment";
 
+const completeVitals = {
+  systolic_bp: 118,
+  diastolic_bp: 76,
+  heart_rate: 72,
+  temperature_celsius: 36.6,
+  oxygen_saturation: 98,
+  respiratory_rate: 16,
+  weight_kg: 70,
+  height_cm: 165,
+};
+
 const created = {
   appointments: [] as string[],
   vitals: [] as string[],
@@ -180,6 +191,19 @@ describe("triage routing rules", () => {
       ),
     ).rejects.toThrow(TRIAGE_VITALS_REQUIRED_ERROR);
 
+    await expect(
+      recordStationVitals(
+        {
+          clinicId,
+          patientId,
+          providerId: nurseId,
+          providerName: "Synthetic Nurse",
+          vitals: {},
+        },
+        testDb,
+      ),
+    ).rejects.toThrow(TRIAGE_VITALS_REQUIRED_ERROR);
+
     const appointments = await testDb
       .selectFrom("appointments")
       .select("id")
@@ -217,7 +241,7 @@ describe("triage routing rules", () => {
         departmentIds: [medId, psiId],
         userId: nurseId,
         providerName: "Synthetic Nurse",
-        vitals: { systolic_bp: 118, diastolic_bp: 76, heart_rate: 72 },
+        vitals: completeVitals,
       },
       testDb,
     );
@@ -259,7 +283,7 @@ describe("triage routing rules", () => {
         departmentIds: [medId],
         userId: nurseId,
         providerName: "Synthetic Nurse",
-        vitals: { heart_rate: 70 },
+        vitals: completeVitals,
       },
       testDb,
     );
@@ -310,7 +334,7 @@ describe("triage routing rules", () => {
         departmentIds: [medId, nutId],
         userId: nurseId,
         providerName: "Synthetic Nurse",
-        vitals: { heart_rate: 68 },
+        vitals: completeVitals,
       },
       testDb,
     );
@@ -352,7 +376,7 @@ describe("triage routing rules", () => {
         patientId,
         providerId: nurseId,
         providerName: "Synthetic Nurse",
-        vitals: { heart_rate: 74 },
+        vitals: completeVitals,
       },
       testDb,
     );
@@ -387,5 +411,132 @@ describe("triage routing rules", () => {
     created.appointments.push(...sent.createdAppointmentIds);
     expect(sent.createdAppointmentIds).toHaveLength(1);
     expect(sent.vitalId).toBeNull();
+  });
+
+  it("rejects empty and partial vitals saves, including after today's vitals exist", async () => {
+    const clinicId = await insertClinic("Triage Partial Vitals Brigade");
+    const nurseId = await insertUser(clinicId, "Synthetic Nurse");
+    const patientId = await insertPatient("PartialVitals");
+    const medId = await insertDepartment(clinicId, {
+      name: "Atención médica",
+      code: "MED",
+    });
+
+    await expect(
+      recordStationVitals(
+        {
+          clinicId,
+          patientId,
+          providerId: nurseId,
+          providerName: "Synthetic Nurse",
+          vitals: { systolic_bp: 120, diastolic_bp: 80 },
+        },
+        testDb,
+      ),
+    ).rejects.toThrow(/height_cm/);
+
+    await expect(
+      sendPatientToSpecialties(
+        {
+          clinicId,
+          patientId,
+          departmentIds: [medId],
+          userId: nurseId,
+          providerName: "Synthetic Nurse",
+          vitals: { heart_rate: 72 },
+        },
+        testDb,
+      ),
+    ).rejects.toThrow(/oxygen_saturation/);
+
+    const saved = await recordStationVitals(
+      {
+        clinicId,
+        patientId,
+        providerId: nurseId,
+        providerName: "Synthetic Nurse",
+        vitals: completeVitals,
+      },
+      testDb,
+    );
+    created.vitals.push(saved.vitalId);
+    created.visits.push(saved.visitId);
+
+    await expect(
+      recordStationVitals(
+        {
+          clinicId,
+          patientId,
+          visitId: saved.visitId,
+          providerId: nurseId,
+          providerName: "Synthetic Nurse",
+          vitals: {
+            systolic_bp: 122,
+            diastolic_bp: 78,
+            heart_rate: 74,
+          },
+        },
+        testDb,
+      ),
+    ).rejects.toThrow(TRIAGE_VITALS_REQUIRED_ERROR);
+
+    await expect(
+      sendPatientToSpecialties(
+        {
+          clinicId,
+          patientId,
+          departmentIds: [medId],
+          userId: nurseId,
+          providerName: "Synthetic Nurse",
+          visitId: saved.visitId,
+          vitals: { systolic_bp: 122, diastolic_bp: 78 },
+        },
+        testDb,
+      ),
+    ).rejects.toThrow(/respiratory_rate/);
+
+    expect(await countVisitVitals(saved.visitId)).toBe(1);
+  });
+
+  it("saves a complete vital-sign set without routing to a specialty", async () => {
+    const clinicId = await insertClinic("Triage Save Only Brigade");
+    const nurseId = await insertUser(clinicId, "Synthetic Nurse");
+    const patientId = await insertPatient("SaveOnly");
+
+    const saved = await recordStationVitals(
+      {
+        clinicId,
+        patientId,
+        providerId: nurseId,
+        providerName: "Synthetic Nurse",
+        vitals: completeVitals,
+      },
+      testDb,
+    );
+    created.vitals.push(saved.vitalId);
+    created.visits.push(saved.visitId);
+
+    const vital = await testDb
+      .selectFrom("patient_vitals")
+      .select([
+        "systolic_bp",
+        "height_cm",
+        "oxygen_saturation",
+        "respiratory_rate",
+      ])
+      .where("id", "=", saved.vitalId)
+      .executeTakeFirstOrThrow();
+    expect(Number(vital.systolic_bp)).toBe(118);
+    expect(Number(vital.height_cm)).toBe(165);
+    expect(Number(vital.oxygen_saturation)).toBe(98);
+    expect(Number(vital.respiratory_rate)).toBe(16);
+
+    const appointments = await testDb
+      .selectFrom("appointments")
+      .select("id")
+      .where("patient_id", "=", patientId)
+      .where("is_deleted", "=", false)
+      .execute();
+    expect(appointments).toHaveLength(0);
   });
 });

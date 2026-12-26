@@ -66,7 +66,10 @@ export const catalog = {
     vitalsFailed: "No se pudieron guardar los signos vitales",
     vitalsOnFile: "Los signos vitales de la visita de hoy ya están registrados.",
     vitalsRequired:
-      "Registre al menos un signo vital antes de enviar al paciente a una especialidad.",
+      "Complete todos los signos vitales antes de guardar o enviar al paciente.",
+    vitalsInvalid: "Ingrese un valor válido para cada signo vital.",
+    vitalMissing: "Este signo vital es obligatorio.",
+    vitalInvalid: "Ingrese un valor válido.",
     specialtiesTitle: "Especialidades de la visita de hoy",
     specialtiesDescription:
       "Elija una o más especialidades activas. Cada especialidad recibe su propia entrada en la cola.",

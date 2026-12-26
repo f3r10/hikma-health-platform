@@ -4,6 +4,7 @@ import { pickLeastLoadedOnDutyProvider } from "@/lib/station-duty";
 import {
   TRIAGE_UNSTAFFED_SPECIALTY_ERROR,
   TRIAGE_VITALS_REQUIRED_ERROR,
+  assertCompleteStationTriageVitals,
   specialtyRoutingBlocked,
   stationVitalsHaveAnyValue,
 } from "@/lib/station-triage-rules";
@@ -489,6 +490,8 @@ export async function recordStationVitals(
   },
   database: StationDb = db,
 ): Promise<{ visitId: string; vitalId: string }> {
+  assertCompleteStationTriageVitals(input.vitals);
+
   const visitId =
     input.visitId && input.visitId.length > 0
       ? input.visitId
@@ -702,6 +705,7 @@ export async function sendPatientToSpecialties(
 
   let vitalId: string | null = null;
   if (stationVitalsHaveAnyValue(input.vitals)) {
+    assertCompleteStationTriageVitals(input.vitals);
     const recorded = await recordStationVitals(
       {
         clinicId: input.clinicId,
@@ -721,6 +725,7 @@ export async function sendPatientToSpecialties(
       database,
     );
     if (!existingVitals) {
+      assertCompleteStationTriageVitals(input.vitals);
       throw new Error(TRIAGE_VITALS_REQUIRED_ERROR);
     }
   }
