@@ -10,9 +10,11 @@ import {
   getSpecialtyQueue,
   getStationHub,
 } from "@/lib/station-flow";
+import { specialtyRoutingBlocked } from "@/lib/station-triage-rules";
 import {
   clinicHasAnyAreaAssignments,
   filterOnDutyUserIds,
+  parseAssignedUserIds,
 } from "@/lib/user-area-assignment";
 import type { Kysely } from "kysely";
 
@@ -61,10 +63,9 @@ export async function getTriageSpecialtyLoads(
   for (const specialty of hub.specialties) {
     const queue = await getSpecialtyQueue(clinicId, specialty.id, database);
     const waitingCount = queue.waiting.length;
-    const onDutyCount = effectiveOnDutyCount(
-      metadataById.get(specialty.id),
-      brigadeHasAssignments,
-    );
+    const metadata = metadataById.get(specialty.id);
+    const onDutyCount = effectiveOnDutyCount(metadata, brigadeHasAssignments);
+    const assignedStaffCount = parseAssignedUserIds(metadata).length;
     loads.push({
       id: specialty.id,
       name: specialty.name,
@@ -73,6 +74,11 @@ export async function getTriageSpecialtyLoads(
       onDutyCount,
       crowded: isSpecialtyCrowded(waitingCount, onDutyCount),
       isMedicalCare: isMedicalCareDepartment(specialty),
+      assignedStaffCount,
+      unstaffed: specialtyRoutingBlocked({
+        brigadeHasAssignments,
+        assignedStaffCount,
+      }),
     });
   }
   return loads;

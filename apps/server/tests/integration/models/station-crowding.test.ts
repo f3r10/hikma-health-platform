@@ -2,13 +2,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { v1 as uuidV1 } from "uuid";
 import { testDb } from "../setup";
-import { getSpecialtyQueue, sendPatientToSpecialties } from "@/lib/station-flow";
+import {
+  getSpecialtyQueue,
+  recordStationVitals,
+  sendPatientToSpecialties,
+} from "@/lib/station-flow";
 import { getTriageSpecialtyLoads } from "@/lib/station-crowding-load";
 import { STATION_ON_DUTY_METADATA_KEY } from "@/lib/station-duty";
 import { ASSIGNED_USER_IDS_METADATA_KEY } from "@/lib/user-area-assignment";
 
 const created = {
   appointments: [] as string[],
+  vitals: [] as string[],
   visits: [] as string[],
   departments: [] as string[],
   patients: [] as string[],
@@ -21,6 +26,12 @@ afterEach(async () => {
     await testDb
       .deleteFrom("appointments")
       .where("id", "in", created.appointments)
+      .execute();
+  }
+  if (created.vitals.length) {
+    await testDb
+      .deleteFrom("patient_vitals")
+      .where("id", "in", created.vitals)
       .execute();
   }
   if (created.visits.length) {
@@ -48,6 +59,7 @@ afterEach(async () => {
       .execute();
   }
   created.appointments = [];
+  created.vitals = [];
   created.visits = [];
   created.departments = [];
   created.patients = [];
@@ -142,6 +154,27 @@ async function queuePatients(
 ) {
   for (let index = 0; index < count; index += 1) {
     const patientId = await insertPatient(`${prefix}${index + 1}`);
+    const vitals = await recordStationVitals(
+      {
+        clinicId,
+        patientId,
+        providerId: nurseId,
+        providerName: "Synthetic Nurse",
+        vitals: {
+          systolic_bp: 118,
+          diastolic_bp: 76,
+          heart_rate: 72,
+          temperature_celsius: 36.6,
+          oxygen_saturation: 98,
+          respiratory_rate: 16,
+          weight_kg: 70,
+          height_cm: 165,
+        },
+      },
+      testDb,
+    );
+    created.vitals.push(vitals.vitalId);
+    created.visits.push(vitals.visitId);
     const sent = await sendPatientToSpecialties(
       {
         clinicId,
@@ -149,6 +182,7 @@ async function queuePatients(
         departmentIds: [departmentId],
         userId: nurseId,
         providerName: "Synthetic Nurse",
+        visitId: vitals.visitId,
       },
       testDb,
     );
@@ -190,6 +224,9 @@ describe("triage specialty loads", () => {
     const medicalId = await insertDepartment(clinicId, {
       name: "Atención médica",
       code: "MED",
+      metadata: {
+        [ASSIGNED_USER_IDS_METADATA_KEY]: [assignedDoctor],
+      },
     });
 
     await queuePatients(clinicId, nutritionId, nurseId, 11, "Nut");

@@ -34,6 +34,12 @@ import {
   type TriageSpecialtyLoad,
 } from "@/lib/station-crowding";
 import type { StationVitalsInput } from "@/lib/station-flow";
+import {
+  inspectStationTriageVitals,
+  stationVitalsHaveAnyValue,
+  type TriageVitalField,
+  type TriageVitalIssue,
+} from "@/lib/station-triage-rules";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -67,22 +73,61 @@ export const Route = createFileRoute("/app/station/triage")({
   component: StationTriagePage,
 });
 
-const emptyVitals: StationVitalsInput = {
-  systolic_bp: null,
-  diastolic_bp: null,
-  heart_rate: null,
-  temperature_celsius: null,
-  oxygen_saturation: null,
-  respiratory_rate: null,
-  weight_kg: null,
-  height_cm: null,
-  pain_level: null,
-};
-
 function numberOrNull(value: string): number | null {
   if (!value.trim()) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+const emptyVitalInputs = {
+  systolic_bp: "",
+  diastolic_bp: "",
+  heart_rate: "",
+  temperature_celsius: "",
+  oxygen_saturation: "",
+  respiratory_rate: "",
+  weight_kg: "",
+  height_cm: "",
+  pain_level: "",
+} as const;
+
+type VitalInputKey = keyof typeof emptyVitalInputs;
+
+function vitalsFromInputs(
+  inputs: Record<VitalInputKey, string>,
+): StationVitalsInput {
+  return {
+    systolic_bp: numberOrNull(inputs.systolic_bp),
+    diastolic_bp: numberOrNull(inputs.diastolic_bp),
+    heart_rate: numberOrNull(inputs.heart_rate),
+    temperature_celsius: numberOrNull(inputs.temperature_celsius),
+    oxygen_saturation: numberOrNull(inputs.oxygen_saturation),
+    respiratory_rate: numberOrNull(inputs.respiratory_rate),
+    weight_kg: numberOrNull(inputs.weight_kg),
+    height_cm: numberOrNull(inputs.height_cm),
+    pain_level: numberOrNull(inputs.pain_level),
+  };
+}
+
+function issuesFromInputs(
+  inputs: Record<VitalInputKey, string>,
+): TriageVitalIssue[] {
+  const parsed = vitalsFromInputs(inputs);
+  const inspection = inspectStationTriageVitals(parsed);
+  const issues = inspection.issues.filter((issue) => {
+    const raw = inputs[issue.field as VitalInputKey]?.trim() ?? "";
+    return !(issue.kind === "missing" && raw.length > 0);
+  });
+  for (const field of Object.keys(emptyVitalInputs) as VitalInputKey[]) {
+    const raw = inputs[field].trim();
+    if (!raw) continue;
+    if (numberOrNull(raw) == null) {
+      if (!issues.some((issue) => issue.field === field)) {
+        issues.push({ field: field as TriageVitalField, kind: "invalid" });
+      }
+    }
+  }
+  return issues;
 }
 
 function StationTriagePage() {
@@ -93,10 +138,10 @@ function StationTriagePage() {
     specialties,
     specialtyLoads,
     visitId,
+    latestVitals,
     patient,
     ecuadorProfile,
-  } =
-    Route.useLoaderData();
+  } = Route.useLoaderData();
   const navigate = Route.useNavigate();
 
   const [givenName, setGivenName] = useState("");
@@ -108,13 +153,29 @@ function StationTriagePage() {
   const [savingVitals, setSavingVitals] = useState(false);
   const [sending, setSending] = useState(false);
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
-  const [vitals, setVitals] = useState<StationVitalsInput>(emptyVitals);
+  const [vitalInputs, setVitalInputs] =
+    useState<Record<VitalInputKey, string>>(emptyVitalInputs);
+  const [vitalsRecordedToday, setVitalsRecordedToday] = useState(
+    Boolean(latestVitals),
+  );
+  const [vitalIssues, setVitalIssues] = useState<TriageVitalIssue[]>([]);
+  const [vitalsError, setVitalsError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [liveSpecialtyLoads, setLiveSpecialtyLoads] =
     useState<TriageSpecialtyLoad[]>(specialtyLoads);
 
   useEffect(() => {
     setLiveSpecialtyLoads(specialtyLoads);
   }, [specialtyLoads]);
+
+  useEffect(() => {
+    setVitalInputs(emptyVitalInputs);
+    setVitalsRecordedToday(Boolean(latestVitals));
+    setVitalIssues([]);
+    setVitalsError(null);
+    setSendError(null);
+    setSelectedSpecialties([]);
+  }, [patient?.id, latestVitals?.id]);
 
   const clinicSearch = clinicId ? { clinicId } : {};
 
@@ -123,16 +184,40 @@ function StationTriagePage() {
     return `${patient.given_name ?? ""} ${patient.surname ?? ""}`.trim();
   }, [patient]);
 
-  const setVital = (key: keyof StationVitalsInput, value: string) => {
-    setVitals((current) => ({ ...current, [key]: numberOrNull(value) }));
+  const vitals = useMemo(() => vitalsFromInputs(vitalInputs), [vitalInputs]);
+
+  const setVital = (key: VitalInputKey, value: string) => {
+    setVitalInputs((current) => ({ ...current, [key]: value }));
+    setVitalIssues([]);
+    setVitalsError(null);
+  };
+
+  const showVitalIssues = (issues: TriageVitalIssue[]) => {
+    setVitalIssues(issues);
+    const message = issues.some((issue) => issue.kind === "invalid")
+      ? t("station.triage.vitalsInvalid")
+      : t("station.triage.vitalsRequired");
+    setVitalsError(message);
+    toast.error(message);
+  };
+
+  const fieldIssueMessage = (field: TriageVitalField) => {
+    const issue = vitalIssues.find((row) => row.field === field);
+    if (!issue) return undefined;
+    return issue.kind === "missing"
+      ? t("station.triage.vitalMissing")
+      : t("station.triage.vitalInvalid");
   };
 
   const toggleSpecialty = (departmentId: string, checked: boolean) => {
+    const load = liveSpecialtyLoads.find((row) => row.id === departmentId);
+    if (load?.unstaffed) return;
     setSelectedSpecialties((current) =>
       checked
         ? [...new Set([...current, departmentId])]
         : current.filter((id) => id !== departmentId),
     );
+    setSendError(null);
   };
 
   const loadsById = useMemo(() => {
@@ -340,6 +425,14 @@ function StationTriagePage() {
               <CardDescription>
                 {t("station.triage.vitalsDescription")}
               </CardDescription>
+              {vitalsRecordedToday ? (
+                <p
+                  className="text-sm text-muted-foreground"
+                  data-testid="triage-vitals-on-file"
+                >
+                  {t("station.triage.vitalsOnFile")}
+                </p>
+              ) : null}
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
               {(
@@ -359,6 +452,9 @@ function StationTriagePage() {
                   <Label>{t(labelKey)}</Label>
                   <Input
                     type="number"
+                    value={vitalInputs[key]}
+                    data-testid={`triage-vital-${key}`}
+                    error={fieldIssueMessage(key)}
                     onChange={(event) => setVital(key, event.target.value)}
                   />
                 </div>
@@ -371,11 +467,24 @@ function StationTriagePage() {
                   sex={patient.sex}
                 />
               </div>
+              {vitalsError ? (
+                <p
+                  className="text-sm text-destructive md:col-span-3"
+                  data-testid="triage-vitals-save-error"
+                >
+                  {vitalsError}
+                </p>
+              ) : null}
               <div className="md:col-span-3">
                 <Button
                   disabled={savingVitals || !clinicId}
                   onClick={async () => {
                     if (!clinicId) return;
+                    const issues = issuesFromInputs(vitalInputs);
+                    if (issues.length > 0) {
+                      showVitalIssues(issues);
+                      return;
+                    }
                     setSavingVitals(true);
                     try {
                       await saveStationVitals({
@@ -386,9 +495,17 @@ function StationTriagePage() {
                           vitals,
                         },
                       });
+                      setVitalsRecordedToday(true);
+                      setVitalIssues([]);
+                      setVitalsError(null);
                       toast.success(t("station.triage.vitalsSaved"));
-                    } catch {
-                      toast.error(t("station.triage.vitalsFailed"));
+                    } catch (error) {
+                      const message =
+                        error instanceof Error && error.message
+                          ? error.message
+                          : t("station.triage.vitalsFailed");
+                      setVitalsError(message);
+                      toast.error(message);
                     } finally {
                       setSavingVitals(false);
                     }
@@ -419,28 +536,47 @@ function StationTriagePage() {
                   {specialties.map((department) => {
                     const load = loadsById.get(department.id);
                     const waitingCount = load?.waitingCount ?? 0;
-                    const selected = selectedSpecialties.includes(
-                      department.id,
-                    );
+                    const unstaffed = load?.unstaffed === true;
+                    const selected =
+                      !unstaffed &&
+                      selectedSpecialties.includes(department.id);
                     return (
                       <label
                         key={department.id}
-                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                        data-testid={`triage-specialty-${department.id}`}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                          unstaffed
+                            ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-70"
+                            : "cursor-pointer"
+                        } ${
                           selected
                             ? "border-primary bg-primary/10"
-                            : "border-border bg-background"
-                        } ${load?.crowded ? "border-amber-400" : ""}`}
+                            : unstaffed
+                              ? ""
+                              : "border-border bg-background"
+                        } ${load?.crowded && !unstaffed ? "border-amber-400" : ""}`}
                       >
                         <Checkbox
                           checked={selected}
+                          disabled={unstaffed}
                           onCheckedChange={(checked) =>
                             toggleSpecialty(department.id, checked === true)
                           }
                         />
-                        {t("station.triage.specialtyChip", {
-                          name: department.name,
-                          count: waitingCount,
-                        })}
+                        <span>
+                          {t("station.triage.specialtyChip", {
+                            name: department.name,
+                            count: waitingCount,
+                          })}
+                          {unstaffed ? (
+                            <span
+                              className="ml-2 text-xs"
+                              data-testid="triage-unstaffed-note"
+                            >
+                              {t("station.triage.noAssignedStaff")}
+                            </span>
+                          ) : null}
+                        </span>
                       </label>
                     );
                   })}
@@ -473,6 +609,22 @@ function StationTriagePage() {
                   </AlertDescription>
                 </Alert>
               ) : null}
+              {vitalsError ? (
+                <p
+                  className="text-sm text-destructive"
+                  data-testid="triage-vitals-required"
+                >
+                  {vitalsError}
+                </p>
+              ) : null}
+              {sendError ? (
+                <p
+                  className="text-sm text-destructive"
+                  data-testid="triage-send-error"
+                >
+                  {sendError}
+                </p>
+              ) : null}
               <Button
                 disabled={sending || specialties.length === 0 || !clinicId}
                 onClick={async () => {
@@ -484,7 +636,18 @@ function StationTriagePage() {
                     toast.error(t("station.triage.selectSpecialty"));
                     return;
                   }
+                  const enteredVitals = stationVitalsHaveAnyValue(vitals);
+                  const followUpWithoutNewVitals =
+                    !enteredVitals && vitalsRecordedToday;
+                  if (!followUpWithoutNewVitals) {
+                    const issues = issuesFromInputs(vitalInputs);
+                    if (issues.length > 0) {
+                      showVitalIssues(issues);
+                      return;
+                    }
+                  }
                   setSending(true);
+                  setSendError(null);
                   try {
                     await sendStationPatientToSpecialties({
                       data: {
@@ -492,6 +655,7 @@ function StationTriagePage() {
                         patientId: patient.id,
                         departmentIds: selectedSpecialties,
                         visitId,
+                        vitals: followUpWithoutNewVitals ? null : vitals,
                       },
                     });
                     toast.success(t("station.triage.sent"));
@@ -504,8 +668,13 @@ function StationTriagePage() {
                       to: "/app/station",
                       search: { clinicId },
                     });
-                  } catch {
-                    toast.error(t("station.triage.sendFailed"));
+                  } catch (error) {
+                    const message =
+                      error instanceof Error && error.message
+                        ? error.message
+                        : t("station.triage.sendFailed");
+                    setSendError(message);
+                    toast.error(message);
                   } finally {
                     setSending(false);
                   }

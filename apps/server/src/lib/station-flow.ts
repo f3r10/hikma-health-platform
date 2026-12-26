@@ -1,7 +1,18 @@
 import db, { type Database } from "@/db";
 import { normalizeDepartmentCode } from "@/lib/pras/catalog";
 import { pickLeastLoadedOnDutyProvider } from "@/lib/station-duty";
-import { getUserAssignedDepartmentIds } from "@/lib/user-area-assignment";
+import {
+  TRIAGE_UNSTAFFED_SPECIALTY_ERROR,
+  TRIAGE_VITALS_REQUIRED_ERROR,
+  assertCompleteStationTriageVitals,
+  specialtyRoutingBlocked,
+  stationVitalsHaveAnyValue,
+} from "@/lib/station-triage-rules";
+import {
+  clinicHasAnyAreaAssignments,
+  getUserAssignedDepartmentIds,
+  listAssignedUsersForDepartment,
+} from "@/lib/user-area-assignment";
 import { type Kysely, sql } from "kysely";
 import { v1 as uuidV1 } from "uuid";
 
@@ -479,6 +490,8 @@ export async function recordStationVitals(
   },
   database: StationDb = db,
 ): Promise<{ visitId: string; vitalId: string }> {
+  assertCompleteStationTriageVitals(input.vitals);
+
   const visitId =
     input.visitId && input.visitId.length > 0
       ? input.visitId
@@ -610,6 +623,34 @@ async function findPendingWalkIn(
   return null;
 }
 
+async function assertSpecialtiesHaveAssignedStaff(
+  clinicId: string,
+  departmentIds: string[],
+  database: StationDb,
+): Promise<void> {
+  const brigadeHasAssignments = await clinicHasAnyAreaAssignments(
+    clinicId,
+    database,
+  );
+  if (!brigadeHasAssignments) return;
+
+  for (const departmentId of departmentIds) {
+    const assignedUserIds = await listAssignedUsersForDepartment(
+      clinicId,
+      departmentId,
+      database,
+    );
+    if (
+      specialtyRoutingBlocked({
+        brigadeHasAssignments,
+        assignedStaffCount: assignedUserIds.length,
+      })
+    ) {
+      throw new Error(TRIAGE_UNSTAFFED_SPECIALTY_ERROR);
+    }
+  }
+}
+
 export async function sendPatientToSpecialties(
   input: {
     clinicId: string;
@@ -618,12 +659,14 @@ export async function sendPatientToSpecialties(
     userId: string;
     providerName: string;
     visitId?: string | null;
+    vitals?: StationVitalsInput | null;
   },
   database: StationDb = db,
 ): Promise<{
   visitId: string;
   createdAppointmentIds: string[];
   reusedAppointmentIds: string[];
+  vitalId: string | null;
 }> {
   const uniqueDepartmentIds = [...new Set(input.departmentIds.filter(Boolean))];
   if (uniqueDepartmentIds.length === 0) {
@@ -641,6 +684,12 @@ export async function sendPatientToSpecialties(
     return department;
   });
 
+  await assertSpecialtiesHaveAssignedStaff(
+    input.clinicId,
+    selected.map((department) => department.id),
+    database,
+  );
+
   const visitId =
     input.visitId && input.visitId.length > 0
       ? input.visitId
@@ -653,6 +702,33 @@ export async function sendPatientToSpecialties(
           },
           database,
         );
+
+  let vitalId: string | null = null;
+  if (stationVitalsHaveAnyValue(input.vitals)) {
+    assertCompleteStationTriageVitals(input.vitals);
+    const recorded = await recordStationVitals(
+      {
+        clinicId: input.clinicId,
+        patientId: input.patientId,
+        visitId,
+        providerId: input.userId,
+        providerName: input.providerName,
+        vitals: input.vitals ?? {},
+      },
+      database,
+    );
+    vitalId = recorded.vitalId;
+  } else {
+    const existingVitals = await getLatestStationVitals(
+      input.patientId,
+      visitId,
+      database,
+    );
+    if (!existingVitals) {
+      assertCompleteStationTriageVitals(input.vitals);
+      throw new Error(TRIAGE_VITALS_REQUIRED_ERROR);
+    }
+  }
 
   const createdAppointmentIds: string[] = [];
   const reusedAppointmentIds: string[] = [];
@@ -718,7 +794,7 @@ export async function sendPatientToSpecialties(
     createdAppointmentIds.push(appointmentId);
   }
 
-  return { visitId, createdAppointmentIds, reusedAppointmentIds };
+  return { visitId, createdAppointmentIds, reusedAppointmentIds, vitalId };
 }
 
 export async function getSpecialtyQueue(

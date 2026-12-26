@@ -64,11 +64,20 @@ export const catalog = {
     savingVitals: "Guardando signos vitales...",
     vitalsSaved: "Signos vitales guardados",
     vitalsFailed: "No se pudieron guardar los signos vitales",
+    vitalsOnFile: "Los signos vitales de la visita de hoy ya están registrados.",
+    vitalsRequired:
+      "Complete todos los signos vitales antes de guardar o enviar al paciente.",
+    vitalsInvalid: "Ingrese un valor válido para cada signo vital.",
+    vitalMissing: "Este signo vital es obligatorio.",
+    vitalInvalid: "Ingrese un valor válido.",
     specialtiesTitle: "Especialidades de la visita de hoy",
     specialtiesDescription:
       "Elija una o más especialidades activas. Cada especialidad recibe su propia entrada en la cola.",
     noSpecialties: "Esta brigada no tiene departamentos de especialidad activos.",
     specialtyChip: "{{name}} · {{count}} en espera",
+    noAssignedStaff: "Sin profesional asignado",
+    unstaffedSpecialty:
+      "No se puede enviar al paciente a una especialidad sin profesional asignado.",
     crowdingTitle: "Carga alta de espera",
     crowdingLoad: "{{name}}: {{count}} en espera",
     crowdingSuggestMedical:

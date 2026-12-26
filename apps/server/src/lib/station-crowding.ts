@@ -17,6 +17,8 @@ export type TriageSpecialtyLoad = {
   onDutyCount: number;
   crowded: boolean;
   isMedicalCare: boolean;
+  assignedStaffCount: number;
+  unstaffed: boolean;
 };
 
 export type TriageCrowdingWarning =

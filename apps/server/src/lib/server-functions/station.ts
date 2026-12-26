@@ -1,5 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
 import { clinicalMiddleware } from "@/middleware/auth";
+import { LANGUAGE_COOKIE, resolveServerLanguage } from "@/i18n/language";
+import { en, es } from "@/i18n/resources";
+import {
+  TRIAGE_UNSTAFFED_SPECIALTY_ERROR,
+  TRIAGE_VITALS_INVALID_ERROR,
+  TRIAGE_VITALS_REQUIRED_ERROR,
+  type TriageVitalField,
+} from "@/lib/station-triage-rules";
 import Clinic from "@/models/clinic";
 import {
   completeSpecialtyAppointment,
@@ -190,12 +199,86 @@ export const saveStationVitals = createServerFn({ method: "POST" })
     if (!context.userId) {
       throw new Error("Unauthorized");
     }
-    return recordStationVitals({
-      ...data,
-      providerId: context.userId,
-      providerName: "",
-    });
+    try {
+      return await recordStationVitals({
+        ...data,
+        providerId: context.userId,
+        providerName: "",
+      });
+    } catch (error) {
+      throw localizedTriageError(error);
+    }
   });
+
+const TRIAGE_VITAL_FIELD_COPY_KEYS: Record<
+  TriageVitalField,
+  | "systolic"
+  | "diastolic"
+  | "heartRate"
+  | "temperature"
+  | "oxygen"
+  | "respiratoryRate"
+  | "weight"
+  | "height"
+  | "pain"
+> = {
+  systolic_bp: "systolic",
+  diastolic_bp: "diastolic",
+  heart_rate: "heartRate",
+  temperature_celsius: "temperature",
+  oxygen_saturation: "oxygen",
+  respiratory_rate: "respiratoryRate",
+  weight_kg: "weight",
+  height_cm: "height",
+  pain_level: "pain",
+};
+
+function localizedVitalFieldList(
+  fields: string,
+  copy: typeof es.station.triage,
+): string {
+  return fields
+    .split(",")
+    .map((field) => field.trim())
+    .filter(Boolean)
+    .map((field) => {
+      const key = TRIAGE_VITAL_FIELD_COPY_KEYS[field as TriageVitalField];
+      return key ? copy[key] : field;
+    })
+    .join(", ");
+}
+
+function localizedTriageError(error: unknown): Error {
+  const language = resolveServerLanguage(getCookie(LANGUAGE_COOKIE));
+  const copy = language === "en" ? en.station.triage : es.station.triage;
+  const message = error instanceof Error ? error.message : "";
+  if (
+    message === TRIAGE_VITALS_REQUIRED_ERROR ||
+    message.startsWith(`${TRIAGE_VITALS_REQUIRED_ERROR}:`)
+  ) {
+    const fields = message.includes(":")
+      ? localizedVitalFieldList(message.slice(message.indexOf(":") + 1), copy)
+      : "";
+    return new Error(
+      fields ? `${copy.vitalsRequired} ${fields}` : copy.vitalsRequired,
+    );
+  }
+  if (
+    message === TRIAGE_VITALS_INVALID_ERROR ||
+    message.startsWith(`${TRIAGE_VITALS_INVALID_ERROR}:`)
+  ) {
+    const fields = message.includes(":")
+      ? localizedVitalFieldList(message.slice(message.indexOf(":") + 1), copy)
+      : "";
+    return new Error(
+      fields ? `${copy.vitalsInvalid} ${fields}` : copy.vitalsInvalid,
+    );
+  }
+  if (message === TRIAGE_UNSTAFFED_SPECIALTY_ERROR) {
+    return new Error(copy.unstaffedSpecialty);
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
 
 export const sendStationPatientToSpecialties = createServerFn({ method: "POST" })
   .validator(
@@ -204,6 +287,7 @@ export const sendStationPatientToSpecialties = createServerFn({ method: "POST" }
       patientId: string;
       departmentIds: string[];
       visitId?: string | null;
+      vitals?: StationVitalsInput | null;
     }) => data,
   )
   .middleware([clinicalMiddleware])
@@ -211,11 +295,15 @@ export const sendStationPatientToSpecialties = createServerFn({ method: "POST" }
     if (!context.userId) {
       throw new Error("Unauthorized");
     }
-    return sendPatientToSpecialties({
-      ...data,
-      userId: context.userId,
-      providerName: "",
-    });
+    try {
+      return await sendPatientToSpecialties({
+        ...data,
+        userId: context.userId,
+        providerName: "",
+      });
+    } catch (error) {
+      throw localizedTriageError(error);
+    }
   });
 
 export const getStationSpecialtyQueue = createServerFn({ method: "GET" })

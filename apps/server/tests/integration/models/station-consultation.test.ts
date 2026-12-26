@@ -276,24 +276,10 @@ async function seedVisit() {
   const userId = await insertUser(clinicId, "provider");
   const patientId = await insertPatient();
   const departmentId = await insertDepartment(clinicId);
-  const sent = await sendPatientToSpecialties(
-    {
-      clinicId,
-      patientId,
-      departmentIds: [departmentId],
-      userId,
-      providerName: "Consult Tester",
-    },
-    testDb,
-  );
-  created.appointments.push(...sent.createdAppointmentIds);
-  created.visits.push(sent.visitId);
-
   const vitals = await recordStationVitals(
     {
       clinicId,
       patientId,
-      visitId: sent.visitId,
       providerId: userId,
       providerName: "Consult Tester",
       vitals: {
@@ -301,11 +287,30 @@ async function seedVisit() {
         diastolic_bp: 76,
         heart_rate: 72,
         temperature_celsius: 36.6,
+        oxygen_saturation: 98,
+        respiratory_rate: 16,
+        weight_kg: 70,
+        height_cm: 165,
       },
     },
     testDb,
   );
   created.vitals.push(vitals.vitalId);
+  created.visits.push(vitals.visitId);
+
+  const sent = await sendPatientToSpecialties(
+    {
+      clinicId,
+      patientId,
+      departmentIds: [departmentId],
+      userId,
+      providerName: "Consult Tester",
+      visitId: vitals.visitId,
+    },
+    testDb,
+  );
+  created.appointments.push(...sent.createdAppointmentIds);
+  created.visits.push(sent.visitId);
 
   return {
     clinicId,
