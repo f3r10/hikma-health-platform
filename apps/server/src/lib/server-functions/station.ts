@@ -89,13 +89,14 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
       given_name: string | null;
       surname: string | null;
       dateOfBirth: string | null;
+      sex: string | null;
     } | null = null;
 
     if (data.patientId) {
       const row =
         (await db
           .selectFrom("patients")
-          .select(["id", "given_name", "surname", "date_of_birth"])
+          .select(["id", "given_name", "surname", "date_of_birth", "sex"])
           .where("id", "=", data.patientId)
           .where("is_deleted", "=", false)
           .executeTakeFirst()) ?? null;
@@ -105,6 +106,7 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
             given_name: row.given_name,
             surname: row.surname,
             dateOfBirth: civilDateOnly(row.date_of_birth),
+            sex: row.sex,
           }
         : null;
 

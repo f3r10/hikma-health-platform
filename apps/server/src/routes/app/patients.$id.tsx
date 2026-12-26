@@ -1,5 +1,10 @@
 import { PatientProblemsList } from "@/components/patient/PatientProblemsList";
 import {
+  PediatricGrowthBadge,
+  PediatricGrowthPanel,
+} from "@/components/growth/pediatric-growth-panel";
+import { assessPediatricGrowth } from "@hikmahealth/common";
+import {
   AdultBmiBadge,
   PatientVitalsCard,
 } from "@/components/patient/PatientVitalsCard";
@@ -542,6 +547,8 @@ function RouteComponent() {
       <PatientVitalsCard
         vital={mostRecentVital}
         dateOfBirth={patient.date_of_birth ?? null}
+        sex={patient.sex ?? null}
+        history={initialVitals ?? []}
       />
 
       <Tabs defaultValue="visits" className="w-full">
@@ -592,6 +599,24 @@ function RouteComponent() {
             <CardContent>
               {initialVitals && initialVitals.length > 0 ? (
                 <div className="space-y-4">
+                  {mostRecentVital && (
+                    <PediatricGrowthPanel
+                      sex={patient.sex ?? null}
+                      dateOfBirth={patient.date_of_birth ?? null}
+                      heightCm={mostRecentVital.height_cm}
+                      weightKg={mostRecentVital.weight_kg}
+                      bmi={mostRecentVital.bmi}
+                      asOf={mostRecentVital.timestamp}
+                      history={initialVitals
+                        .filter((entry) => entry.id !== mostRecentVital.id)
+                        .map((entry) => ({
+                          timestamp: entry.timestamp,
+                          heightCm: entry.height_cm,
+                          weightKg: entry.weight_kg,
+                          bmi: entry.bmi,
+                        }))}
+                    />
+                  )}
                   {initialVitals.slice(0, 5).map((vital) => {
                     const bmiNumber = Number(vital.bmi);
                     const bmiText =
@@ -664,6 +689,11 @@ function RouteComponent() {
                                   />
                                 </span>
                               )}
+                              <PediatricHistoryBadges
+                                sex={patient.sex ?? null}
+                                dateOfBirth={patient.date_of_birth ?? null}
+                                vital={vital}
+                              />
                             </div>
                           </div>
                         </div>
@@ -828,5 +858,37 @@ function RouteComponent() {
       </Card>
       )}
     </div>
+  );
+}
+
+function PediatricHistoryBadges({
+  sex,
+  dateOfBirth,
+  vital,
+}: {
+  sex: string | null;
+  dateOfBirth: Date | string | null;
+  vital: {
+    timestamp: Date | string;
+    height_cm?: unknown;
+    weight_kg?: unknown;
+    bmi?: unknown;
+  };
+}) {
+  const assessment = assessPediatricGrowth({
+    sex,
+    dateOfBirth,
+    heightCm: vital.height_cm as number | string | null,
+    weightKg: vital.weight_kg as number | string | null,
+    bmi: vital.bmi as number | string | null,
+    asOf: vital.timestamp,
+  });
+  if (!assessment) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {assessment.indicators.map((result) => (
+        <PediatricGrowthBadge key={result.indicator} result={result} />
+      ))}
+    </span>
   );
 }
