@@ -25,19 +25,67 @@ type Props = {
   height?: number;
 };
 
+/** OMS / MSP traffic-light palette for WHO growth curves. */
+export const WHO_CHART_COLORS = {
+  median: "#15803D",
+  sd1: "#D97706",
+  sd2: "#DC2626",
+  sd3: "#7F1D1D",
+  patient: "#1D4ED8",
+  normalZone: "#DCFCE7",
+} as const;
+
 const SERIES: Array<{
   key: keyof Omit<WhoCurvePoint, "x">;
   stroke: string;
   width: number;
   dash?: string;
+  label: string;
 }> = [
-  { key: "sd3neg", stroke: "#991B1B", width: 1.25 },
-  { key: "sd2neg", stroke: "#9A3412", width: 1.25 },
-  { key: "sd1neg", stroke: "#7A4F01", width: 1 },
-  { key: "median", stroke: "#1B5E20", width: 2 },
-  { key: "sd1", stroke: "#7A4F01", width: 1 },
-  { key: "sd2", stroke: "#9A3412", width: 1.25 },
-  { key: "sd3", stroke: "#991B1B", width: 1.25 },
+  {
+    key: "sd3neg",
+    stroke: WHO_CHART_COLORS.sd3,
+    width: 1.6,
+    label: "-3",
+  },
+  {
+    key: "sd2neg",
+    stroke: WHO_CHART_COLORS.sd2,
+    width: 1.6,
+    label: "-2",
+  },
+  {
+    key: "sd1neg",
+    stroke: WHO_CHART_COLORS.sd1,
+    width: 1.15,
+    dash: "3.5 2.5",
+    label: "-1",
+  },
+  {
+    key: "median",
+    stroke: WHO_CHART_COLORS.median,
+    width: 2.6,
+    label: "0",
+  },
+  {
+    key: "sd1",
+    stroke: WHO_CHART_COLORS.sd1,
+    width: 1.15,
+    dash: "3.5 2.5",
+    label: "+1",
+  },
+  {
+    key: "sd2",
+    stroke: WHO_CHART_COLORS.sd2,
+    width: 1.6,
+    label: "+2",
+  },
+  {
+    key: "sd3",
+    stroke: WHO_CHART_COLORS.sd3,
+    width: 1.6,
+    label: "+3",
+  },
 ];
 
 function niceTicks(min: number, max: number, count: number): number[] {
@@ -70,6 +118,53 @@ function pathFor(
     .join(" ");
 }
 
+function bandPath(
+  points: WhoCurvePoint[],
+  upper: keyof Omit<WhoCurvePoint, "x">,
+  lower: keyof Omit<WhoCurvePoint, "x">,
+  xScale: (x: number) => number,
+  yScale: (y: number) => number,
+): string {
+  if (points.length === 0) return "";
+  const forward = points
+    .map((point, index) => {
+      const cmd = index === 0 ? "M" : "L";
+      return `${cmd}${xScale(point.x).toFixed(2)},${yScale(point[upper]).toFixed(2)}`;
+    })
+    .join(" ");
+  const back = [...points]
+    .reverse()
+    .map(
+      (point) =>
+        `L${xScale(point.x).toFixed(2)},${yScale(point[lower]).toFixed(2)}`,
+    )
+    .join(" ");
+  return `${forward} ${back} Z`;
+}
+
+function spreadLabels(
+  labels: Array<{ key: string; y: number; text: string; fill: string }>,
+  minY: number,
+  maxY: number,
+  gap = 10,
+) {
+  const placed = [...labels].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < placed.length; i += 1) {
+    if (placed[i].y - placed[i - 1].y < gap) {
+      placed[i].y = placed[i - 1].y + gap;
+    }
+  }
+  const overflow = placed.at(-1)!.y - maxY;
+  if (overflow > 0) {
+    for (const item of placed) item.y -= overflow;
+  }
+  if (placed[0] && placed[0].y < minY) {
+    const shift = minY - placed[0].y;
+    for (const item of placed) item.y += shift;
+  }
+  return placed;
+}
+
 /** Pure SVG WHO growth chart. No network and no charting library. */
 export function WhoGrowthChart({
   curve,
@@ -81,7 +176,7 @@ export function WhoGrowthChart({
   width = 520,
   height = 280,
 }: Props) {
-  const pad = { top: 28, right: 16, bottom: 42, left: 48 };
+  const pad = { top: 28, right: 28, bottom: 42, left: 48 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
 
@@ -115,6 +210,22 @@ export function WhoGrowthChart({
   const yTicks = niceTicks(domainY0, domainY1, 5);
   const history = markers.filter((marker) => !marker.current);
   const current = markers.find((marker) => marker.current) ?? markers.at(-1);
+  const trend = [...history, ...(current ? [current] : [])].sort(
+    (a, b) => a.x - b.x,
+  );
+  const lastPoint = curve.points.at(-1);
+  const edgeLabels = lastPoint
+    ? spreadLabels(
+        SERIES.map((series) => ({
+          key: series.key,
+          y: yScale(lastPoint[series.key]),
+          text: series.label,
+          fill: series.stroke,
+        })),
+        pad.top + 8,
+        pad.top + innerH - 4,
+      )
+    : [];
 
   return (
     <figure
@@ -176,21 +287,49 @@ export function WhoGrowthChart({
             </text>
           </g>
         ))}
+        <path
+          data-testid="who-normal-zone"
+          d={bandPath(curve.points, "sd2", "sd2neg", xScale, yScale)}
+          fill={WHO_CHART_COLORS.normalZone}
+          fillOpacity="0.55"
+          stroke="none"
+        />
         {SERIES.map((series) => (
           <path
             key={series.key}
+            data-series={series.key}
             d={pathFor(curve.points, series.key, xScale, yScale)}
             fill="none"
             stroke={series.stroke}
             strokeWidth={series.width}
+            strokeDasharray={series.dash}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
         ))}
-        {history.length > 1 && (
+        {edgeLabels.map((label) => (
+          <text
+            key={`edge-${label.key}`}
+            data-edge-label={label.key}
+            x={pad.left + innerW + 4}
+            y={label.y + 3}
+            textAnchor="start"
+            fontSize="9"
+            fontWeight="600"
+            fill={label.fill}
+          >
+            {label.text}
+          </text>
+        ))}
+        {trend.length > 1 && (
           <polyline
+            data-testid="who-patient-trend"
             fill="none"
-            stroke="#1D4ED8"
-            strokeWidth="1.5"
-            points={history
+            stroke={WHO_CHART_COLORS.patient}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            points={trend
               .map((marker) => `${xScale(marker.x)},${yScale(marker.y)}`)
               .join(" ")}
           />
@@ -198,25 +337,25 @@ export function WhoGrowthChart({
         {history.map((marker, index) => (
           <circle
             key={`h-${index}`}
+            data-marker="history"
             cx={xScale(marker.x)}
             cy={yScale(marker.y)}
-            r={3.5}
-            fill="#93C5FD"
-            stroke="#1D4ED8"
-            strokeWidth="1"
+            r={4}
+            fill={WHO_CHART_COLORS.patient}
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
           />
         ))}
         {current && (
-          <g>
-            <circle
-              cx={xScale(current.x)}
-              cy={yScale(current.y)}
-              r={5.5}
-              fill="#1D4ED8"
-              stroke="#FFFFFF"
-              strokeWidth="1.5"
-            />
-          </g>
+          <circle
+            data-marker="current"
+            cx={xScale(current.x)}
+            cy={yScale(current.y)}
+            r={5.5}
+            fill={WHO_CHART_COLORS.patient}
+            stroke="#FFFFFF"
+            strokeWidth="2"
+          />
         )}
         <text
           x={pad.left + innerW / 2}
@@ -240,28 +379,46 @@ export function WhoGrowthChart({
       </svg>
       <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
         <li>
-          <span className="mr-1 inline-block h-0.5 w-3 align-middle bg-[#991B1B]" />
+          <span
+            className="mr-1 inline-block h-0.5 w-3 align-middle"
+            style={{ backgroundColor: WHO_CHART_COLORS.sd3 }}
+          />
           {legend.sd3}
         </li>
         <li>
-          <span className="mr-1 inline-block h-0.5 w-3 align-middle bg-[#9A3412]" />
+          <span
+            className="mr-1 inline-block h-0.5 w-3 align-middle"
+            style={{ backgroundColor: WHO_CHART_COLORS.sd2 }}
+          />
           {legend.sd2}
         </li>
         <li>
-          <span className="mr-1 inline-block h-0.5 w-3 align-middle bg-[#7A4F01]" />
+          <span
+            className="mr-1 inline-block w-3 align-middle border-t border-dashed"
+            style={{ borderColor: WHO_CHART_COLORS.sd1 }}
+          />
           {legend.sd1}
         </li>
         <li>
-          <span className="mr-1 inline-block h-0.5 w-3 align-middle bg-[#1B5E20]" />
+          <span
+            className="mr-1 inline-block h-[3px] w-3 align-middle"
+            style={{ backgroundColor: WHO_CHART_COLORS.median }}
+          />
           {legend.median}
         </li>
         <li>
-          <span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#1D4ED8] align-middle" />
+          <span
+            className="mr-1 inline-block h-2 w-2 rounded-full align-middle ring-1 ring-white"
+            style={{ backgroundColor: WHO_CHART_COLORS.patient }}
+          />
           {legend.child}
         </li>
         {history.length > 0 && (
           <li>
-            <span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#93C5FD] align-middle" />
+            <span
+              className="mr-1 inline-block h-2 w-2 rounded-full align-middle ring-1 ring-white"
+              style={{ backgroundColor: WHO_CHART_COLORS.patient }}
+            />
             {legend.history}
           </li>
         )}

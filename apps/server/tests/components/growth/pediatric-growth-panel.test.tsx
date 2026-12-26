@@ -21,6 +21,51 @@ describe("PediatricGrowthPanel", () => {
     expect(screen.getByTestId("oms-badge-wfa")).toBeDefined();
     expect(screen.getByTestId("who-chart-wfa")).toBeDefined();
     expect(screen.getByTestId("who-chart-bfa")).toBeDefined();
+
+    const chart = screen.getByTestId("who-chart-wfa");
+    const svg = chart.querySelector("svg");
+    expect(svg).toBeTruthy();
+    expect(svg?.querySelector('[data-series="median"]')?.getAttribute("stroke")).toBe(
+      "#15803D",
+    );
+    expect(
+      Number(svg?.querySelector('[data-series="median"]')?.getAttribute("stroke-width")),
+    ).toBeGreaterThan(
+      Number(svg?.querySelector('[data-series="sd2"]')?.getAttribute("stroke-width")),
+    );
+    expect(svg?.querySelector('[data-series="sd1"]')?.getAttribute("stroke")).toBe(
+      "#D97706",
+    );
+    expect(
+      svg?.querySelector('[data-series="sd1"]')?.getAttribute("stroke-dasharray"),
+    ).toBeTruthy();
+    expect(svg?.querySelector('[data-series="sd1neg"]')?.getAttribute("stroke")).toBe(
+      "#D97706",
+    );
+    expect(svg?.querySelector('[data-series="sd2"]')?.getAttribute("stroke")).toBe(
+      "#DC2626",
+    );
+    expect(svg?.querySelector('[data-series="sd2neg"]')?.getAttribute("stroke")).toBe(
+      "#DC2626",
+    );
+    expect(svg?.querySelector('[data-series="sd3"]')?.getAttribute("stroke")).toBe(
+      "#7F1D1D",
+    );
+    expect(svg?.querySelector('[data-series="sd3neg"]')?.getAttribute("stroke")).toBe(
+      "#7F1D1D",
+    );
+    expect(svg?.querySelector('[data-testid="who-normal-zone"]')?.getAttribute("fill")).toBe(
+      "#DCFCE7",
+    );
+    expect(svg?.querySelector('[data-edge-label="median"]')?.textContent).toBe("0");
+    expect(svg?.querySelector('[data-edge-label="sd3"]')?.textContent).toBe("+3");
+    expect(svg?.querySelector('[data-edge-label="sd3neg"]')?.textContent).toBe("-3");
+    expect(svg?.querySelector('[data-marker="current"]')?.getAttribute("fill")).toBe(
+      "#1D4ED8",
+    );
+    expect(svg?.querySelector('[data-marker="current"]')?.getAttribute("stroke")).toBe(
+      "#FFFFFF",
+    );
   });
 
   it("shows OMS badges for a 10-year-old girl", () => {
@@ -84,6 +129,18 @@ describe("PediatricGrowthPanel", () => {
       />,
     );
     expect(screen.getAllByText("History").length).toBeGreaterThan(0);
+    const chart = screen.getByTestId("who-chart-wfa");
+    const svg = chart.querySelector("svg");
+    expect(svg?.querySelector('[data-testid="who-patient-trend"]')?.getAttribute("stroke")).toBe(
+      "#1D4ED8",
+    );
+    expect(svg?.querySelectorAll('[data-marker="history"]').length).toBe(2);
+    expect(
+      svg?.querySelector('[data-marker="history"]')?.getAttribute("fill"),
+    ).toBe("#1D4ED8");
+    expect(
+      svg?.querySelector('[data-marker="history"]')?.getAttribute("stroke"),
+    ).toBe("#FFFFFF");
   });
 });
 
