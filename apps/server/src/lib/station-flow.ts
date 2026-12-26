@@ -1,6 +1,7 @@
 import db, { type Database } from "@/db";
 import { normalizeDepartmentCode } from "@/lib/pras/catalog";
 import { pickLeastLoadedOnDutyProvider } from "@/lib/station-duty";
+import { getUserAssignedDepartmentIds } from "@/lib/user-area-assignment";
 import { type Kysely, sql } from "kysely";
 import { v1 as uuidV1 } from "uuid";
 
@@ -31,6 +32,7 @@ export type StationCard = {
   departmentId: string | null;
   name: string;
   waitingCount: number;
+  assigned: boolean;
 };
 
 export type AppointmentDepartmentEntry = {
@@ -146,8 +148,18 @@ export function buildStationCards(
     pharmacy: number;
     byDepartmentId: Record<string, number>;
   },
+  assignedDepartmentIds: Iterable<string> = [],
 ): StationCard[] {
+  const assigned = new Set(assignedDepartmentIds);
   const specialties = specialtyDepartments(departments);
+  const nursingAssigned = departments.some(
+    (department) =>
+      isNursingDepartment(department) && assigned.has(department.id),
+  );
+  const pharmacyAssigned = departments.some(
+    (department) =>
+      isPharmacyDepartment(department) && assigned.has(department.id),
+  );
   return [
     {
       kind: "triage",
@@ -155,6 +167,7 @@ export function buildStationCards(
       departmentId: null,
       name: "triage",
       waitingCount: waiting.triage,
+      assigned: nursingAssigned,
     },
     ...specialties.map((department) => ({
       kind: "specialty" as const,
@@ -162,6 +175,7 @@ export function buildStationCards(
       departmentId: department.id,
       name: department.name,
       waitingCount: waiting.byDepartmentId[department.id] ?? 0,
+      assigned: assigned.has(department.id),
     })),
     {
       kind: "pharmacy",
@@ -169,6 +183,7 @@ export function buildStationCards(
       departmentId: null,
       name: "pharmacy",
       waitingCount: waiting.pharmacy,
+      assigned: pharmacyAssigned,
     },
   ];
 }
@@ -293,14 +308,19 @@ async function loadTodayAppointments(database: StationDb, clinicId: string) {
 export async function getStationHub(
   clinicId: string,
   database: StationDb = db,
+  userId?: string | null,
 ): Promise<{
   departments: StationDepartment[];
   specialties: StationDepartment[];
   cards: StationCard[];
+  assignedDepartmentIds: string[];
 }> {
   const departments = await loadActiveDepartments(database, clinicId);
   const specialties = specialtyDepartments(departments);
   const appointments = await loadTodayAppointments(database, clinicId);
+  const assignedDepartmentIds = userId
+    ? await getUserAssignedDepartmentIds(userId, clinicId, database)
+    : [];
 
   const byDepartmentId: Record<string, number> = {};
   for (const specialty of specialties) {
@@ -323,11 +343,16 @@ export async function getStationHub(
   return {
     departments,
     specialties,
-    cards: buildStationCards(departments, {
-      triage: triageWaiting,
-      pharmacy: pharmacyWaiting,
-      byDepartmentId,
-    }),
+    assignedDepartmentIds,
+    cards: buildStationCards(
+      departments,
+      {
+        triage: triageWaiting,
+        pharmacy: pharmacyWaiting,
+        byDepartmentId,
+      },
+      assignedDepartmentIds,
+    ),
   };
 }
 

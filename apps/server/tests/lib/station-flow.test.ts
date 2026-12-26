@@ -82,6 +82,23 @@ describe("station card classification", () => {
     expect(cards.find((card) => card.id === "med")?.waitingCount).toBe(4);
     expect(cards.filter((card) => card.kind === "pharmacy")).toHaveLength(1);
     expect(cards.filter((card) => card.kind === "triage")).toHaveLength(1);
+    expect(cards.every((card) => card.assigned === false)).toBe(true);
+
+    const assignedCards = buildStationCards(
+      departments,
+      {
+        triage: 2,
+        pharmacy: 1,
+        byDepartmentId: { med: 4, nut: 0 },
+      },
+      ["med", "enf"],
+    );
+    expect(assignedCards.find((card) => card.id === "med")?.assigned).toBe(true);
+    expect(assignedCards.find((card) => card.id === "triage")?.assigned).toBe(
+      true,
+    );
+    expect(assignedCards.find((card) => card.id === "nut")?.assigned).toBe(false);
+    expect(assignedCards).toHaveLength(cards.length);
   });
 
   it("adds and removes specialty cards when departments change", () => {

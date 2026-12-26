@@ -20,6 +20,7 @@ export const catalog = {
     pharmacyDescription: "Recetas de hoy pendientes de dispensar.",
     specialtyDescription:
       "Pacientes de hoy en espera y atendidos en esta especialidad.",
+    yourStation: "Tu estación",
   },
   triage: {
     title: "Enfermería / Triaje",
@@ -115,6 +116,11 @@ export const catalog = {
     myQueueEmpty: "No tiene pacientes asignados en esta especialidad hoy.",
     you: "Usted",
     onDutyFailed: "No se pudo actualizar el estado de turno",
+    onDutyRestricted:
+      "Solo el personal asignado a esta especialidad puede ponerse en turno aquí.",
+    overflowHint:
+      "Usted no está asignado a esta especialidad. Aún puede tomar un paciente en espera para ayudar con el desborde.",
+    noStaffAssigned: "No hay personal asignado a esta especialidad",
   },
   handoff: {
     title: "Siguientes estaciones",

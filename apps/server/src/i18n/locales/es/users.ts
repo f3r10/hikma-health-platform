@@ -14,8 +14,10 @@ export const catalog = {
     email: "Correo electrónico",
     role: "Rol",
     createdAt: "Fecha de creación",
+    areas: "Áreas",
     actions: "Acciones",
   },
+  areasNone: "Sin áreas asignadas",
   roleCode: {
     registrar: "registrador",
     provider: "profesional",
@@ -36,7 +38,14 @@ export const catalog = {
     clinic: "Brigada",
     clinicPlaceholder: "Seleccione una brigada",
     unnamedClinic: "Brigada sin nombre",
-    clinicDescription: "El rol determina los permisos que tendrá el usuario.",
+    clinicDescription:
+      "Brigada de origen de este usuario. Las áreas de abajo corresponden a esta brigada.",
+    areas: "Áreas de la brigada",
+    areasDescription:
+      "Asigne una o más áreas de esta brigada. El turno y la asignación de pacientes nuevos siguen estas áreas cuando una especialidad ya tiene personal asignado.",
+    areasNeedBrigade: "Seleccione una brigada para asignar áreas.",
+    areasEmpty: "Esta brigada aún no tiene áreas activas.",
+    areasLoadFailed: "No se pudieron cargar las áreas de la brigada",
     role: "Rol",
     roleLocked: "Rol (no se puede cambiar para el usuario actual)",
     roleHelp: "?",

@@ -14,6 +14,8 @@ import type { StationCard } from "@/lib/station-flow";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Activity, Pill, Stethoscope } from "lucide-react";
 import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/station/")({
   beforeLoad: requireClinicalRoute,
@@ -116,10 +118,20 @@ function StationHubPage() {
             );
 
           return (
-            <Card key={card.id}>
+            <Card
+              key={card.id}
+              className={cn(
+                card.assigned && "border-primary ring-2 ring-primary/30",
+              )}
+            >
               <CardHeader className="flex flex-row items-start justify-between gap-3">
-                <div>
-                  <CardTitle>{cardTitle(card, t)}</CardTitle>
+                <div className="grid gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle>{cardTitle(card, t)}</CardTitle>
+                    {card.assigned ? (
+                      <Badge>{t("station.hub.yourStation")}</Badge>
+                    ) : null}
+                  </div>
                   <CardDescription>{cardDescription(card, t)}</CardDescription>
                 </div>
                 <div className="text-muted-foreground">{icon}</div>
