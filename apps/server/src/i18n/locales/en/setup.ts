@@ -11,7 +11,7 @@ export const catalog = {
   fields: {
     token: "Setup token",
     organizationName: "Organization name",
-    clinicName: "Clinic name",
+    clinicName: "Brigade name",
     country: "Country (optional)",
     city: "City (optional)",
     adminName: "Your name",
@@ -40,7 +40,7 @@ export const catalog = {
   errors: {
     enterToken: "Enter the setup token",
     organizationName: "Enter your organization's name",
-    clinicName: "Enter a clinic name",
+    clinicName: "Enter a brigade name",
     adminName: "Enter your name",
     adminEmail: "Enter a valid email address",
     passwordMismatch: "Passwords do not match",

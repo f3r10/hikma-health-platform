@@ -14,6 +14,18 @@ export const catalog = {
     breathsPerMin: "resp./min",
     beatsPerMin: "lpm",
   },
+  bmiCategory: {
+    bajo_peso: "Bajo peso",
+    normal: "Normal",
+    sobrepeso: "Sobrepeso",
+    obesidad_i: "Obesidad I",
+    obesidad_ii: "Obesidad II",
+    obesidad_iii: "Obesidad III",
+  },
+  bmiNote: {
+    adultOnly: "La categoría de IMC para adultos se muestra a partir de los 18 años.",
+    needsDob: "Registre la fecha de nacimiento para mostrar la categoría de IMC para adultos.",
+  },
   visits: {
     title: "Visitas recientes",
     description: "Historial de visitas del paciente",

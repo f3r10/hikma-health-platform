@@ -53,6 +53,14 @@ jest.mock("@/hooks/usePatientVitals", () => ({
   usePatientVitals: () => mockVitals(),
 }))
 
+const mockPatient = { dateOfBirth: "1980-01-15" as string | null }
+jest.mock("@/hooks/usePatientRecord", () => ({
+  usePatientRecord: () => ({
+    patient: { dateOfBirth: mockPatient.dateOfBirth },
+    isLoading: false,
+  }),
+}))
+
 import { VitalHistoryScreen } from "../../app/screens/VitalHistoryScreen"
 
 // i18n is not initialised under test, so translate() yields the raw key.
@@ -83,6 +91,7 @@ const renderScreen = () => {
 beforeEach(() => {
   mockCan.mockReturnValue(true)
   mockVitals.mockReturnValue([])
+  mockPatient.dateOfBirth = "1980-01-15"
 })
 
 describe("VitalHistoryScreen", () => {
@@ -137,5 +146,50 @@ describe("VitalHistoryScreen", () => {
 
     expect(getByText("vitalHistory:noRecordedVitals")).toBeTruthy()
     expect(queryAllByLabelText(EDIT_LABEL)).toHaveLength(0)
+  })
+
+  it("shows the adult category beside the BMI", () => {
+    mockVitals.mockReturnValue([
+      makeVital("vital-1", {
+        bmi: Option.some(22.9),
+        heightCm: Option.some(175),
+        weightKg: Option.some(70),
+      }),
+    ])
+
+    const { getByText } = renderScreen()
+
+    expect(getByText("22.9 kg/m²")).toBeTruthy()
+    expect(getByText("Normal")).toBeTruthy()
+  })
+
+  it("shows the BMI number without an adult category for a child", () => {
+    mockPatient.dateOfBirth = "2015-01-01"
+    mockVitals.mockReturnValue([
+      makeVital("vital-1", {
+        bmi: Option.some(22.9),
+        heightCm: Option.some(140),
+        weightKg: Option.some(45),
+      }),
+    ])
+
+    const { getByText, queryByText } = renderScreen()
+
+    expect(getByText("22.9 kg/m²")).toBeTruthy()
+    expect(queryByText("Normal")).toBeNull()
+  })
+
+  it("shows a stored BMI without a category when height is missing", () => {
+    mockVitals.mockReturnValue([
+      makeVital("vital-1", {
+        bmi: Option.some(22.9),
+        weightKg: Option.some(70),
+      }),
+    ])
+
+    const { getByText, queryByText } = renderScreen()
+
+    expect(getByText("22.9 kg/m²")).toBeTruthy()
+    expect(queryByText("Normal")).toBeNull()
   })
 })

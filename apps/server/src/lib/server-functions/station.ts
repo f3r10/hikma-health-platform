@@ -1,0 +1,359 @@
+import { createServerFn } from "@tanstack/react-start";
+import { clinicalMiddleware } from "@/middleware/auth";
+import Clinic from "@/models/clinic";
+import {
+  completeSpecialtyAppointment,
+  ensureTodayVisit,
+  getLatestStationVitals,
+  getPharmacyQueue,
+  getSpecialtyQueue,
+  getStationHub,
+  quickRegisterStationPatient,
+  recordStationVitals,
+  resolveActiveClinicId,
+  sendPatientToSpecialties,
+  type StationVitalsInput,
+} from "@/lib/station-flow";
+import {
+  claimSpecialtyAppointment,
+  getSpecialtyDutyState,
+  reassignSpecialtyAppointment,
+  setDoctorOnDuty,
+} from "@/lib/station-duty";
+import { ecuadorProfileEnabled } from "@hikmahealth/ecuador";
+import db from "@/db";
+
+async function loadClinics() {
+  const clinics = await Clinic.getAll({ includeUsers: false });
+  return clinics.map((clinic) => ({
+    id: clinic.id,
+    name: clinic.name ?? "",
+  }));
+}
+
+export const getStationBootstrap = createServerFn({ method: "GET" })
+  .validator(
+    (data: { clinicId?: string | null; userClinicId?: string | null }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    const clinics = await loadClinics();
+    const clinicId = resolveActiveClinicId(
+      clinics,
+      data.clinicId,
+      data.userClinicId,
+    );
+    if (!clinicId) {
+      return { clinics, clinicId: null, hub: null };
+    }
+    const hub = await getStationHub(clinicId, db, context.userId);
+    return { clinics, clinicId, hub };
+  });
+
+export const getStationTriageContext = createServerFn({ method: "GET" })
+  .validator(
+    (data: {
+      clinicId?: string | null;
+      userClinicId?: string | null;
+      patientId?: string | null;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    const clinics = await loadClinics();
+    const clinicId = resolveActiveClinicId(
+      clinics,
+      data.clinicId,
+      data.userClinicId,
+    );
+    if (!clinicId) {
+      return {
+        clinics,
+        clinicId: null,
+        specialties: [],
+        visitId: null,
+        latestVitals: null,
+        patient: null,
+        ecuadorProfile: ecuadorProfileEnabled(),
+      };
+    }
+
+    const hub = await getStationHub(clinicId);
+    let visitId: string | null = null;
+    let latestVitals = null;
+    let patient: {
+      id: string;
+      given_name: string | null;
+      surname: string | null;
+      dateOfBirth: string | null;
+    } | null = null;
+
+    if (data.patientId) {
+      const row =
+        (await db
+          .selectFrom("patients")
+          .select(["id", "given_name", "surname", "date_of_birth"])
+          .where("id", "=", data.patientId)
+          .where("is_deleted", "=", false)
+          .executeTakeFirst()) ?? null;
+      patient = row
+        ? {
+            id: row.id,
+            given_name: row.given_name,
+            surname: row.surname,
+            dateOfBirth: civilDateOnly(row.date_of_birth),
+          }
+        : null;
+
+      if (patient && context.userId) {
+        visitId = await ensureTodayVisit({
+          clinicId,
+          patientId: patient.id,
+          providerId: context.userId,
+          providerName: "",
+        });
+        latestVitals = await getLatestStationVitals(patient.id, visitId);
+      }
+    }
+
+    return {
+      clinics,
+      clinicId,
+      specialties: hub.specialties,
+      visitId,
+      latestVitals,
+      patient,
+      ecuadorProfile: ecuadorProfileEnabled(),
+    };
+  });
+
+export const registerStationPatient = createServerFn({ method: "POST" })
+  .validator(
+    (data: {
+      clinicId: string;
+      givenName: string;
+      surname: string;
+      dateOfBirth?: string | null;
+      sex?: string | null;
+      phone?: string | null;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return quickRegisterStationPatient({
+      ...data,
+      recordedByUserId: context.userId,
+    });
+  });
+
+export const saveStationVitals = createServerFn({ method: "POST" })
+  .validator(
+    (data: {
+      clinicId: string;
+      patientId: string;
+      visitId?: string | null;
+      vitals: StationVitalsInput;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return recordStationVitals({
+      ...data,
+      providerId: context.userId,
+      providerName: "",
+    });
+  });
+
+export const sendStationPatientToSpecialties = createServerFn({ method: "POST" })
+  .validator(
+    (data: {
+      clinicId: string;
+      patientId: string;
+      departmentIds: string[];
+      visitId?: string | null;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return sendPatientToSpecialties({
+      ...data,
+      userId: context.userId,
+      providerName: "",
+    });
+  });
+
+export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
+  .validator(
+    (data: {
+      clinicId?: string | null;
+      userClinicId?: string | null;
+      departmentId: string;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    const clinics = await loadClinics();
+    const clinicId = resolveActiveClinicId(
+      clinics,
+      data.clinicId,
+      data.userClinicId,
+    );
+    if (!clinicId) {
+      return {
+        clinics,
+        clinicId: null,
+        department: null,
+        waiting: [],
+        attended: [],
+        onDutyDoctors: [],
+        brigadeProviders: [],
+        reassignCandidates: [],
+        currentUserOnDuty: false,
+        currentUserAssigned: false,
+        currentUserCanToggleDuty: false,
+        specialtyHasAssignments: false,
+        brigadeHasAssignments: false,
+        currentUserId: context.userId,
+      };
+    }
+    const queue = await getSpecialtyQueue(clinicId, data.departmentId);
+    const duty = queue.department
+      ? await getSpecialtyDutyState({
+          clinicId,
+          departmentId: data.departmentId,
+          currentUserId: context.userId,
+        })
+      : {
+          onDutyDoctors: [],
+          brigadeProviders: [],
+          reassignCandidates: [],
+          currentUserOnDuty: false,
+          currentUserAssigned: false,
+          currentUserCanToggleDuty: false,
+          specialtyHasAssignments: false,
+          brigadeHasAssignments: false,
+        };
+    return {
+      clinics,
+      clinicId,
+      ...queue,
+      ...duty,
+      currentUserId: context.userId,
+    };
+  });
+
+export const completeStationSpecialty = createServerFn({ method: "POST" })
+  .validator(
+    (data: {
+      appointmentId: string;
+      clinicId: string;
+      departmentId: string;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return completeSpecialtyAppointment({
+      ...data,
+      seenByUserId: context.userId,
+    });
+  });
+
+export const setStationSpecialtyOnDuty = createServerFn({ method: "POST" })
+  .validator(
+    (data: { clinicId: string; departmentId: string; onDuty: boolean }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return setDoctorOnDuty({
+      ...data,
+      userId: context.userId,
+    });
+  });
+
+export const claimStationSpecialtyAppointment = createServerFn({
+  method: "POST",
+})
+  .validator(
+    (data: {
+      appointmentId: string;
+      clinicId: string;
+      departmentId: string;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return claimSpecialtyAppointment({
+      ...data,
+      userId: context.userId,
+    });
+  });
+
+export const reassignStationSpecialtyAppointment = createServerFn({
+  method: "POST",
+})
+  .validator(
+    (data: {
+      appointmentId: string;
+      clinicId: string;
+      departmentId: string;
+      providerId: string | null;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return reassignSpecialtyAppointment(data);
+  });
+
+/** Civil YYYY-MM-DD. A Date from the driver is read in UTC so the day does not shift. */
+function civilDateOnly(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(value.getUTCDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  const matched = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
+  return matched ? matched[1] : null;
+}
+
+export const getStationPharmacyQueue = createServerFn({ method: "GET" })
+  .validator(
+    (data: { clinicId?: string | null; userClinicId?: string | null }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data }) => {
+    const clinics = await loadClinics();
+    const clinicId = resolveActiveClinicId(
+      clinics,
+      data.clinicId,
+      data.userClinicId,
+    );
+    if (!clinicId) {
+      return { clinics, clinicId: null, items: [] };
+    }
+    const items = await getPharmacyQueue(clinicId);
+    return { clinics, clinicId, items };
+  });

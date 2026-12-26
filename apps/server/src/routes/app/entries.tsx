@@ -3,8 +3,10 @@ import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import React from "react";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 export const Route = createFileRoute("/app/entries")({
+  beforeLoad: requireAdminRoute,
   component: RootComponent,
 });
 

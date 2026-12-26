@@ -4,11 +4,15 @@ import {
   formatPlace,
   generateCedula,
   identityDocumentError,
+  classifyIdentityNumber,
+  cascadePlace,
+  ECUADOR_ETHNICITY_OPTIONS,
   listCantons,
   listParishes,
   listProvinces,
   mergeEcuadorRegistrationFields,
   ecuadorRegistrationFields,
+  parsePlace,
   placeError,
   serializePlace,
   validateCedula,
@@ -63,6 +67,30 @@ describe("Ecuadorian cédula módulo 10", () => {
     expect(identityDocumentError("", "1750000001")).toBeNull();
     expect(identityDocumentError(undefined, "1750000001")).toBeNull();
   });
+
+  it("treats a 10-digit value as a cédula and any other value as a passport", () => {
+    expect(classifyIdentityNumber("1750000000")).toEqual({
+      kind: "cedula",
+      type: "cedula",
+      value: "1750000000",
+      error: null,
+    });
+    expect(classifyIdentityNumber("1750000001")).toMatchObject({
+      kind: "cedula",
+      type: "cedula",
+      error: "check_digit",
+    });
+    expect(classifyIdentityNumber("AB123456")).toEqual({
+      kind: "passport",
+      type: "pasaporte",
+      value: "AB123456",
+      error: null,
+    });
+    expect(classifyIdentityNumber("")).toMatchObject({
+      kind: "empty",
+      error: "required",
+    });
+  });
 });
 
 describe("Ecuador DPA catalog", () => {
@@ -82,6 +110,61 @@ describe("Ecuador DPA catalog", () => {
     expect(placeError(quito())).toBeNull();
     expect(placeError(serializePlace({ province: "17", canton: "", parish: "" }))).toBeTruthy();
     expect(placeError('{"province":"99","canton":"9901","parish":"990150"}')).toBeTruthy();
+  });
+
+  it("cascades provincia → cantón → parroquia and clears lower levels", () => {
+    const afterProvince = cascadePlace("", "province", "17");
+    expect(parsePlace(afterProvince)).toEqual({
+      province: "17",
+      canton: "",
+      parish: "",
+    });
+    expect(listCantons("17").every((canton) => canton.code.startsWith("17"))).toBe(
+      true,
+    );
+
+    const afterCanton = cascadePlace(afterProvince, "canton", "1701");
+    expect(parsePlace(afterCanton)).toEqual({
+      province: "17",
+      canton: "1701",
+      parish: "",
+    });
+    expect(
+      listParishes("1701").every((parish) => parish.code.startsWith("1701")),
+    ).toBe(true);
+
+    const complete = cascadePlace(afterCanton, "parish", "170150");
+    expect(placeError(complete)).toBeNull();
+
+    const switched = cascadePlace(complete, "province", "01");
+    expect(parsePlace(switched)).toEqual({
+      province: "01",
+      canton: "",
+      parish: "",
+    });
+    expect(listCantons("01").some((canton) => canton.code === "1701")).toBe(
+      false,
+    );
+  });
+});
+
+describe("Ecuador MSP / INEC ethnicity list", () => {
+  it("exposes the eight standard options in order", () => {
+    expect(ECUADOR_ETHNICITY_OPTIONS.map((option) => option.es)).toEqual([
+      "Indígena",
+      "Afroecuatoriano/a",
+      "Negro/a",
+      "Mulato/a",
+      "Montubio/a",
+      "Mestizo/a",
+      "Blanco/a",
+      "Otro",
+    ]);
+    expect(
+      mergeEcuadorRegistrationFields([]).find(
+        (field) => field.column === "ethnicity",
+      )?.options,
+    ).toHaveLength(8);
   });
 });
 

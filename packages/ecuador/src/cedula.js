@@ -103,3 +103,25 @@ export function identityDocumentMessage(documentType, number, language = "en") {
   const table = MESSAGES[language] ?? MESSAGES.en;
   return table[code];
 }
+
+/**
+ * Nurse intake: a 10-digit value is a cédula and must pass módulo 10.
+ * Any other non-empty value is accepted as a passport.
+ */
+export function classifyIdentityNumber(number) {
+  const raw = String(number ?? "").trim();
+  if (!raw) {
+    return { kind: "empty", type: "", value: "", error: "required" };
+  }
+  const digits = digitsOf(raw);
+  if (/^\d{10}$/.test(digits)) {
+    const result = validateCedula(digits);
+    return {
+      kind: "cedula",
+      type: "cedula",
+      value: digits,
+      error: result.ok ? null : result.code,
+    };
+  }
+  return { kind: "passport", type: "pasaporte", value: raw, error: null };
+}

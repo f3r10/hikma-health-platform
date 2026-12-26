@@ -22,8 +22,13 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { createServerCaller } from "@/integrations/trpc/router";
 import { Result } from "@/lib/result";
 import { getAllClinics } from "@/lib/server-functions/clinics";
+import { getCurrentUser } from "@/lib/server-functions/auth";
 import { civilDateFromLocalDate } from "@/lib/utils";
-import { adminMiddleware } from "@/middleware/auth";
+import { EcuadorIntakeForm } from "@/components/patient/EcuadorIntakeForm";
+import { ecuadorProfileEnabled } from "@hikmahealth/ecuador";
+import { clinicalMiddleware } from "@/middleware/auth";
+import { isAdminWebRole } from "@/lib/auth/web-access";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 import Language from "@/models/language";
 import PatientRegistrationForm from "@/models/patient-registration-form";
 import {
@@ -45,7 +50,7 @@ import {
   type validationError,
 } from "@hikmahealth/forms/Rules";
 import { Logger } from "@hikmahealth/js-utils";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 import type { TFunction } from "i18next";
@@ -84,7 +89,7 @@ type RegisterPatientInput = {
 
 export const createPatient = createServerFn({ method: "POST" })
   .validator((data: RegisterPatientInput) => data)
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const token = getCookie("token");
     if (!token) throw new Error("Unauthorized");
@@ -104,17 +109,38 @@ export const createPatient = createServerFn({ method: "POST" })
 export const getAllPatientRegistrationForms = createServerFn({
   method: "GET",
 })
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async () => {
     return PatientRegistrationForm.getAll();
   });
 
+/** Read on the server so a client-side navigation still sees HIKMA_ECUADOR_PROFILE. */
+export const getEcuadorProfileFlag = createServerFn({ method: "GET" })
+  .middleware([clinicalMiddleware])
+  .handler(async () => ecuadorProfileEnabled());
+
 export const Route = createFileRoute("/app/patients/register")({
+  beforeLoad: requireClinicalRoute,
+  validateSearch: (search: Record<string, unknown>) => ({
+    from: search.from === "triage" ? ("triage" as const) : undefined,
+    clinicId:
+      typeof search.clinicId === "string" && search.clinicId.length > 0
+        ? search.clinicId
+        : undefined,
+  }),
   component: RouteComponent,
   loader: async () => {
     const patientRegistrationForm = await getAllPatientRegistrationForms();
     const clinicsList = Result.getOrElse(await getAllClinics(), []);
-    return { patientRegistrationForm: patientRegistrationForm[0], clinicsList };
+    const user = await getCurrentUser();
+    const userClinicId =
+      user && typeof user.clinic_id === "string" ? user.clinic_id : null;
+    return {
+      patientRegistrationForm: patientRegistrationForm[0],
+      clinicsList,
+      ecuadorProfile: await getEcuadorProfileFlag(),
+      userClinicId,
+    };
   },
 });
 
@@ -125,10 +151,16 @@ function formContentLanguageLabel(code: string, t: TFunction): string {
   return code;
 }
 
+const appRoute = getRouteApi("/app");
+
 function RouteComponent() {
   const { t } = useAppTranslation();
   const [lang, setLang] = useRegistrationContentLanguage();
-  const { patientRegistrationForm, clinicsList } = Route.useLoaderData();
+  const { patientRegistrationForm, clinicsList, ecuadorProfile, userClinicId } =
+    Route.useLoaderData();
+  const { from, clinicId: searchClinicId } = Route.useSearch();
+  const { currentUser } = appRoute.useLoaderData();
+  const canAdminPatients = isAdminWebRole(currentUser?.role);
   const navigate = Route.useNavigate();
 
   const {
@@ -360,6 +392,34 @@ function RouteComponent() {
     }
   };
 
+  if (ecuadorProfile) {
+    const clinicId =
+      searchClinicId ??
+      userClinicId ??
+      (clinicsList[0] && typeof clinicsList[0].id === "string"
+        ? clinicsList[0].id
+        : null);
+    return (
+      <EcuadorIntakeForm
+        clinicId={clinicId}
+        registerPatient={(payload) => createPatient({ data: payload })}
+        onRegistered={(patientId) => {
+          if (from === "triage") {
+            navigate({
+              to: "/app/station/triage",
+              search: {
+                clinicId: clinicId ?? undefined,
+                patientId,
+              },
+            });
+            return;
+          }
+          navigate({ to: `/app/patients/${patientId}` });
+        }}
+      />
+    );
+  }
+
   if (!patientRegistrationForm) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-8">
@@ -368,13 +428,20 @@ function RouteComponent() {
             {t("patients.registration.unavailableTitle")}
           </h2>
           <p className="text-gray-600">
-            {t("patients.registration.unavailableBody")}
+            {canAdminPatients
+              ? t("patients.registration.unavailableBody")
+              : t("patients.registration.unavailableProviderBody")}
           </p>
-          <Link to="/app/patients/customize-registration-form" className="mt-4">
-            <Button className="primary">
-              {t("patients.registration.createForm")}
-            </Button>
-          </Link>
+          {canAdminPatients && (
+            <Link
+              to="/app/patients/customize-registration-form"
+              className="mt-4"
+            >
+              <Button className="primary">
+                {t("patients.registration.createForm")}
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
     );

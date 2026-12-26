@@ -15,7 +15,7 @@ import {
   buildPatientAttributeInsertValues,
 } from "./builders";
 import { logAuditEvent } from "./audit";
-import { adminMiddleware } from "@/middleware/auth";
+import { clinicalMiddleware } from "@/middleware/auth";
 import { v1 as uuidv1 } from "uuid";
 import { getCookie } from "@tanstack/react-start/server";
 import { LANGUAGE_COOKIE, resolveServerLanguage } from "@/i18n/language";
@@ -40,6 +40,7 @@ export const getAllPatients = createServerFn({
   method: "GET",
 })
   .validator((data?: { offset?: number; limit?: number }) => data || {})
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -50,7 +51,7 @@ export const getAllPatients = createServerFn({
     }> => {
       return Sentry.startSpan({ name: "getAllPatients" }, async () => {
         const authorized = await userRoleTokenHasCapability([
-          User.CAPABILITIES.READ_ALL_PATIENT,
+          User.CAPABILITIES.READ_PATIENT,
         ]);
 
         if (!authorized) {
@@ -94,6 +95,7 @@ export const searchPatients = createServerFn({ method: "GET" })
       clinicIds?: string[];
     }) => data,
   )
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -104,7 +106,7 @@ export const searchPatients = createServerFn({ method: "GET" })
     }> => {
       return Sentry.startSpan({ name: "searchPatients" }, async () => {
         const authorized = await userRoleTokenHasCapability([
-          User.CAPABILITIES.READ_ALL_PATIENT,
+          User.CAPABILITIES.READ_PATIENT,
         ]);
 
         if (!authorized) {
@@ -173,7 +175,7 @@ export const getPatientById = createServerFn({
   method: "GET",
 })
   .validator((data: { id: string }) => data)
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -238,7 +240,7 @@ export const softDeletePatientsByIds = createServerFn({
  */
 export const createPatient = createServerFn({ method: "POST" })
   .validator((data: CreatePatientInput) => data)
-  .middleware([permissionsMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -246,7 +248,12 @@ export const createPatient = createServerFn({ method: "POST" })
     }): Promise<
       { success: true; id: string } | { success: false; error: string }
     > => {
-      if (!context.userId) {
+      if (
+        !context.userId ||
+        (context.role !== User.ROLES.PROVIDER &&
+          context.role !== User.ROLES.ADMIN &&
+          context.role !== User.ROLES.SUPER_ADMIN)
+      ) {
         return Promise.reject({
           message: "Unauthorized",
           source: "createPatient",
@@ -358,13 +365,18 @@ export const createPatient = createServerFn({ method: "POST" })
 /** Update only the patient fields present in `data`. Online mode only. */
 export const updatePatient = createServerFn({ method: "POST" })
   .validator((data: UpdatePatientInput) => data)
-  .middleware([permissionsMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
       context,
     }): Promise<{ success: true } | { success: false; error: string }> => {
-      if (!context.userId) {
+      if (
+        !context.userId ||
+        (context.role !== User.ROLES.PROVIDER &&
+          context.role !== User.ROLES.ADMIN &&
+          context.role !== User.ROLES.SUPER_ADMIN)
+      ) {
         return Promise.reject({
           message: "Unauthorized",
           source: "updatePatient",

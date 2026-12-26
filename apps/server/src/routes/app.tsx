@@ -33,12 +33,23 @@ import { DefaultCredentialBanner } from "@/components/setup/default-credential-b
 import type { DefaultCredentialStatus } from "@/lib/setup/default-credential";
 import { LanguageSwitcher } from "@/i18n/language-switcher";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import {
+  canAccessWebPath,
+  isClinicalWebRole,
+  PROVIDER_LANDING_PATH,
+} from "@/lib/auth/web-access";
 
 export const Route = createFileRoute("/app")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const user = await getCurrentUser();
     if (!user) {
       throw redirect({ to: "/", replace: true });
+    }
+    if (!isClinicalWebRole(user.role)) {
+      throw redirect({ to: "/", replace: true });
+    }
+    if (!canAccessWebPath(user.role, location.pathname)) {
+      throw redirect({ to: PROVIDER_LANDING_PATH, replace: true });
     }
   },
   component: RouteComponent,
@@ -214,6 +225,18 @@ function getBreadcrumbs(path: string, items: typeof navData.navMain) {
           nameKey: subItem.titleKey,
           name: "",
           url: subItem.url,
+        });
+      } else if (mainSection === "station" && pathParts[1] === "pharmacy") {
+        breadcrumbs.push({
+          nameKey: "nav.stationPharmacy",
+          name: "",
+          url: fullSubPath,
+        });
+      } else if (mainSection === "station" && pathParts[1] === "specialty") {
+        breadcrumbs.push({
+          nameKey: "nav.stationSpecialty",
+          name: "",
+          url: fullSubPath,
         });
       } else {
         // If no exact match found, just add the subpath as is

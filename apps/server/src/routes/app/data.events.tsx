@@ -35,6 +35,7 @@ import { createServerFn } from "@tanstack/react-start";
 import User from "@/models/user";
 import { getCurrentUser } from "@/lib/server-functions/auth";
 import { Logger } from "@hikmahealth/js-utils";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 // Function endpoint to get all the event data for exports (no pagination)
 // const getEventDataForExport = createServerFn({ method: "GET" }).handler(
@@ -58,6 +59,7 @@ import { Logger } from "@hikmahealth/js-utils";
 // );
 
 export const Route = createFileRoute("/app/data/events")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     return {

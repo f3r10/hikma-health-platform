@@ -61,6 +61,14 @@ jest.mock("@/hooks/usePatientVitals", () => ({
   usePatientVitals: () => mockVitals(),
 }))
 
+const mockPatient = { dateOfBirth: "1980-01-15" as string | null }
+jest.mock("@/hooks/usePatientRecord", () => ({
+  usePatientRecord: () => ({
+    patient: { dateOfBirth: mockPatient.dateOfBirth },
+    isLoading: false,
+  }),
+}))
+
 const mockCreateMutate = jest.fn(async () => ({ id: "new-vital" }))
 const mockUpdateMutate = jest.fn(async () => ({ id: "vital-1" }))
 jest.mock("@/hooks/useCreateVitals", () => ({
@@ -99,6 +107,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockCan.mockReturnValue(true)
   mockVitals.mockReturnValue([])
+  mockPatient.dateOfBirth = "1980-01-15"
 })
 
 describe("VitalFormScreen editing an existing entry", () => {
@@ -286,6 +295,33 @@ describe("VitalFormScreen BMI plausibility", () => {
     fireEvent.changeText(getByPlaceholderText("Enter weight"), "70")
 
     expect(queryByText(BMI_WARNING)).toBeNull()
+  })
+
+  it("shows the adult category next to the computed BMI", () => {
+    const { getByText, getByPlaceholderText } = renderScreen({ patientId: "patient-1" })
+
+    fireEvent.changeText(getByPlaceholderText("Enter height"), "170")
+    fireEvent.changeText(getByPlaceholderText("Enter weight"), "70")
+
+    expect(getByText(/24\.2 kg/)).toBeTruthy()
+    expect(getByText("Normal")).toBeTruthy()
+  })
+
+  it("shows the number without an adult category for a child", () => {
+    const child = new Date()
+    child.setFullYear(child.getFullYear() - 8)
+    const month = String(child.getMonth() + 1).padStart(2, "0")
+    const day = String(child.getDate()).padStart(2, "0")
+    mockPatient.dateOfBirth = `${child.getFullYear()}-${month}-${day}`
+    const { getByText, queryByText, getByPlaceholderText } = renderScreen({
+      patientId: "patient-1",
+    })
+
+    fireEvent.changeText(getByPlaceholderText("Enter height"), "170")
+    fireEvent.changeText(getByPlaceholderText("Enter weight"), "70")
+
+    expect(getByText(/24\.2 kg/)).toBeTruthy()
+    expect(queryByText("Normal")).toBeNull()
   })
 
   it("still saves, since the warning does not block", async () => {

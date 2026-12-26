@@ -36,6 +36,7 @@ import Creatable from "react-select/creatable";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 // SERVER FUNCTIONS
 
@@ -132,6 +133,7 @@ const getDeviceById = createServerFn({ method: "GET" })
 // ROUTE
 
 export const Route = createFileRoute("/app/settings/devices/edit/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const deviceId = params._splat === "new" ? null : params._splat;

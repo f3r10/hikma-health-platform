@@ -1,9 +1,9 @@
 import {
+  cascadePlace,
   listCantons,
   listParishes,
   listProvinces,
   parsePlace,
-  serializePlace,
 } from "@hikmahealth/ecuador";
 import {
   Select,
@@ -51,23 +51,7 @@ export function EcuadorDpaInputs({
   };
 
   const choose = (level: "province" | "canton" | "parish", code: string) => {
-    if (level === "province") {
-      onChange(serializePlace({ province: code, canton: "", parish: "" }));
-      return;
-    }
-    if (level === "canton") {
-      onChange(
-        serializePlace({ province: place.province, canton: code, parish: "" }),
-      );
-      return;
-    }
-    onChange(
-      serializePlace({
-        province: place.province,
-        canton: place.canton,
-        parish: code,
-      }),
-    );
+    onChange(cascadePlace(value, level, code));
   };
 
   return (

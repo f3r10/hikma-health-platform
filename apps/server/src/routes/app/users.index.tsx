@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 // import { getCookieToken } from "@/lib/auth/request";
 // import Token from "@/models/token";
 // import { Option } from "effect";
@@ -22,7 +23,9 @@ import {
   currentUserHasRole,
   getAllUsers,
   getClinicIdsWithUserPermission,
+  getUsersAreaAssignmentMap,
 } from "@/lib/server-functions/users";
+import { Badge } from "@/components/ui/badge";
 import UserClinicPermissions from "@/models/user-clinic-permissions";
 import { permissionsMiddleware } from "@/middleware/auth";
 import { Logger } from "@hikmahealth/js-utils";
@@ -65,6 +68,7 @@ const deleteUser = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/users/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId:
@@ -74,6 +78,7 @@ export const Route = createFileRoute("/app/users/")({
   loader: async ({ deps }) => {
     const currentUserId = await getCurrentUserId();
     const allUsers = await getAllUsers();
+    const areaAssignments = await getUsersAreaAssignmentMap();
     // Client-side scope: server fn returns the full list (no pagination yet),
     // so filtering here keeps the change minimal.
     const users = deps.clinicId
@@ -81,6 +86,7 @@ export const Route = createFileRoute("/app/users/")({
       : allUsers;
     return {
       users,
+      areaAssignments,
       filteredClinicId: deps.clinicId,
       currentUserId,
       currentUserAdminClinics: await getClinicIdsWithUserPermission({
@@ -98,6 +104,7 @@ function RouteComponent() {
   const { t, formatDate } = useAppTranslation();
   const {
     users,
+    areaAssignments,
     filteredClinicId,
     currentUserId,
     isSuperAdmin,
@@ -164,17 +171,36 @@ function RouteComponent() {
               <TableHead>{t("users.columns.name")}</TableHead>
               <TableHead>{t("users.columns.email")}</TableHead>
               <TableHead>{t("users.columns.role")}</TableHead>
+              <TableHead>{t("users.columns.areas")}</TableHead>
               <TableHead>{t("users.columns.createdAt")}</TableHead>
               <TableHead className="text-right">{t("users.columns.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {users.map((user) => (
+            {users.map((user) => {
+              const areas = (areaAssignments[user.id] ?? []).filter(
+                (area) => !user.clinic_id || area.clinicId === user.clinic_id,
+              );
+              return (
               <TableRow key={user.id}>
                 <TableCell>{user.name}</TableCell>
                 <TableCell>{user.email}</TableCell>
                 <TableCell>
                   {t(`users.roleCode.${user.role}`, { defaultValue: user.role })}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    {areas.map((area) => (
+                      <Badge key={area.departmentId} variant="secondary">
+                        {area.name}
+                      </Badge>
+                    ))}
+                    {areas.length === 0 ? (
+                      <span className="text-sm text-muted-foreground">
+                        {t("users.areasNone")}
+                      </span>
+                    ) : null}
+                  </div>
                 </TableCell>
                 <TableCell>{formatDate(user.created_at, "P")}</TableCell>
                 <TableCell className="text-right space-x-2">
@@ -219,10 +245,11 @@ function RouteComponent() {
                   </If>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
             {users.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-4">
+                <TableCell colSpan={6} className="text-center py-4">
                   {t("users.empty")}
                 </TableCell>
               </TableRow>

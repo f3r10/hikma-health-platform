@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { Effect } from "effect";
 import DrugCatalogue from "@/models/drug-catalogue";
 import * as Sentry from "@sentry/tanstackstart-react";
-import { adminMiddleware, superAdminMiddleware } from "@/middleware/auth";
+import {
+  adminMiddleware,
+  clinicalMiddleware,
+  superAdminMiddleware,
+} from "@/middleware/auth";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 
 export const saveDrug = createServerFn({ method: "POST" })
@@ -94,7 +98,7 @@ export const deleteDrug = createServerFn({ method: "POST" })
 
 export const getDrugById = createServerFn({ method: "GET" })
   .validator((data: { id: string }) => data)
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     return Sentry.startSpan({ name: "Get drug by id" }, async () => {
       const result = await Effect.runPromise(
@@ -113,7 +117,7 @@ export const getAllDrugs = createServerFn({ method: "GET" })
   .validator(
     (params: { limit?: number; offset?: number; isActive?: boolean }) => params,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     return Sentry.startSpan(
       { name: "Get all drugs from catalogue" },
@@ -145,7 +149,7 @@ export const searchDrugs = createServerFn({ method: "GET" })
   .validator(
     (params: { searchTerm: string; limit?: number; offset?: number }) => params,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     return Sentry.startSpan({ name: "Search drugs in catalogue" }, async () => {
       const result = await Effect.runPromise(

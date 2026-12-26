@@ -46,11 +46,16 @@ describe("Ecuador admin copy", () => {
   it("renders the identity card in Spanish by default language", () => {
     renderCard("es");
     expect(screen.getByText("Identificación y lugar")).toBeTruthy();
-    expect(screen.getByText("Tipo de documento")).toBeTruthy();
-    expect(screen.getByText("Número de documento")).toBeTruthy();
-    expect(screen.getByText("Teléfono de contacto")).toBeTruthy();
-    expect(screen.getByText("Lugar de nacimiento")).toBeTruthy();
-    expect(screen.getByText("Lugar de residencia")).toBeTruthy();
+    expect(screen.getAllByText("Tipo de documento").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Número de Cédula de identidad").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("Teléfono de contacto").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Lugar de nacimiento").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Lugar de residencia").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Nombres").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Apellidos").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Etnia").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Provincia").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Cantón").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Parroquia").length).toBeGreaterThan(0);
@@ -60,11 +65,14 @@ describe("Ecuador admin copy", () => {
   it("renders the identity card in English when the admin UI is English", () => {
     renderCard("en");
     expect(screen.getByText("Identification and place")).toBeTruthy();
-    expect(screen.getByText("Document type")).toBeTruthy();
-    expect(screen.getByText("Document number")).toBeTruthy();
-    expect(screen.getByText("Contact phone")).toBeTruthy();
-    expect(screen.getByText("Place of birth")).toBeTruthy();
-    expect(screen.getByText("Place of residence")).toBeTruthy();
+    expect(screen.getAllByText("Document type").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("National ID number").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Contact phone").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Place of birth").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Place of residence").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Given names").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Surnames").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ethnicity").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Province").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Canton").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Parish").length).toBeGreaterThan(0);

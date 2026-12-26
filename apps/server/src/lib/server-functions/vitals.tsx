@@ -4,15 +4,17 @@ import { userRoleTokenHasCapability } from "../auth/request";
 import User from "@/models/user";
 import * as Sentry from "@sentry/tanstackstart-react";
 import { Logger } from "@hikmahealth/js-utils";
+import { clinicalMiddleware } from "@/middleware/auth";
 
 export const getPatientVitals = createServerFn({
   method: "GET",
 })
   .validator((data: { patientId: string }) => data)
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }): Promise<PatientVital.EncodedT[]> => {
     return Sentry.startSpan({ name: "getPatientVitals" }, async () => {
       const authorized = await userRoleTokenHasCapability([
-        User.CAPABILITIES.READ_ALL_PATIENT,
+        User.CAPABILITIES.READ_PATIENT,
       ]);
 
       if (!authorized) {
@@ -38,10 +40,11 @@ export const getMostRecentVital = createServerFn({
   method: "GET",
 })
   .validator((data: { patientId: string }) => data)
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     return Sentry.startSpan({ name: "getMostRecentVital" }, async () => {
       const authorized = await userRoleTokenHasCapability([
-        User.CAPABILITIES.READ_ALL_PATIENT,
+        User.CAPABILITIES.READ_PATIENT,
       ]);
 
       if (!authorized) {
@@ -69,10 +72,11 @@ export const getVitalsByDateRange = createServerFn({
   .validator(
     (data: { patientId: string; startDate: string; endDate: string }) => data,
   )
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     return Sentry.startSpan({ name: "getVitalsByDateRange" }, async () => {
       const authorized = await userRoleTokenHasCapability([
-        User.CAPABILITIES.READ_ALL_PATIENT,
+        User.CAPABILITIES.READ_PATIENT,
       ]);
 
       if (!authorized) {
@@ -102,10 +106,11 @@ export const createPatientVital = createServerFn({
   method: "POST",
 })
   .validator((data: PatientVital.Table.NewPatientVitals) => data)
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     return Sentry.startSpan({ name: "createPatientVital" }, async () => {
       const authorized = await userRoleTokenHasCapability([
-        User.CAPABILITIES.CREATE_VITALS,
+        User.CAPABILITIES.UPDATE_PATIENT,
       ]);
 
       if (!authorized) {

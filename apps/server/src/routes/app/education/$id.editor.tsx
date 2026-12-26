@@ -34,6 +34,7 @@ import { TipTapEditor } from "@/components/education/tiptap-editor";
 import { getCurrentUserId } from "@/lib/server-functions/auth";
 import type EducationContent from "@/models/education-content";
 import { adminMiddleware } from "@/middleware/auth";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 type ContentRow = EducationContent.Serialized;
 
@@ -180,6 +181,7 @@ const uploadFile = createServerFn({ method: "POST" })
 // ROUTE
 
 export const Route = createFileRoute("/app/education/$id/editor")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     if (params.id === "new") return { content: null };

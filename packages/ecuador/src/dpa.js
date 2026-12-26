@@ -72,6 +72,29 @@ export function parsePlace(value) {
   };
 }
 
+/**
+ * Provincia → cantón → parroquia. Choosing a higher level clears the
+ * levels below it so a leftover canton cannot belong to the new province.
+ */
+export function cascadePlace(current, level, code) {
+  const place = parsePlace(current) ?? emptyPlace();
+  if (level === "province") {
+    return serializePlace({ province: code, canton: "", parish: "" });
+  }
+  if (level === "canton") {
+    return serializePlace({
+      province: place.province,
+      canton: code,
+      parish: "",
+    });
+  }
+  return serializePlace({
+    province: place.province,
+    canton: place.canton,
+    parish: code,
+  });
+}
+
 export function serializePlace(place) {
   const next = {
     province: place?.province ?? "",

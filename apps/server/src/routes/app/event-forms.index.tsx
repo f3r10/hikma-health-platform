@@ -32,6 +32,7 @@ import {
 import { safeJSONParse } from "@/lib/utils";
 import { truncate } from "es-toolkit/compat";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const deleteForm = createServerFn({ method: "POST" })
   .validator((d: { id: string }) => d)
@@ -128,6 +129,7 @@ const toggleFormDetail = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/event-forms/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const [forms, clinics] = await Promise.all([

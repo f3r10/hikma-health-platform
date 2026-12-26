@@ -1,5 +1,5 @@
 export const catalog = {
-  unnamedClinic: "Clínica sin nombre",
+  unnamedClinic: "Brigada sin nombre",
   controlled: "Controlado",
   refrigerate: "Refrigerar",
   active: "Activo",
@@ -43,9 +43,9 @@ export const catalog = {
     placeholder: "Buscar un medicamento",
   },
   clinic: {
-    title: "Inventario de la clínica",
+    title: "Inventario de la brigada",
     searchPlaceholder: "Buscar medicamento por nombre ...",
-    clinicPlaceholder: "Seleccione una clínica para ver el inventario",
+    clinicPlaceholder: "Seleccione una brigada para ver el inventario",
     sortLabel: "Ordenar el inventario por",
     sort: {
       brand_name: "Nombre comercial (A–Z)",
@@ -58,12 +58,12 @@ export const catalog = {
     clearShelves: "Vaciar estantes",
     addItem: "Agregar artículo nuevo",
     counting: "Contando medicamentos...",
-    countOne: "{{count}} medicamento en esta clínica",
-    countOther: "{{count}} medicamentos en esta clínica",
+    countOne: "{{count}} medicamento en esta brigada",
+    countOther: "{{count}} medicamentos en esta brigada",
     countMatchOne:
-      "{{count}} medicamento en esta clínica que coincide con su búsqueda",
+      "{{count}} medicamento en esta brigada que coincide con su búsqueda",
     countMatchOther:
-      "{{count}} medicamentos en esta clínica que coinciden con su búsqueda",
+      "{{count}} medicamentos en esta brigada que coinciden con su búsqueda",
     columns: {
       name: "Nombre del medicamento",
       form: "Forma",
@@ -78,13 +78,13 @@ export const catalog = {
     outOfStock: "Agotado",
     inStock: "Disponible",
     removing: "Quitando...",
-    removeFromClinic: "Quitar de la clínica",
-    empty: "No se encontraron artículos de inventario para esta clínica",
-    selectClinic: "Seleccione una clínica para ver su inventario",
+    removeFromClinic: "Quitar de la brigada",
+    empty: "No se encontraron artículos de inventario para esta brigada",
+    selectClinic: "Seleccione una brigada para ver su inventario",
     loadFailed: "No se pudo cargar el inventario",
-    waitForLoad: "Espere a que termine de cargar el inventario de la clínica.",
-    removeFailed: "No se pudo quitar el medicamento de la clínica",
-    clearFailed: "No se pudo vaciar el inventario de la clínica",
+    waitForLoad: "Espere a que termine de cargar el inventario de la brigada.",
+    removeFailed: "No se pudo quitar el medicamento de la brigada",
+    clearFailed: "No se pudo vaciar el inventario de la brigada",
     stockCountSoon: "La función de conteo de inventario estará disponible pronto",
     medicineOne: "{{count}} medicamento",
     medicineOther: "{{count}} medicamentos",
@@ -92,17 +92,17 @@ export const catalog = {
     allOne: "el {{count}} medicamento",
     allOther: "los {{count}} medicamentos",
     filterWarning:
-      "\n\nSu filtro de búsqueda NO limita esta acción. Se retira cada medicamento de la clínica, no solo los que aparecen en la lista.",
+      "\n\nSu filtro de búsqueda NO limita esta acción. Se retira cada medicamento de la brigada, no solo los que aparecen en la lista.",
     clearPrompt:
-      "¿Vaciar los estantes de {{clinic}}? Esto retira {{scope}} de esa clínica y destruye el inventario libre de cada uno.{{filterWarning}}\n\n" +
+      "¿Vaciar los estantes de {{clinic}}? Esto retira {{scope}} de esa brigada y destruye el inventario libre de cada uno.{{filterWarning}}\n\n" +
       "Las unidades reservadas para recetas que ya están en curso permanecen, así que esos medicamentos siguen en los estantes.\n\n" +
-      "Los medicamentos permanecen en el catálogo, el inventario de otras clínicas no cambia y los medicamentos ya recetados o dispensados no se ven afectados.\n\n" +
+      "Los medicamentos permanecen en el catálogo, el inventario de otras brigadas no cambia y los medicamentos ya recetados o dispensados no se ven afectados.\n\n" +
       "Esta acción no se puede deshacer.",
     removeReserved:
       " {{count}} unidades reservadas permanecen para recetas que ya están en curso.",
     removePrompt:
-      "¿Quitar {{name}} de {{clinic}}? Esto destruye {{free}} unidades y retira el producto de los estantes de esa clínica.{{reserved}}\n\n" +
-      "El medicamento permanece en el catálogo de medicamentos, su inventario en otras clínicas no cambia y los medicamentos ya recetados o dispensados no se ven afectados.\n\n" +
+      "¿Quitar {{name}} de {{clinic}}? Esto destruye {{free}} unidades y retira el producto de los estantes de esa brigada.{{reserved}}\n\n" +
+      "El medicamento permanece en el catálogo de medicamentos, su inventario en otras brigadas no cambia y los medicamentos ya recetados o dispensados no se ven afectados.\n\n" +
       "Esta acción no se puede deshacer.",
     removedKept:
       "{{name}} se quitó de {{clinic}}. {{destroyed}} unidades destruidas, {{retained}} unidades reservadas conservadas para recetas en curso.",
@@ -201,7 +201,7 @@ export const catalog = {
   batch: {
     title: "Agregar inventario mediante lote",
     intro:
-      "Agregue productos nuevos al inventario de su clínica creando lotes. Cada lote representa un envío o una compra de medicamentos.",
+      "Agregue productos nuevos al inventario de su brigada creando lotes. Cada lote representa un envío o una compra de medicamentos.",
     drugInfo: "Información del medicamento",
     addingFor: "Agregando lotes de este medicamento",
     selectToAdd: "Seleccione un medicamento del catálogo para agregar lotes",
@@ -217,9 +217,9 @@ export const catalog = {
     createTitle: "Crear lote nuevo",
     createDescription:
       "Agregue un lote nuevo para crear inventario de este medicamento",
-    clinic: "Clínica *",
-    clinicLabel: "Clínica",
-    clinicPlaceholder: "Seleccione una clínica",
+    clinic: "Brigada *",
+    clinicLabel: "Brigada",
+    clinicPlaceholder: "Seleccione una brigada",
     batchNumber: "Número de lote *",
     batchNumberPlaceholder: "Ingrese el número de lote",
     newBatch: "Lote nuevo: {{name}}",
@@ -230,7 +230,7 @@ export const catalog = {
     pickDateOptional: "Seleccione una fecha (opcional)",
     quantityReceived: "Cantidad recibida *",
     quantityPlaceholder: "Número de unidades en este lote",
-    quantityDescription: "Esta cantidad se agregará al inventario de la clínica",
+    quantityDescription: "Esta cantidad se agregará al inventario de la brigada",
     supplier: "Nombre del proveedor",
     supplierPlaceholder: "Ingrese el nombre del proveedor",
     supplierColumn: "Proveedor",
@@ -250,25 +250,25 @@ export const catalog = {
     available: "Disponible",
     depleted: "Agotado",
     expired: "Caducado",
-    removeTitle: "Quitar de la clínica",
+    removeTitle: "Quitar de la brigada",
     removeDescription:
-      "Destruya el inventario de {{drug}} en una sola clínica y retire el producto de los estantes de esa clínica.",
-    thisClinic: "esta clínica",
+      "Destruya el inventario de {{drug}} en una sola brigada y retire el producto de los estantes de esa brigada.",
+    thisClinic: "esta brigada",
     noStock: "No hay inventario de {{drug}} registrado en {{clinic}}.",
     stock: "{{units}} unidades en {{batches}} lotes en {{clinic}}.",
     stockReserved:
       "{{units}} unidades en {{batches}} lotes en {{clinic}}, {{reserved}} de ellas reservadas.",
-    removeFromClinic: "Quitar de la clínica",
+    removeFromClinic: "Quitar de la brigada",
     removing: "Quitando...",
     dialogTitle: "¿Quitar {{drug}} de {{clinic}}?",
     dialogBody:
-      "Esto destruye las {{units}} unidades que hay en {{clinic}} y retira el producto de los estantes de esa clínica. Esta acción no se puede deshacer.",
+      "Esto destruye las {{units}} unidades que hay en {{clinic}} y retira el producto de los estantes de esa brigada. Esta acción no se puede deshacer.",
     dialogReserved:
       "{{count}} unidades reservadas para recetas que ya están en curso se conservan y se pueden dispensar.",
     dialogUnaffected:
-      "Los medicamentos ya recetados o dispensados no se ven afectados. El medicamento permanece en el catálogo y su inventario en otras clínicas no cambia.",
+      "Los medicamentos ya recetados o dispensados no se ven afectados. El medicamento permanece en el catálogo y su inventario en otras brigadas no cambia.",
     selectDrugFirst: "Seleccione primero un medicamento",
-    selectClinic: "Seleccione una clínica",
+    selectClinic: "Seleccione una brigada",
     created:
       "Lote creado correctamente. Se agregaron {{quantity}} unidades de {{drug}} al inventario.",
     createFailed: "No se pudo crear el lote",

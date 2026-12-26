@@ -34,6 +34,7 @@ import {
 } from "@/lib/patient-view-actions";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const getPatientViewActions = createServerFn({ method: "GET" })
   .middleware([superAdminMiddleware])
@@ -83,6 +84,7 @@ const savePatientViewActions = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/settings/configurations/patient-view-actions")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => ({ entries: await getPatientViewActions() }),
 });

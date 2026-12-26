@@ -37,7 +37,11 @@ import { permissionsMiddleware } from "@/middleware/auth";
 import User from "@/models/user";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import db from "@/db";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { PRAS_PROFILES } from "@/lib/pras/catalog";
+import { applyPrasProfile, permissionChanges } from "@/lib/pras/seed";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const addClinicPermissions = createServerFn({ method: "POST" })
   .validator(
@@ -140,7 +144,39 @@ const togglePermission = createServerFn({ method: "POST" })
     return saved;
   });
 
+const applyPrasProfileToUser = createServerFn({ method: "POST" })
+  .validator(
+    (data: { userId: string; clinicId: string; profileId: string }) => data,
+  )
+  .middleware([permissionsMiddleware])
+  .handler(async ({ data, context }) => {
+    const { userId, clinicId, profileId } = data;
+    if (context.role !== User.ROLES.SUPER_ADMIN || !context.userId) {
+      throw new Error("Unauthorized");
+    }
+
+    const result = await applyPrasProfile(db, {
+      userId,
+      clinicId,
+      profileId,
+      actorId: context.userId,
+    });
+    await logAdminAudit(context.userId, {
+      actionType: result.created ? "CREATE" : "UPDATE",
+      tableName: "user_clinic_permissions",
+      rowId: `${userId}:${clinicId}`,
+      changes: permissionChanges(result.previous, result.permissions),
+      metadata: {
+        user_id: userId,
+        clinic_id: clinicId,
+        pras_profile: result.profileId,
+      },
+    });
+    return result;
+  });
+
 export const Route = createFileRoute("/app/users/manage-permissions/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const isSuperAdmin = await currentUserHasRole({
@@ -203,6 +239,9 @@ function RouteComponent() {
   const [updatingPermission, setUpdatingPermission] = useState<string | null>(
     null,
   );
+  const [profileClinicId, setProfileClinicId] = useState("");
+  const [profileId, setProfileId] = useState("");
+  const [isApplyingProfile, setIsApplyingProfile] = useState(false);
 
   const handlePermissionChange = async (
     clinicId: string,
@@ -291,6 +330,53 @@ function RouteComponent() {
     }
   };
 
+  const handleApplyProfile = async () => {
+    if (!profileClinicId || !profileId) return;
+    setIsApplyingProfile(true);
+    try {
+      const result = await applyPrasProfileToUser({
+        data: {
+          userId: user.id,
+          clinicId: profileClinicId,
+          profileId,
+        },
+      });
+      setPermissions((prev) => {
+        const existing = prev.find((perm) => perm.clinic_id === profileClinicId);
+        if (!existing) {
+          return [
+            ...prev,
+            {
+              user_id: user.id,
+              clinic_id: profileClinicId,
+              ...result.permissions,
+              created_by: currentUserId,
+              last_modified_by: currentUserId,
+              created_at: new Date(),
+              updated_at: new Date(),
+            },
+          ];
+        }
+        return prev.map((perm) =>
+          perm.clinic_id === profileClinicId
+            ? { ...perm, ...result.permissions }
+            : perm,
+        );
+      });
+      toast.success(
+        t("users.permissionsPage.pras.applied", {
+          name: t(`users.permissionsPage.pras.profiles.${result.profileId}.name`),
+        }),
+      );
+      router.invalidate({ sync: true });
+    } catch (error) {
+      Logger.error({ msg: "Failed to apply PRAS profile:", error });
+      toast.error(t("users.permissionsPage.pras.applyFailed"));
+    } finally {
+      setIsApplyingProfile(false);
+    }
+  };
+
   const availableClinics = clinics.filter(
     (clinic) => !permissions.some((p) => p.clinic_id === clinic.id),
   );
@@ -333,6 +419,66 @@ function RouteComponent() {
               ? t("users.permissionsPage.adding")
               : t("users.permissionsPage.addClinic")}
           </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 p-4 border rounded-lg">
+          <span className="font-medium">{t("users.permissionsPage.pras.label")}</span>
+          <Select value={profileClinicId} onValueChange={setProfileClinicId}>
+            <SelectTrigger
+              className="w-64"
+              aria-label={t("users.permissionsPage.pras.clinicAria")}
+            >
+              <SelectValue
+                placeholder={t("users.permissionsPage.clinicPlaceholder")}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {clinics.map((clinic) => (
+                <SelectItem key={clinic.id} value={clinic.id}>
+                  {clinic.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={profileId} onValueChange={setProfileId}>
+            <SelectTrigger
+              className="w-64"
+              aria-label={t("users.permissionsPage.pras.profileAria")}
+            >
+              <SelectValue
+                placeholder={t("users.permissionsPage.pras.profilePlaceholder")}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {PRAS_PROFILES.map((profile) => (
+                <SelectItem key={profile.id} value={profile.id}>
+                  {t(`users.permissionsPage.pras.profiles.${profile.id}.name`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            onClick={handleApplyProfile}
+            disabled={!profileClinicId || !profileId || isApplyingProfile}
+          >
+            {isApplyingProfile
+              ? t("users.permissionsPage.pras.applying")
+              : t("users.permissionsPage.pras.apply")}
+          </Button>
+          <div className="w-full space-y-1 text-sm text-muted-foreground">
+            <p>{t("users.permissionsPage.pras.hint")}</p>
+            <ul className="list-disc pl-5">
+              {PRAS_PROFILES.map((profile) => (
+                <li key={profile.id}>
+                  {t(`users.permissionsPage.pras.profiles.${profile.id}.name`)}
+                  {": "}
+                  {t(
+                    `users.permissionsPage.pras.profiles.${profile.id}.description`,
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         {/* Permissions Table */}

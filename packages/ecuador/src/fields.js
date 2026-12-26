@@ -4,10 +4,17 @@
  * so other Hikma deployments keep the generic form.
  */
 
+import {
+  ECUADOR_ETHNICITY_OPTIONS,
+  ETHNICITY_COLUMN,
+  ETHNICITY_FIELD_ID,
+} from "./ethnicity.js";
+
 export const DOCUMENT_TYPE_COLUMN = "document_type";
 export const CONTACT_PHONE_COLUMN = "contact_phone";
 export const BIRTH_PLACE_COLUMN = "ecuador_dpa_birth";
 export const RESIDENCE_PLACE_COLUMN = "ecuador_dpa_residence";
+export { ETHNICITY_COLUMN, ETHNICITY_FIELD_ID };
 
 export const DOCUMENT_TYPE_FIELD_ID = "c0ec0001-ec0a-4000-8000-000000000001";
 export const CONTACT_PHONE_FIELD_ID = "c0ec0002-ec0a-4000-8000-000000000002";
@@ -80,6 +87,23 @@ export function ecuadorRegistrationFields() {
         es: "Lugar de residencia",
         ar: "مكان الإقامة",
       },
+    }),
+    field({
+      id: ETHNICITY_FIELD_ID,
+      column: ETHNICITY_COLUMN,
+      position: 44,
+      fieldType: "select",
+      required: true,
+      label: {
+        en: "Ethnicity",
+        es: "Etnia",
+        ar: "العرق",
+      },
+      options: ECUADOR_ETHNICITY_OPTIONS.map((option) => ({
+        en: option.code,
+        es: option.es,
+        ar: option.ar,
+      })),
     }),
   ];
 }

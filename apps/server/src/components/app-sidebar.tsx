@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   LayoutDashboard,
+  Activity,
   Users,
   UserPlus,
   Building2,
@@ -32,6 +33,7 @@ import type User from "@/models/user";
 import type Clinic from "@/models/clinic";
 import { LanguageSwitcher } from "@/i18n/language-switcher";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { isAdminWebRole } from "@/lib/auth/web-access";
 
 // This is sample data.
 export const navData = {
@@ -66,6 +68,22 @@ export const navData = {
       icon: LayoutDashboard,
       isActive: true,
       items: [],
+    },
+    {
+      titleKey: "nav.stationHub",
+      url: "/app/station",
+      icon: Activity,
+      isActive: true,
+      items: [
+        {
+          titleKey: "nav.stationHub",
+          url: "/app/station",
+        },
+        {
+          titleKey: "nav.stationTriage",
+          url: "/app/station/triage",
+        },
+      ],
     },
     {
       titleKey: "nav.patients",
@@ -282,6 +300,26 @@ const organizationLevelClinic = {
   plan: "Entire Organization", // Replace with "Top level" or something like that
 };
 
+const PROVIDER_NAV_TITLE_KEYS = new Set([
+  "nav.stationHub",
+  "nav.patients",
+  "nav.prescriptions",
+]);
+
+const PROVIDER_HIDDEN_SUBITEM_KEYS = new Set(["nav.customizeRegistration"]);
+
+function navItemsForRole(role: string | undefined) {
+  if (isAdminWebRole(role)) return navData.navMain;
+  return navData.navMain
+    .filter((item) => PROVIDER_NAV_TITLE_KEYS.has(item.titleKey))
+    .map((item) => ({
+      ...item,
+      items: item.items.filter(
+        (subItem) => !PROVIDER_HIDDEN_SUBITEM_KEYS.has(subItem.titleKey),
+      ),
+    }));
+}
+
 export function AppSidebar({
   clinics,
   currentUser,
@@ -289,6 +327,7 @@ export function AppSidebar({
   ...props
 }: AppSidebarProps) {
   const { t } = useAppTranslation();
+  const items = navItemsForRole(currentUser?.role);
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
@@ -316,7 +355,7 @@ export function AppSidebar({
         />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navData.navMain} handleSignOut={handleSignOut} />
+        <NavMain items={items} handleSignOut={handleSignOut} />
         {/* <NavProjects projects={navData.projects} /> */}
       </SidebarContent>
       <SidebarFooter>

@@ -8,6 +8,13 @@ import { Option } from "effect";
 import { userRoleTokenHasCapability } from "@/lib/auth/request";
 import { adminMiddleware } from "@/middleware/auth";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import db from "@/db";
+import {
+  getUserAreaAssignments,
+  listClinicAreas,
+  listUserAreaAssignmentsByUserId,
+  setUserAreaAssignments,
+} from "@/lib/user-area-assignment";
 // import Patient from "@/models/patient";
 
 /**
@@ -65,7 +72,11 @@ export const getUserById = createServerFn({ method: "GET" })
   .validator((data: { id?: string | null } = {}) => data)
   .middleware([permissionsMiddleware])
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
+    if (
+      !context.userId ||
+      (context.role !== User.ROLES.ADMIN &&
+        context.role !== User.ROLES.SUPER_ADMIN)
+    ) {
       return Promise.reject({
         message: "Unauthorized: Insufficient permissions",
         source: "getUserById",
@@ -139,4 +150,104 @@ export const resetUserPassword = createServerFn({ method: "POST" })
       metadata: { reason: "password-reset" },
     });
     return userId;
+  });
+
+function assertAdminAreaRole(context: {
+  userId?: string | null;
+  role?: string | null;
+}) {
+  if (
+    !context.userId ||
+    (context.role !== User.ROLES.ADMIN &&
+      context.role !== User.ROLES.SUPER_ADMIN)
+  ) {
+    return Promise.reject({
+      message: "Unauthorized: Insufficient permissions",
+      source: "userAreaAssignment",
+    });
+  }
+}
+
+/** Active brigade areas an admin can assign to a user. */
+export const getClinicAreasForAssignment = createServerFn({ method: "GET" })
+  .validator((data: { clinicId: string }) => data)
+  .middleware([adminMiddleware])
+  .handler(async ({ data, context }) => {
+    await assertAdminAreaRole(context);
+    if (context.role !== User.ROLES.SUPER_ADMIN) {
+      await UserClinicPermissions.API.isAuthorizedWithClinic(
+        data.clinicId,
+        "is_clinic_admin",
+      );
+    }
+    return listClinicAreas(data.clinicId);
+  });
+
+/** Area assignments for one user, optionally scoped to a brigade. */
+export const getUserAssignedAreas = createServerFn({ method: "GET" })
+  .validator((data: { userId: string; clinicId?: string | null }) => data)
+  .middleware([adminMiddleware])
+  .handler(async ({ data, context }) => {
+    await assertAdminAreaRole(context);
+    if (data.clinicId && context.role !== User.ROLES.SUPER_ADMIN) {
+      await UserClinicPermissions.API.isAuthorizedWithClinic(
+        data.clinicId,
+        "is_clinic_admin",
+      );
+    } else if (!data.clinicId && context.role !== User.ROLES.SUPER_ADMIN) {
+      const user = await User.API.getById(data.userId);
+      if (user?.clinic_id) {
+        await UserClinicPermissions.API.isAuthorizedWithClinic(
+          user.clinic_id,
+          "is_clinic_admin",
+        );
+      }
+    }
+    return getUserAreaAssignments(data.userId, db, data.clinicId);
+  });
+
+/** Area badges for the admin users list. */
+export const getUsersAreaAssignmentMap = createServerFn({ method: "GET" })
+  .middleware([adminMiddleware])
+  .handler(async () => {
+    return listUserAreaAssignmentsByUserId();
+  });
+
+/** Replace a user's assigned areas for a brigade. Admin / super_admin only. */
+export const saveUserAreaAssignments = createServerFn({ method: "POST" })
+  .validator(
+    (data: {
+      userId: string;
+      clinicId: string;
+      departmentIds: string[];
+      previousClinicId?: string | null;
+    }) => data,
+  )
+  .middleware([adminMiddleware])
+  .handler(async ({ data, context }) => {
+    await assertAdminAreaRole(context);
+    if (context.role !== User.ROLES.SUPER_ADMIN) {
+      await UserClinicPermissions.API.isAuthorizedWithClinic(
+        data.clinicId,
+        "is_clinic_admin",
+      );
+      if (data.previousClinicId && data.previousClinicId !== data.clinicId) {
+        await UserClinicPermissions.API.isAuthorizedWithClinic(
+          data.previousClinicId,
+          "is_clinic_admin",
+        );
+      }
+    }
+    const assignments = await setUserAreaAssignments(data);
+    await logAdminAudit(context.userId, {
+      actionType: "UPDATE",
+      tableName: "clinic_departments",
+      rowId: data.userId,
+      changes: {
+        fields: ["assigned_user_ids"],
+        clinic_id: data.clinicId,
+        department_ids: data.departmentIds,
+      },
+    });
+    return assignments;
   });
