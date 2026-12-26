@@ -117,6 +117,7 @@ export const catalog = {
     savingEvent: "Guardando evento...",
     eventSaved: "Formulario de evento guardado en la visita de hoy",
     eventSaveFailed: "No se pudo guardar el formulario de evento",
+    eventRequired: "Complete los campos obligatorios: {{fields}}",
     loadingDiagnoses: "Cargando diagnósticos…",
     fileUnsupported: "Los archivos se registran desde la aplicación móvil.",
     addMedicine: "Agregar medicamento",

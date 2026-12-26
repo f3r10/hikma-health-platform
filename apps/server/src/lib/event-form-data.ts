@@ -30,6 +30,7 @@ export type EventFormField = {
   options?: Array<EventFormFieldOption | string>;
   content?: string;
   size?: string;
+  addToProblems?: boolean;
 };
 
 export type EventFormDataItem = {
@@ -126,6 +127,7 @@ export function normalizeEventFormFields(raw: unknown): EventFormField[] {
           : undefined,
         content: typeof row.content === "string" ? row.content : undefined,
         size: typeof row.size === "string" ? row.size : undefined,
+        addToProblems: row.addToProblems === true,
       };
     })
     .filter((field) => field.id.length > 0);
@@ -272,6 +274,54 @@ export function buildEventFormData(
   return items;
 }
 
+function isBlankValue(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value === "string") return value.trim().length === 0;
+  if (Array.isArray(value)) return value.length === 0;
+  return false;
+}
+
+/** Names of required fields that still have no usable value. */
+export function missingRequiredEventFields(
+  fields: EventFormField[],
+  values: Record<string, unknown>,
+): string[] {
+  const missing: string[] = [];
+  for (const field of fields) {
+    if (!field.required || isDisplayOnlyField(field)) continue;
+    if (field.fieldType === "binary") continue;
+    if (isBlankValue(values[field.id])) missing.push(field.name);
+  }
+  return missing;
+}
+
+export function formatFormDataValue(item: EventFormDataItem): string {
+  if (item.fieldType === "diagnosis" && Array.isArray(item.value)) {
+    return (item.value as ICDEntry[])
+      .map((entry) =>
+        entry.code && entry.desc
+          ? `${entry.desc} (${entry.code})`
+          : entry.desc || entry.code,
+      )
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (item.fieldType === "medicine" && Array.isArray(item.value)) {
+    return (item.value as MedicineEntry[])
+      .map((entry) => entry.name)
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (item.fieldType === "date" && typeof item.value === "string") {
+    return item.value.slice(0, 10);
+  }
+  if (typeof item.value === "boolean") return item.value ? "yes" : "no";
+  if (typeof item.value === "string" || typeof item.value === "number") {
+    return String(item.value);
+  }
+  return "";
+}
+
 export function summarizeFormData(formData: unknown): string {
   const items = Array.isArray(formData)
     ? formData
@@ -280,21 +330,11 @@ export function summarizeFormData(formData: unknown): string {
   for (const item of items) {
     if (!item || typeof item !== "object") continue;
     const row = item as EventFormDataItem;
-    if (row.fieldType === "diagnosis" && Array.isArray(row.value)) {
-      const labels = (row.value as ICDEntry[])
-        .map((entry) => entry.desc || entry.code)
-        .filter(Boolean);
-      if (labels.length) parts.push(labels.join(", "));
-      continue;
-    }
-    if (row.value === "" || row.value == null) continue;
-    if (typeof row.value === "boolean") {
-      parts.push(`${row.name}: ${row.value ? "yes" : "no"}`);
-      continue;
-    }
-    if (typeof row.value === "string" || typeof row.value === "number") {
-      parts.push(`${row.name}: ${row.value}`);
-    }
+    const formatted = formatFormDataValue(row);
+    if (!formatted) continue;
+    parts.push(
+      row.fieldType === "diagnosis" ? formatted : `${row.name}: ${formatted}`,
+    );
   }
-  return parts.slice(0, 4).join(" · ");
+  return parts.join(" · ");
 }

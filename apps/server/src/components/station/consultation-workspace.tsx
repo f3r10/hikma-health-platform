@@ -12,7 +12,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectInput } from "@/components/select-input";
 import { useAppTranslation } from "@/i18n/use-app-translation";
-import { summarizeFormData } from "@/lib/event-form-data";
+import {
+  formatFormDataValue,
+  missingRequiredEventFields,
+  summarizeFormData,
+  type EventFormDataItem,
+} from "@/lib/event-form-data";
+import { safeJSONParse } from "@/lib/utils";
 import { completeStationSpecialty } from "@/lib/server-functions/station";
 import {
   saveStationConsultationEvent,
@@ -212,7 +218,7 @@ export function ConsultationWorkspaceView({
                 <div className="text-sm text-muted-foreground">
                   {formatDate(event.createdAt, "p")}
                 </div>
-                <p className="text-sm">{summarizeFormData(event.formData)}</p>
+                <EventFormDataSummary formData={event.formData} />
               </div>
             ))}
           </CardContent>
@@ -282,9 +288,22 @@ export function ConsultationWorkspaceView({
                 />
               )}
               <Button
+                type="button"
                 disabled={!selectedForm || savingForm}
                 onClick={async () => {
                   if (!selectedForm) return;
+                  const missing = missingRequiredEventFields(
+                    selectedForm.formFields,
+                    values,
+                  );
+                  if (missing.length > 0) {
+                    toast.error(
+                      t("station.consult.eventRequired", {
+                        fields: missing.join(", "),
+                      }),
+                    );
+                    return;
+                  }
                   setSavingForm(true);
                   try {
                     await saveStationConsultationEvent({
@@ -406,6 +425,33 @@ export function ConsultationWorkspaceView({
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function EventFormDataSummary({ formData }: { formData: unknown }) {
+  const items = Array.isArray(formData)
+    ? (formData as EventFormDataItem[])
+    : safeJSONParse<EventFormDataItem[]>(formData, []);
+  const rows = items
+    .map((item) => ({
+      name: item.name,
+      value: formatFormDataValue(item),
+    }))
+    .filter((row) => row.value.length > 0);
+
+  if (rows.length === 0) {
+    return <p className="text-sm">{summarizeFormData(formData)}</p>;
+  }
+
+  return (
+    <ul className="grid gap-1 text-sm">
+      {rows.map((row) => (
+        <li key={`${row.name}:${row.value}`}>
+          <span className="text-muted-foreground">{row.name}: </span>
+          {row.value}
+        </li>
+      ))}
+    </ul>
   );
 }
 

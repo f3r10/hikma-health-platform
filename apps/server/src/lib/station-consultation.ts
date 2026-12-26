@@ -6,9 +6,12 @@
 import db from "@/db";
 import {
   buildEventFormData,
+  missingRequiredEventFields,
   normalizeEventFormFields,
   type EventFormField,
 } from "@/lib/event-form-data";
+import EventProblems from "@/models/event-problems";
+import * as Sentry from "@sentry/tanstackstart-react";
 import {
   completeSpecialtyAppointment,
   getLatestStationVitals,
@@ -394,6 +397,10 @@ export async function saveConsultationEvent(
   }
 
   const fields = normalizeEventFormFields(form.form_fields);
+  const missing = missingRequiredEventFields(fields, input.values);
+  if (missing.length > 0) {
+    throw new Error(`Missing required fields: ${missing.join(", ")}`);
+  }
   const formData = buildEventFormData(fields, input.values);
   const eventId = uuidV1();
 
@@ -416,6 +423,25 @@ export async function saveConsultationEvent(
       deleted_at: null,
     })
     .execute();
+
+  // Same chart projection the online event create/update path uses, so a
+  // diagnosis field with addToProblems lands on patient_problems.
+  try {
+    await EventProblems.reconcile({
+      eventId,
+      patientId: appointment.patient_id,
+      visitId: appointment.current_visit_id,
+      formId: form.id,
+      formData: formData as Array<Record<string, unknown>>,
+      previousFormData: [],
+      recordedByUserId: input.recordedByUserId,
+    });
+  } catch (error) {
+    Sentry.captureException(error, {
+      level: "error",
+      extra: { eventId, formId: form.id },
+    });
+  }
 
   return {
     eventId,

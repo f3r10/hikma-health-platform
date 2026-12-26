@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildEventFormData,
+  missingRequiredEventFields,
   normalizeEventFormFields,
   summarizeFormData,
 } from "@/lib/event-form-data";
@@ -134,5 +135,26 @@ describe("event form_data builder", () => {
     expect(typeof onset?.value).toBe("string");
     expect(String(onset?.value)).toContain("2026-12-25");
     expect(summarizeFormData(formData)).toContain("Hipertensión esencial");
+    expect(summarizeFormData(formData)).toContain("Inicio: 2026-12-25");
+  });
+
+  it("keeps addToProblems and reports missing required diagnosis values", () => {
+    const normalized = normalizeEventFormFields([
+      {
+        id: "dx",
+        name: "Diagnóstico",
+        fieldType: "diagnosis",
+        inputType: "select",
+        required: true,
+        addToProblems: true,
+      },
+    ]);
+    expect(normalized[0]?.addToProblems).toBe(true);
+    expect(missingRequiredEventFields(normalized, {})).toEqual(["Diagnóstico"]);
+    expect(
+      missingRequiredEventFields(normalized, {
+        dx: [{ code: "BA00", desc: "Essential hypertension" }],
+      }),
+    ).toEqual([]);
   });
 });

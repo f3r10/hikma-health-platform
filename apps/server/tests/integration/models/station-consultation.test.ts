@@ -187,7 +187,11 @@ async function insertDepartment(clinicId: string) {
   return id;
 }
 
-async function insertEventForm(name: string, deleted = false) {
+async function insertEventForm(
+  name: string,
+  deleted = false,
+  addToProblems = false,
+) {
   const id = uuidV1();
   created.forms.push(id);
   await testDb
@@ -206,6 +210,7 @@ async function insertEventForm(name: string, deleted = false) {
           fieldType: "diagnosis",
           inputType: "select",
           required: true,
+          addToProblems,
         },
         {
           id: "notes",
@@ -402,6 +407,71 @@ describe("specialty consultation workspace", () => {
       testDb,
     );
     expect(workspace.events.map((event) => event.id)).toContain(saved.eventId);
+  });
+
+  it("records an addToProblems diagnosis on the patient chart when saving from consultation", async () => {
+    const seed = await seedVisit();
+    const formId = await insertEventForm(
+      "Consulta con problemas",
+      false,
+      true,
+    );
+
+    const saved = await saveConsultationEvent(
+      {
+        clinicId: seed.clinicId,
+        departmentId: seed.departmentId,
+        appointmentId: seed.appointmentId,
+        formId,
+        recordedByUserId: seed.userId,
+        values: {
+          dx: [{ code: "BA00", desc: "Essential hypertension" }],
+          notes: "Cefalea de dos días",
+          weight: 64,
+          plan: "control",
+          onset: "2026-12-25",
+        },
+      },
+      testDb,
+    );
+    created.events.push(saved.eventId);
+
+    const row = await testDb
+      .selectFrom("events")
+      .selectAll()
+      .where("id", "=", saved.eventId)
+      .executeTakeFirstOrThrow();
+
+    expect(row.patient_id).toBe(seed.patientId);
+    expect(row.visit_id).toBe(seed.visitId);
+    expect(row.form_id).toBe(formId);
+
+    const formData = Array.isArray(row.form_data)
+      ? row.form_data
+      : JSON.parse(String(row.form_data));
+    expect(formData).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fieldId: "dx",
+          fieldType: "diagnosis",
+          inputType: "input-group",
+          value: [{ code: "BA00", desc: "Essential hypertension" }],
+        }),
+      ]),
+    );
+
+    const problems = await testDb
+      .selectFrom("patient_problems")
+      .selectAll()
+      .where("patient_id", "=", seed.patientId)
+      .where("is_deleted", "=", false)
+      .execute();
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.problem_code).toBe("BA00");
+    expect(problems[0]?.problem_label).toBe("Essential hypertension");
+    expect(problems[0]?.problem_code_system).toBe("icd11");
+    expect(problems[0]?.visit_id).toBe(seed.visitId);
   });
 
   it("creates a pending prescription for the active brigade that appears in pharmacy", async () => {

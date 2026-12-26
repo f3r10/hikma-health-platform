@@ -115,6 +115,7 @@ export const catalog = {
     savingEvent: "Saving event...",
     eventSaved: "Event form saved to today's visit",
     eventSaveFailed: "Could not save the event form",
+    eventRequired: "Fill in the required fields: {{fields}}",
     loadingDiagnoses: "Loading diagnoses…",
     fileUnsupported: "File uploads are recorded from the mobile app.",
     addMedicine: "Add medicine",
