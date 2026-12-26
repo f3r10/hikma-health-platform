@@ -258,12 +258,17 @@ describe("user area assignments", () => {
     ).toBe(false);
   });
 
-  it("keeps existing duty behavior when a specialty has no assigned users", async () => {
+  it("keeps existing duty behavior when the brigade has no area assignments", async () => {
     const clinicId = await insertClinic("Fallback Area Brigade");
     const doctorId = await insertUser(clinicId, { name: "Doc Fallback" });
+    const nurseId = await insertUser(clinicId, { name: "Nurse Fallback" });
     const medId = await insertDepartment(clinicId, {
       name: "Atención médica",
       code: "MED",
+    });
+    const nutId = await insertDepartment(clinicId, {
+      name: "Nutrición",
+      code: "NUT",
     });
 
     const on = await setDoctorOnDuty(
@@ -271,6 +276,22 @@ describe("user area assignments", () => {
       testDb,
     );
     expect(on.onDuty).toBe(true);
+
+    const nurseOn = await setDoctorOnDuty(
+      { clinicId, departmentId: nutId, userId: nurseId, onDuty: true },
+      testDb,
+    );
+    expect(nurseOn.onDuty).toBe(true);
+
+    const duty = await getSpecialtyDutyState(
+      { clinicId, departmentId: nutId, currentUserId: nurseId },
+      testDb,
+    );
+    expect(duty.brigadeHasAssignments).toBe(false);
+    expect(duty.currentUserCanToggleDuty).toBe(true);
+    expect(duty.reassignCandidates.map((provider) => provider.userId).sort()).toEqual(
+      [doctorId, nurseId].sort(),
+    );
   });
 
   it("scopes En turno, least-loaded assignment, and Reasignar once a specialty has assigned users", async () => {
@@ -392,5 +413,123 @@ describe("user area assignments", () => {
       [docA, docB].sort(),
     );
     expect(candidates.some((provider) => provider.userId === docB)).toBe(true);
+  });
+
+  it("scopes empty specialties once any brigade area has assigned staff", async () => {
+    const clinicId = await insertClinic("Partial Assignment Brigade");
+    const nurseId = await insertUser(clinicId, { name: "Nurse Synthetic" });
+    const docA = await insertUser(clinicId, { name: "Doctor A" });
+    const enfId = await insertDepartment(clinicId, {
+      name: "Enfermería / triaje",
+      code: "ENF",
+    });
+    const medId = await insertDepartment(clinicId, {
+      name: "Atención médica",
+      code: "MED",
+    });
+    const nutId = await insertDepartment(clinicId, {
+      name: "Nutrición",
+      code: "NUT",
+    });
+
+    await setUserAreaAssignments(
+      { userId: nurseId, clinicId, departmentIds: [enfId] },
+      testDb,
+    );
+    await setUserAreaAssignments(
+      { userId: docA, clinicId, departmentIds: [medId] },
+      testDb,
+    );
+
+    await expect(
+      setDoctorOnDuty(
+        { clinicId, departmentId: medId, userId: nurseId, onDuty: true },
+        testDb,
+      ),
+    ).rejects.toThrow(/assigned to this specialty/);
+    await expect(
+      setDoctorOnDuty(
+        { clinicId, departmentId: nutId, userId: nurseId, onDuty: true },
+        testDb,
+      ),
+    ).rejects.toThrow(/assigned to this specialty/);
+    await expect(
+      setDoctorOnDuty(
+        { clinicId, departmentId: nutId, userId: docA, onDuty: true },
+        testDb,
+      ),
+    ).rejects.toThrow(/assigned to this specialty/);
+
+    const medOn = await setDoctorOnDuty(
+      { clinicId, departmentId: medId, userId: docA, onDuty: true },
+      testDb,
+    );
+    expect(medOn.onDuty).toBe(true);
+
+    await testDb
+      .updateTable("clinic_departments")
+      .set({
+        metadata: sql`${JSON.stringify({
+          pras: { code: "NUT" },
+          station_on_duty: {
+            [nurseId]: { since: "2026-12-26T08:00:00.000Z" },
+          },
+        })}::jsonb`,
+      })
+      .where("id", "=", nutId)
+      .execute();
+
+    const appointmentId = await sendSyntheticPatient(
+      clinicId,
+      nutId,
+      nurseId,
+      "Kilo",
+    );
+    expect(await appointmentProvider(appointmentId)).toBeNull();
+    expect(
+      await pickLeastLoadedOnDutyProvider(clinicId, nutId, testDb),
+    ).toBeNull();
+
+    const duty = await getSpecialtyDutyState(
+      { clinicId, departmentId: nutId, currentUserId: nurseId },
+      testDb,
+    );
+    expect(duty.brigadeHasAssignments).toBe(true);
+    expect(duty.specialtyHasAssignments).toBe(false);
+    expect(duty.currentUserAssigned).toBe(false);
+    expect(duty.currentUserCanToggleDuty).toBe(false);
+    expect(duty.reassignCandidates.map((provider) => provider.userId)).toEqual(
+      [],
+    );
+    expect(duty.onDutyDoctors).toEqual([]);
+
+    const openCandidates = await listSpecialtyReassignCandidates(
+      { clinicId, departmentId: nutId },
+      testDb,
+    );
+    expect(openCandidates).toEqual([]);
+
+    await claimSpecialtyAppointment(
+      {
+        appointmentId,
+        clinicId,
+        departmentId: nutId,
+        userId: nurseId,
+      },
+      testDb,
+    );
+    expect(await appointmentProvider(appointmentId)).toBe(nurseId);
+
+    const overflowCandidates = await listSpecialtyReassignCandidates(
+      {
+        clinicId,
+        departmentId: nutId,
+        currentProviderId: nurseId,
+      },
+      testDb,
+    );
+    expect(overflowCandidates.map((provider) => provider.userId)).toEqual([
+      nurseId,
+    ]);
   });
 });

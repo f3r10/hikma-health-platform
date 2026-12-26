@@ -73,13 +73,14 @@ describe("user area assignment metadata", () => {
     expect(withPras[ASSIGNED_USER_IDS_METADATA_KEY]).toEqual(["doc-a"]);
   });
 
-  it("falls back to any clinical user until a specialty has assigned staff", () => {
+  it("falls back to any clinical user only while the brigade has no area assignments", () => {
     expect(
       canToggleSpecialtyDuty({
         metadata: {},
         userId: "doc-b",
         turningOn: true,
         currentlyOnDuty: false,
+        brigadeHasAssignments: false,
       }),
     ).toBe(true);
     expect(
@@ -88,6 +89,7 @@ describe("user area assignment metadata", () => {
         userId: "doc-b",
         turningOn: true,
         currentlyOnDuty: false,
+        brigadeHasAssignments: true,
       }),
     ).toBe(false);
     expect(
@@ -96,17 +98,30 @@ describe("user area assignment metadata", () => {
         userId: "doc-a",
         turningOn: true,
         currentlyOnDuty: false,
+        brigadeHasAssignments: true,
       }),
     ).toBe(true);
     expect(
-      filterOnDutyUserIds(["doc-a", "doc-b"], {
-        [ASSIGNED_USER_IDS_METADATA_KEY]: ["doc-a"],
+      canToggleSpecialtyDuty({
+        metadata: {},
+        userId: "nurse-a",
+        turningOn: true,
+        currentlyOnDuty: false,
+        brigadeHasAssignments: true,
       }),
+    ).toBe(false);
+    expect(
+      filterOnDutyUserIds(
+        ["doc-a", "doc-b"],
+        { [ASSIGNED_USER_IDS_METADATA_KEY]: ["doc-a"] },
+        true,
+      ),
     ).toEqual(["doc-a"]);
-    expect(filterOnDutyUserIds(["doc-a", "doc-b"], {})).toEqual([
+    expect(filterOnDutyUserIds(["doc-a", "doc-b"], {}, false)).toEqual([
       "doc-a",
       "doc-b",
     ]);
+    expect(filterOnDutyUserIds(["doc-a", "nurse-a"], {}, true)).toEqual([]);
   });
 });
 
@@ -121,6 +136,12 @@ describe("user area assignment copy", () => {
     expect(es.users.form.areas).toBe("Áreas de la brigada");
     expect(en.station.hub.yourStation).toBe("Your station");
     expect(es.station.hub.yourStation).toBe("Tu estación");
+    expect(en.station.specialty.noStaffAssigned).toBe(
+      "No staff assigned to this specialty",
+    );
+    expect(es.station.specialty.noStaffAssigned).toBe(
+      "No hay personal asignado a esta especialidad",
+    );
     expect(es.users.form.clinic).toBe("Brigada");
     expect(en.users.form.clinic).toBe("Brigade");
   });

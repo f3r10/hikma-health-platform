@@ -120,6 +120,7 @@ export const catalog = {
       "Solo el personal asignado a esta especialidad puede ponerse en turno aquí.",
     overflowHint:
       "Usted no está asignado a esta especialidad. Aún puede tomar un paciente en espera para ayudar con el desborde.",
+    noStaffAssigned: "No hay personal asignado a esta especialidad",
   },
   handoff: {
     title: "Siguientes estaciones",

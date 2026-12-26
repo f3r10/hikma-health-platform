@@ -63,6 +63,12 @@ export function departmentHasAssignedUsers(metadata: unknown): boolean {
   return parseAssignedUserIds(metadata).length > 0;
 }
 
+export function departmentsHaveAnyAreaAssignments(
+  departments: Array<{ metadata: unknown }>,
+): boolean {
+  return departments.some((row) => departmentHasAssignedUsers(row.metadata));
+}
+
 export function userIsAssignedToDepartment(
   metadata: unknown,
   userId: string,
@@ -71,17 +77,19 @@ export function userIsAssignedToDepartment(
 }
 
 /**
- * When a specialty has no assigned users yet, any clinical user may go on
- * duty (existing setups keep working). Once at least one user is assigned,
- * only assigned users may turn En turno on.
+ * Legacy open duty is allowed only while the whole brigade has no area
+ * assignments. Once any active department has assigned staff, En turno is
+ * limited to users assigned to that specific specialty — including
+ * specialties that still have zero assigned users.
  */
 export function canToggleSpecialtyDuty(input: {
   metadata: unknown;
   userId: string;
   turningOn: boolean;
   currentlyOnDuty: boolean;
+  brigadeHasAssignments: boolean;
 }): boolean {
-  if (!departmentHasAssignedUsers(input.metadata)) return true;
+  if (!input.brigadeHasAssignments) return true;
   if (userIsAssignedToDepartment(input.metadata, input.userId)) return true;
   // Allow an unassigned user who is already on duty to step off.
   return !input.turningOn && input.currentlyOnDuty;
@@ -90,8 +98,9 @@ export function canToggleSpecialtyDuty(input: {
 export function filterOnDutyUserIds(
   onDutyUserIds: string[],
   metadata: unknown,
+  brigadeHasAssignments: boolean,
 ): string[] {
-  if (!departmentHasAssignedUsers(metadata)) return onDutyUserIds;
+  if (!brigadeHasAssignments) return onDutyUserIds;
   const assigned = new Set(parseAssignedUserIds(metadata));
   return onDutyUserIds.filter((userId) => assigned.has(userId));
 }
@@ -154,6 +163,16 @@ export async function listClinicAreas(
       name: row.name,
       code: row.code,
     }));
+}
+
+export async function clinicHasAnyAreaAssignments(
+  clinicId: string,
+  database: AssignmentDb = db,
+): Promise<boolean> {
+  const rows = await loadClinicDepartments(database, clinicId, false);
+  return departmentsHaveAnyAreaAssignments(
+    rows.filter((row) => row.status === "active"),
+  );
 }
 
 export async function getUserAssignedDepartmentIds(

@@ -100,6 +100,7 @@ function StationSpecialtyPage() {
     currentUserAssigned,
     currentUserCanToggleDuty,
     specialtyHasAssignments,
+    brigadeHasAssignments,
     currentUserId,
   } = Route.useLoaderData();
   const { departmentId } = Route.useParams();
@@ -207,12 +208,17 @@ function StationSpecialtyPage() {
                     : t("station.specialty.offDutyToggle")}
                 </Label>
               </div>
-              {specialtyHasAssignments && !currentUserAssigned ? (
+              {brigadeHasAssignments && !specialtyHasAssignments ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("station.specialty.noStaffAssigned")}
+                </p>
+              ) : null}
+              {brigadeHasAssignments && !currentUserAssigned ? (
                 <p className="text-sm text-muted-foreground">
                   {t("station.specialty.overflowHint")}
                 </p>
               ) : null}
-              {specialtyHasAssignments &&
+              {brigadeHasAssignments &&
               !currentUserAssigned &&
               !currentUserCanToggleDuty ? (
                 <p className="text-sm text-muted-foreground">

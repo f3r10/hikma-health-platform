@@ -2,7 +2,7 @@ import db, { type Database } from "@/db";
 import { asMetadataRecord } from "@/lib/pras/catalog";
 import {
   canToggleSpecialtyDuty,
-  departmentHasAssignedUsers,
+  clinicHasAnyAreaAssignments,
   filterOnDutyUserIds,
   parseAssignedUserIds,
 } from "@/lib/user-area-assignment";
@@ -319,10 +319,13 @@ export async function listSpecialtyReassignCandidates(
   }
 
   const assignedIds = parseAssignedUserIds(department.metadata);
-  const candidates =
-    assignedIds.length === 0
-      ? await listBrigadeProviders(input.clinicId, database)
-      : await providersByIds(assignedIds, database);
+  const brigadeHasAssignments = await clinicHasAnyAreaAssignments(
+    input.clinicId,
+    database,
+  );
+  const candidates = brigadeHasAssignments
+    ? await providersByIds(assignedIds, database)
+    : await listBrigadeProviders(input.clinicId, database);
 
   if (
     input.currentProviderId &&
@@ -353,6 +356,7 @@ export async function getSpecialtyDutyState(
   currentUserAssigned: boolean;
   currentUserCanToggleDuty: boolean;
   specialtyHasAssignments: boolean;
+  brigadeHasAssignments: boolean;
 }> {
   let department;
   try {
@@ -375,14 +379,20 @@ export async function getSpecialtyDutyState(
       currentUserAssigned: false,
       currentUserCanToggleDuty: false,
       specialtyHasAssignments: false,
+      brigadeHasAssignments: false,
     };
   }
   const onDuty = parseOnDutyMap(department.metadata);
   const assignedIds = parseAssignedUserIds(department.metadata);
   const specialtyHasAssignments = assignedIds.length > 0;
+  const brigadeHasAssignments = await clinicHasAnyAreaAssignments(
+    input.clinicId,
+    database,
+  );
   const eligibleOnDutyIds = filterOnDutyUserIds(
     Object.keys(onDuty),
     department.metadata,
+    brigadeHasAssignments,
   );
   const waiting = await countWaitingByProvider(
     input.clinicId,
@@ -408,7 +418,7 @@ export async function getSpecialtyDutyState(
     });
   }
 
-  const reassignCandidates = specialtyHasAssignments
+  const reassignCandidates = brigadeHasAssignments
     ? await providersByIds(assignedIds, database)
     : brigadeProviders;
 
@@ -445,9 +455,11 @@ export async function getSpecialtyDutyState(
           userId: input.currentUserId,
           turningOn: !currentUserOnDuty,
           currentlyOnDuty: currentUserOnDuty,
+          brigadeHasAssignments,
         })
       : false,
     specialtyHasAssignments,
+    brigadeHasAssignments,
   };
 }
 
@@ -470,6 +482,10 @@ export async function setDoctorOnDuty(
     const onDuty = parseOnDutyMap(department.metadata);
     const existing = onDuty[input.userId];
     const currentlyOnDuty = Boolean(existing);
+    const brigadeHasAssignments = await clinicHasAnyAreaAssignments(
+      input.clinicId,
+      trx,
+    );
 
     if (
       !canToggleSpecialtyDuty({
@@ -477,6 +493,7 @@ export async function setDoctorOnDuty(
         userId: input.userId,
         turningOn: input.onDuty,
         currentlyOnDuty,
+        brigadeHasAssignments,
       })
     ) {
       throw new Error(
@@ -484,10 +501,14 @@ export async function setDoctorOnDuty(
       );
     }
 
-    if (departmentHasAssignedUsers(department.metadata)) {
+    if (brigadeHasAssignments) {
       for (const userId of Object.keys(onDuty)) {
         if (
-          !filterOnDutyUserIds([userId], department.metadata).includes(userId)
+          !filterOnDutyUserIds(
+            [userId],
+            department.metadata,
+            brigadeHasAssignments,
+          ).includes(userId)
         ) {
           delete onDuty[userId];
         }
@@ -527,9 +548,14 @@ export async function pickLeastLoadedOnDutyProvider(
     true,
   );
   const onDuty = parseOnDutyMap(department.metadata);
+  const brigadeHasAssignments = await clinicHasAnyAreaAssignments(
+    clinicId,
+    database,
+  );
   const userIds = filterOnDutyUserIds(
     Object.keys(onDuty),
     department.metadata,
+    brigadeHasAssignments,
   );
   if (userIds.length === 0) return null;
 

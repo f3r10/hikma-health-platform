@@ -118,6 +118,7 @@ export const catalog = {
       "Only staff assigned to this specialty can go on duty here.",
     overflowHint:
       "You are not assigned to this specialty. You can still claim a waiting patient to help with overflow.",
+    noStaffAssigned: "No staff assigned to this specialty",
   },
   handoff: {
     title: "Next stations",

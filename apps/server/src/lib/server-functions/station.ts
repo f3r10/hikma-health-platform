@@ -218,6 +218,7 @@ export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
         currentUserAssigned: false,
         currentUserCanToggleDuty: false,
         specialtyHasAssignments: false,
+        brigadeHasAssignments: false,
         currentUserId: context.userId,
       };
     }
@@ -236,6 +237,7 @@ export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
           currentUserAssigned: false,
           currentUserCanToggleDuty: false,
           specialtyHasAssignments: false,
+          brigadeHasAssignments: false,
         };
     return {
       clinics,
