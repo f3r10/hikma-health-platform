@@ -14,8 +14,10 @@ export const catalog = {
     email: "Email",
     role: "Role",
     createdAt: "Created At",
+    areas: "Areas",
     actions: "Actions",
   },
+  areasNone: "No areas assigned",
   roleCode: {
     registrar: "registrar",
     provider: "provider",
@@ -36,7 +38,13 @@ export const catalog = {
     clinicPlaceholder: "Select a brigade",
     unnamedClinic: "Unnamed Brigade",
     clinicDescription:
-      "The role determines what permissions the user will have.",
+      "Home brigade for this user. Area assignments below follow this brigade.",
+    areas: "Brigade areas",
+    areasDescription:
+      "Assign one or more areas of this brigade. Station duty and walk-in assignment follow these areas once a specialty has assigned staff.",
+    areasNeedBrigade: "Select a brigade to assign areas.",
+    areasEmpty: "This brigade has no active areas yet.",
+    areasLoadFailed: "Could not load brigade areas",
     role: "Role",
     roleLocked: "Role (Cannot be changed for current user)",
     roleHelp: "?",

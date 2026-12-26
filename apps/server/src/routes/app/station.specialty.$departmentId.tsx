@@ -59,6 +59,25 @@ export const Route = createFileRoute("/app/station/specialty/$departmentId")({
   component: StationSpecialtyPage,
 });
 
+function reassignOptions(
+  item: StationQueueItem,
+  candidates: Array<{ userId: string; name: string }>,
+) {
+  if (
+    item.providerId &&
+    !candidates.some((provider) => provider.userId === item.providerId)
+  ) {
+    return [
+      {
+        userId: item.providerId,
+        name: item.providerName ?? item.providerId,
+      },
+      ...candidates,
+    ];
+  }
+  return candidates;
+}
+
 function patientLabel(
   item: StationQueueItem,
   unknownLabel: string,
@@ -76,8 +95,11 @@ function StationSpecialtyPage() {
     waiting,
     attended,
     onDutyDoctors,
-    brigadeProviders,
+    reassignCandidates,
     currentUserOnDuty,
+    currentUserAssigned,
+    currentUserCanToggleDuty,
+    specialtyHasAssignments,
     currentUserId,
   } = Route.useLoaderData();
   const { departmentId } = Route.useParams();
@@ -157,7 +179,9 @@ function StationSpecialtyPage() {
                 <Switch
                   id="specialty-on-duty"
                   checked={currentUserOnDuty}
-                  disabled={togglingDuty || !clinicId}
+                  disabled={
+                    togglingDuty || !clinicId || !currentUserCanToggleDuty
+                  }
                   onCheckedChange={async (checked) => {
                     if (!clinicId) return;
                     setTogglingDuty(true);
@@ -183,6 +207,18 @@ function StationSpecialtyPage() {
                     : t("station.specialty.offDutyToggle")}
                 </Label>
               </div>
+              {specialtyHasAssignments && !currentUserAssigned ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("station.specialty.overflowHint")}
+                </p>
+              ) : null}
+              {specialtyHasAssignments &&
+              !currentUserAssigned &&
+              !currentUserCanToggleDuty ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("station.specialty.onDutyRestricted")}
+                </p>
+              ) : null}
               <div className="grid gap-2">
                 <p className="text-sm font-medium">
                   {t("station.specialty.onDutyListTitle")}
@@ -231,7 +267,7 @@ function StationSpecialtyPage() {
                 clinicId={clinicId}
                 departmentId={departmentId}
                 currentUserId={currentUserId}
-                brigadeProviders={brigadeProviders}
+                reassignCandidates={reassignCandidates}
                 completingId={completingId}
                 claimingId={claimingId}
                 reassigningId={reassigningId}
@@ -302,7 +338,7 @@ function StationSpecialtyPage() {
                 clinicId={clinicId}
                 departmentId={departmentId}
                 currentUserId={currentUserId}
-                brigadeProviders={brigadeProviders}
+                reassignCandidates={reassignCandidates}
                 completingId={completingId}
                 claimingId={claimingId}
                 reassigningId={reassigningId}
@@ -426,7 +462,7 @@ function QueueCard({
   clinicId,
   departmentId,
   currentUserId,
-  brigadeProviders,
+  reassignCandidates,
   completingId,
   claimingId,
   reassigningId,
@@ -443,7 +479,7 @@ function QueueCard({
   clinicId: string | null;
   departmentId: string;
   currentUserId: string | null;
-  brigadeProviders: Array<{ userId: string; name: string }>;
+  reassignCandidates: Array<{ userId: string; name: string }>;
   completingId: string | null;
   claimingId: string | null;
   reassigningId: string | null;
@@ -535,7 +571,7 @@ function QueueCard({
                   <SelectItem value={UNASSIGNED_VALUE}>
                     {t("station.specialty.unassigned")}
                   </SelectItem>
-                  {brigadeProviders.map((provider) => (
+                  {reassignOptions(item, reassignCandidates).map((provider) => (
                     <SelectItem key={provider.userId} value={provider.userId}>
                       {provider.name}
                     </SelectItem>

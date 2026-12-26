@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import User from "@/models/user";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "@tanstack/react-router";
 import { Logger } from "@hikmahealth/js-utils";
@@ -38,11 +38,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   currentUserHasRole,
+  getClinicAreasForAssignment,
+  getUserAssignedAreas,
   getUserById,
   resetUserPassword,
+  saveUserAreaAssignments,
 } from "@/lib/server-functions/users";
+import type { ClinicArea } from "@/lib/user-area-assignment";
 import UserClinicPermissions from "@/models/user-clinic-permissions";
 import If from "@/components/if";
 import { useImmerReducer } from "use-immer";
@@ -170,22 +175,47 @@ export const Route = createFileRoute("/app/users/edit/$")({
   component: RouteComponent,
   loader: async ({ params }) => {
     const userId = params._splat === "new" ? null : params._splat;
+    const user = await getUserById({ data: { id: userId } });
+    const clinicId = user?.clinic_id ?? null;
     return {
-      user: await getUserById({ data: { id: userId } }),
+      user,
       clinics: Result.getOrElse(await getAllClinics(), []),
       currentUserId: await getCurrentUserId(),
       isSuperAdmin: await currentUserHasRole({ data: { role: "super_admin" } }),
+      areas: clinicId
+        ? await getClinicAreasForAssignment({ data: { clinicId } })
+        : [],
+      assignedDepartmentIds:
+        userId && clinicId
+          ? (
+              await getUserAssignedAreas({
+                data: { userId, clinicId },
+              })
+            ).map((area) => area.departmentId)
+          : [],
     };
   },
 });
 
 function RouteComponent() {
   const { t } = useAppTranslation();
-  const { user, clinics, currentUserId, isSuperAdmin } = Route.useLoaderData();
+  const {
+    user,
+    clinics,
+    currentUserId,
+    isSuperAdmin,
+    areas: initialAreas,
+    assignedDepartmentIds: initialAssignedDepartmentIds,
+  } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const userId = Route.useParams()._splat;
   const isEditMode = Boolean(userId && user);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [areas, setAreas] = useState<ClinicArea[]>(initialAreas);
+  const [assignedDepartmentIds, setAssignedDepartmentIds] = useState<string[]>(
+    initialAssignedDepartmentIds,
+  );
+  const [areasError, setAreasError] = useState<string | null>(null);
 
   const form = useForm<UserFormValues>({
     // resolver: userFormSchema.resolve(userFormSchema),
@@ -198,11 +228,65 @@ function RouteComponent() {
     },
   });
 
+  const selectedClinicId = form.watch("clinic_id");
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAreas = async () => {
+      if (!selectedClinicId) {
+        setAreas([]);
+        setAssignedDepartmentIds([]);
+        setAreasError(null);
+        return;
+      }
+      try {
+        const nextAreas = await getClinicAreasForAssignment({
+          data: { clinicId: selectedClinicId },
+        });
+        if (cancelled) return;
+        setAreas(nextAreas);
+        setAreasError(null);
+        if (selectedClinicId === user?.clinic_id) {
+          setAssignedDepartmentIds(initialAssignedDepartmentIds);
+        } else {
+          setAssignedDepartmentIds([]);
+        }
+      } catch (error) {
+        Logger.error({ msg: "Failed to load brigade areas:", error });
+        if (!cancelled) {
+          setAreas([]);
+          setAreasError(t("users.form.areasLoadFailed"));
+        }
+      }
+    };
+    void loadAreas();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClinicId, user?.clinic_id, initialAssignedDepartmentIds, t]);
+
+  const persistAreas = async (
+    targetUserId: string,
+    clinicId: string | null | undefined,
+    previousClinicId?: string | null,
+  ) => {
+    if (!clinicId) return;
+    await saveUserAreaAssignments({
+      data: {
+        userId: targetUserId,
+        clinicId,
+        departmentIds: assignedDepartmentIds,
+        previousClinicId,
+      },
+    });
+  };
+
   const onSubmit = async (data: UserFormValues) => {
     setIsSubmitting(true);
     try {
       if (isEditMode && userId && typeof userId === "string") {
         await updateUser({ data: { id: userId, user: data } });
+        await persistAreas(userId, data.clinic_id, user?.clinic_id);
         navigate({ to: "/app/users" });
         toast.success(t("users.form.updated"));
       } else {
@@ -234,7 +318,10 @@ function RouteComponent() {
                 creatorId: currentUserId || "",
               },
             })
-              .then(() => {
+              .then(async (createdId) => {
+                if (createdId) {
+                  await persistAreas(createdId, data.clinic_id);
+                }
                 toast.success(t("users.form.created"));
                 navigate({ to: "/app/users" });
               })
@@ -342,6 +429,50 @@ function RouteComponent() {
                 </FormItem>
               )}
             />
+
+            <div className="space-y-3">
+              <div>
+                <p className="text-sm font-medium">{t("users.form.areas")}</p>
+                <p className="text-sm text-muted-foreground">
+                  {t("users.form.areasDescription")}
+                </p>
+              </div>
+              {!selectedClinicId ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("users.form.areasNeedBrigade")}
+                </p>
+              ) : areasError ? (
+                <p className="text-sm text-destructive">{areasError}</p>
+              ) : areas.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("users.form.areasEmpty")}
+                </p>
+              ) : (
+                <div className="grid gap-2 rounded-md border p-3">
+                  {areas.map((area) => {
+                    const checked = assignedDepartmentIds.includes(area.id);
+                    return (
+                      <label
+                        key={area.id}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(value) => {
+                            setAssignedDepartmentIds((current) =>
+                              value === true
+                                ? [...new Set([...current, area.id])]
+                                : current.filter((id) => id !== area.id),
+                            );
+                          }}
+                        />
+                        <span>{area.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <FormField
               control={form.control}

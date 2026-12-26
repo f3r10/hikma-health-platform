@@ -1,5 +1,11 @@
 import db, { type Database } from "@/db";
 import { asMetadataRecord } from "@/lib/pras/catalog";
+import {
+  canToggleSpecialtyDuty,
+  departmentHasAssignedUsers,
+  filterOnDutyUserIds,
+  parseAssignedUserIds,
+} from "@/lib/user-area-assignment";
 import { type Kysely, sql } from "kysely";
 
 type StationDb = Kysely<Database>;
@@ -278,6 +284,60 @@ async function userNamesById(
   return new Map(rows.map((row) => [row.id, row.name?.trim() || row.id]));
 }
 
+async function providersByIds(
+  userIds: string[],
+  database: StationDb,
+): Promise<BrigadeProvider[]> {
+  if (userIds.length === 0) return [];
+  const names = await userNamesById(userIds, database);
+  return userIds
+    .map((userId) => ({
+      userId,
+      name: names.get(userId) ?? userId,
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export async function listSpecialtyReassignCandidates(
+  input: {
+    clinicId: string;
+    departmentId: string;
+    currentProviderId?: string | null;
+  },
+  database: StationDb = db,
+): Promise<BrigadeProvider[]> {
+  let department;
+  try {
+    department = await loadDepartmentForDuty(
+      database,
+      input.clinicId,
+      input.departmentId,
+      false,
+    );
+  } catch {
+    return listBrigadeProviders(input.clinicId, database);
+  }
+
+  const assignedIds = parseAssignedUserIds(department.metadata);
+  const candidates =
+    assignedIds.length === 0
+      ? await listBrigadeProviders(input.clinicId, database)
+      : await providersByIds(assignedIds, database);
+
+  if (
+    input.currentProviderId &&
+    !candidates.some((provider) => provider.userId === input.currentProviderId)
+  ) {
+    const names = await userNamesById([input.currentProviderId], database);
+    candidates.unshift({
+      userId: input.currentProviderId,
+      name: names.get(input.currentProviderId) ?? input.currentProviderId,
+    });
+  }
+
+  return candidates;
+}
+
 export async function getSpecialtyDutyState(
   input: {
     clinicId: string;
@@ -288,7 +348,11 @@ export async function getSpecialtyDutyState(
 ): Promise<{
   onDutyDoctors: DutyDoctor[];
   brigadeProviders: BrigadeProvider[];
+  reassignCandidates: BrigadeProvider[];
   currentUserOnDuty: boolean;
+  currentUserAssigned: boolean;
+  currentUserCanToggleDuty: boolean;
+  specialtyHasAssignments: boolean;
 }> {
   let department;
   try {
@@ -299,13 +363,27 @@ export async function getSpecialtyDutyState(
       false,
     );
   } catch {
+    const brigadeProviders = await listBrigadeProviders(
+      input.clinicId,
+      database,
+    );
     return {
       onDutyDoctors: [],
-      brigadeProviders: await listBrigadeProviders(input.clinicId, database),
+      brigadeProviders,
+      reassignCandidates: brigadeProviders,
       currentUserOnDuty: false,
+      currentUserAssigned: false,
+      currentUserCanToggleDuty: false,
+      specialtyHasAssignments: false,
     };
   }
   const onDuty = parseOnDutyMap(department.metadata);
+  const assignedIds = parseAssignedUserIds(department.metadata);
+  const specialtyHasAssignments = assignedIds.length > 0;
+  const eligibleOnDutyIds = filterOnDutyUserIds(
+    Object.keys(onDuty),
+    department.metadata,
+  );
   const waiting = await countWaitingByProvider(
     input.clinicId,
     input.departmentId,
@@ -314,6 +392,7 @@ export async function getSpecialtyDutyState(
   const names = await userNamesById(
     [
       ...Object.keys(onDuty),
+      ...assignedIds,
       ...(input.currentUserId ? [input.currentUserId] : []),
     ],
     database,
@@ -329,11 +408,15 @@ export async function getSpecialtyDutyState(
     });
   }
 
-  const onDutyDoctors = Object.entries(onDuty)
-    .map(([userId, entry]) => ({
+  const reassignCandidates = specialtyHasAssignments
+    ? await providersByIds(assignedIds, database)
+    : brigadeProviders;
+
+  const onDutyDoctors = eligibleOnDutyIds
+    .map((userId) => ({
       userId,
       name: names.get(userId) ?? userId,
-      since: entry.since,
+      since: onDuty[userId]?.since ?? "",
       waitingCount: waiting[userId] ?? 0,
     }))
     .sort((left, right) => {
@@ -343,12 +426,28 @@ export async function getSpecialtyDutyState(
       return left.userId < right.userId ? -1 : 1;
     });
 
+  const currentUserOnDuty = Boolean(
+    input.currentUserId && onDuty[input.currentUserId],
+  );
+  const currentUserAssigned = Boolean(
+    input.currentUserId && assignedIds.includes(input.currentUserId),
+  );
+
   return {
     onDutyDoctors,
     brigadeProviders,
-    currentUserOnDuty: Boolean(
-      input.currentUserId && onDuty[input.currentUserId],
-    ),
+    reassignCandidates,
+    currentUserOnDuty,
+    currentUserAssigned,
+    currentUserCanToggleDuty: input.currentUserId
+      ? canToggleSpecialtyDuty({
+          metadata: department.metadata,
+          userId: input.currentUserId,
+          turningOn: !currentUserOnDuty,
+          currentlyOnDuty: currentUserOnDuty,
+        })
+      : false,
+    specialtyHasAssignments,
   };
 }
 
@@ -370,6 +469,30 @@ export async function setDoctorOnDuty(
     );
     const onDuty = parseOnDutyMap(department.metadata);
     const existing = onDuty[input.userId];
+    const currentlyOnDuty = Boolean(existing);
+
+    if (
+      !canToggleSpecialtyDuty({
+        metadata: department.metadata,
+        userId: input.userId,
+        turningOn: input.onDuty,
+        currentlyOnDuty,
+      })
+    ) {
+      throw new Error(
+        "Only users assigned to this specialty can go on duty here",
+      );
+    }
+
+    if (departmentHasAssignedUsers(department.metadata)) {
+      for (const userId of Object.keys(onDuty)) {
+        if (
+          !filterOnDutyUserIds([userId], department.metadata).includes(userId)
+        ) {
+          delete onDuty[userId];
+        }
+      }
+    }
 
     if (input.onDuty) {
       if (!existing) {
@@ -404,7 +527,10 @@ export async function pickLeastLoadedOnDutyProvider(
     true,
   );
   const onDuty = parseOnDutyMap(department.metadata);
-  const userIds = Object.keys(onDuty);
+  const userIds = filterOnDutyUserIds(
+    Object.keys(onDuty),
+    department.metadata,
+  );
   if (userIds.length === 0) return null;
 
   const waiting = await countWaitingByProvider(

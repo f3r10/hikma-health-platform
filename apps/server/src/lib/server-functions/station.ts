@@ -35,7 +35,7 @@ export const getStationBootstrap = createServerFn({ method: "GET" })
     (data: { clinicId?: string | null; userClinicId?: string | null }) => data,
   )
   .middleware([clinicalMiddleware])
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const clinics = await loadClinics();
     const clinicId = resolveActiveClinicId(
       clinics,
@@ -45,7 +45,7 @@ export const getStationBootstrap = createServerFn({ method: "GET" })
     if (!clinicId) {
       return { clinics, clinicId: null, hub: null };
     }
-    const hub = await getStationHub(clinicId);
+    const hub = await getStationHub(clinicId, db, context.userId);
     return { clinics, clinicId, hub };
   });
 
@@ -204,7 +204,11 @@ export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
         attended: [],
         onDutyDoctors: [],
         brigadeProviders: [],
+        reassignCandidates: [],
         currentUserOnDuty: false,
+        currentUserAssigned: false,
+        currentUserCanToggleDuty: false,
+        specialtyHasAssignments: false,
         currentUserId: context.userId,
       };
     }
@@ -218,7 +222,11 @@ export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
       : {
           onDutyDoctors: [],
           brigadeProviders: [],
+          reassignCandidates: [],
           currentUserOnDuty: false,
+          currentUserAssigned: false,
+          currentUserCanToggleDuty: false,
+          specialtyHasAssignments: false,
         };
     return {
       clinics,

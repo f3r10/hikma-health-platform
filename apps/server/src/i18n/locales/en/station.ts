@@ -18,6 +18,7 @@ export const catalog = {
     pharmacyTitle: "Pharmacy",
     pharmacyDescription: "Today's prescriptions waiting to be dispensed.",
     specialtyDescription: "Today's waiting and attended patients for this specialty.",
+    yourStation: "Your station",
   },
   triage: {
     title: "Nursing / Triage",
@@ -113,6 +114,10 @@ export const catalog = {
     myQueueEmpty: "No patients are assigned to you in this specialty today.",
     you: "You",
     onDutyFailed: "Could not update on-duty status",
+    onDutyRestricted:
+      "Only staff assigned to this specialty can go on duty here.",
+    overflowHint:
+      "You are not assigned to this specialty. You can still claim a waiting patient to help with overflow.",
   },
   handoff: {
     title: "Next stations",
