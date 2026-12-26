@@ -41,6 +41,9 @@ import type PatientVital from "@/models/patient-vital";
 import type Prescription from "@/models/prescription";
 import type User from "@/models/user";
 import { Logger } from "@hikmahealth/js-utils";
+import { EcuadorIdentityCard } from "@/components/patient/EcuadorIdentityCard";
+import { getPatientRegistrationForm } from "@/lib/server-functions/patient-registration-forms";
+import type PatientRegistrationForm from "@/models/patient-registration-form";
 import {
   createFileRoute,
   getRouteApi,
@@ -84,6 +87,7 @@ export const Route = createFileRoute("/app/patients/$id")({
       prescriptionStatusCounts: Prescription.StatusCount[];
       problems: PatientProblem.EncodedT[];
       problemsPagination: Pagination;
+      registrationFields: PatientRegistrationForm.Field[];
     } = {
       patient: null,
       vitals: [],
@@ -95,6 +99,7 @@ export const Route = createFileRoute("/app/patients/$id")({
       prescriptionStatusCounts: [],
       problems: [],
       problemsPagination: emptyPagination,
+      registrationFields: [],
     };
     if (!patientId || patientId === "new") {
       return result;
@@ -188,6 +193,9 @@ export const Route = createFileRoute("/app/patients/$id")({
       result.problemsPagination = problemsData.pagination;
 
       result.vitals = vitals || [];
+      result.registrationFields =
+        (await getPatientRegistrationForm().catch(() => undefined))?.fields ??
+        [];
 
       return result;
     } catch (error) {
@@ -210,6 +218,7 @@ function RouteComponent() {
     prescriptionStatusCounts: initialRxStatusCounts,
     problems: initialProblems,
     problemsPagination: initialProblemsPag,
+    registrationFields,
   } = Route.useLoaderData();
   const params = Route.useParams();
   const navigate = Route.useNavigate();
@@ -420,7 +429,11 @@ function RouteComponent() {
                 <div className="flex items-center gap-4 mt-2">
                   <Badge variant="outline" className="font-normal">
                     <LucideUser className="mr-1 h-3 w-3" />
-                    {patient.sex || t("patients.detail.unknown")}
+                    {patient.sex === "male"
+                      ? t("patients.ecuador.intake.sexMale")
+                      : patient.sex === "female"
+                        ? t("patients.ecuador.intake.sexFemale")
+                        : patient.sex || t("patients.detail.unknown")}
                   </Badge>
                   <Badge variant="outline" className="font-normal">
                     <Calendar className="mr-1 h-3 w-3" />
@@ -460,7 +473,13 @@ function RouteComponent() {
               <span className="text-muted-foreground">
                 {t("patients.detail.sex")}
               </span>
-              <span className="font-medium">{patient.sex || "—"}</span>
+              <span className="font-medium">
+                {patient.sex === "male"
+                  ? t("patients.ecuador.intake.sexMale")
+                  : patient.sex === "female"
+                    ? t("patients.ecuador.intake.sexFemale")
+                    : patient.sex || "—"}
+              </span>
             </div>
             <Separator />
             <div className="flex justify-between">
@@ -513,6 +532,12 @@ function RouteComponent() {
           </CardContent>
         </Card>
       </div>
+
+      <EcuadorIdentityCard
+        patient={patient}
+        fields={registrationFields ?? []}
+        onSaved={() => router.invalidate()}
+      />
 
       <PatientVitalsCard
         vital={mostRecentVital}

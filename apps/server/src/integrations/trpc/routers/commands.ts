@@ -27,6 +27,11 @@ import {
   recordSignInSuccess,
 } from "@/lib/auth/sign-in-audit";
 import { rejectByAccountLimit, rejectByIpLimit } from "@/lib/auth/sign-in";
+import {
+  assertEcuadorAttributes,
+  assertEcuadorUpdate,
+  EcuadorIdentityError,
+} from "@/lib/ecuador-identity";
 
 const additionalAttributeSchema = z.object({
   attribute_id: z.string(),
@@ -200,6 +205,7 @@ export const commandProcedures = {
         const patientId = pt.id;
 
         requireClinicPermission(ctx, "can_register_patients", pt.primary_clinic_id);
+        assertEcuadorAttributes(pt.government_id, input.additional_attributes);
 
         await db.transaction().execute(async (trx) => {
           await trx
@@ -320,6 +326,9 @@ export const commandProcedures = {
           attributes_count: (input.additional_attributes ?? []).length,
         };
       } catch (error) {
+        if (error instanceof EcuadorIdentityError) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        }
         Sentry.captureException(error);
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
@@ -336,6 +345,10 @@ export const commandProcedures = {
     .input(createPatientSchema)
     .mutation(async ({ input, ctx }) => {
       try {
+        assertEcuadorAttributes(
+          input.patient.government_id,
+          input.additional_attributes,
+        );
         const values = buildPatientInsertValues(input.patient);
         const patientId = values.id;
 
@@ -416,6 +429,9 @@ export const commandProcedures = {
 
         return { success: true as const, id: patientId };
       } catch (error) {
+        if (error instanceof EcuadorIdentityError) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        }
         Sentry.captureException(error);
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
@@ -432,6 +448,11 @@ export const commandProcedures = {
     .input(updatePatientSchema)
     .mutation(async ({ input, ctx }) => {
       try {
+        await assertEcuadorUpdate({
+          patientId: input.id,
+          governmentId: input.fields.government_id,
+          governmentIdProvided: input.fields.government_id !== undefined,
+        });
         const updateSet: Record<string, any> = {};
         const { fields } = input;
 
@@ -483,6 +504,9 @@ export const commandProcedures = {
 
         return { success: true as const };
       } catch (error) {
+        if (error instanceof EcuadorIdentityError) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        }
         Sentry.captureException(error);
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",

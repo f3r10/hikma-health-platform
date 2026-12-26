@@ -20,6 +20,7 @@ import {
   reassignSpecialtyAppointment,
   setDoctorOnDuty,
 } from "@/lib/station-duty";
+import { ecuadorProfileEnabled } from "@hikmahealth/ecuador";
 import { getTriageSpecialtyLoads } from "@/lib/station-crowding-load";
 import db from "@/db";
 
@@ -75,6 +76,7 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
         visitId: null,
         latestVitals: null,
         patient: null,
+        ecuadorProfile: ecuadorProfileEnabled(),
       };
     }
 
@@ -125,6 +127,7 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
       visitId,
       latestVitals,
       patient,
+      ecuadorProfile: ecuadorProfileEnabled(),
     };
   });
 

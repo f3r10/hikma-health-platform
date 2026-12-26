@@ -41,6 +41,7 @@
     "@google-cloud/storage": "^7.21.0",
     "@hikmahealth/common": "workspace:*",
     "@hikmahealth/database": "workspace:*",
+    "@hikmahealth/ecuador": "workspace:*",
     "@hikmahealth/forms": "workspace:*",
     "@hikmahealth/js-utils": "workspace:*",
     "@hikmahealth/ui": "workspace:*",
