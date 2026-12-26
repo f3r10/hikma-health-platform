@@ -1,6 +1,7 @@
+import { PediatricGrowthPanel } from "@/components/growth/pediatric-growth-panel";
+import { VitalsSummaryCard } from "@/components/patient/VitalsSummaryCard";
 import { SelectInput } from "@/components/select-input";
 import { EventFormRenderer } from "@/components/station/event-form-renderer";
-import { StationBmiReadout } from "@/components/station/station-bmi-readout";
 import { StationHandoffDialog } from "@/components/station/station-handoff-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import {
   missingRequiredEventFields,
   summarizeFormData,
 } from "@/lib/event-form-data";
+import { displayBmi } from "@/lib/adult-bmi-display";
 import { completeStationSpecialty } from "@/lib/server-functions/station";
 import {
   saveStationConsultationEvent,
@@ -45,14 +47,6 @@ type Props = {
     role: string | null;
   };
 };
-
-function vitalValue(vitals: Record<string, unknown> | null, key: string) {
-  if (!vitals) return "—";
-  const value = vitals[key];
-  return value === null || value === undefined || value === ""
-    ? "—"
-    : String(value);
-}
 
 export function ConsultationWorkspaceView({
   clinicId,
@@ -186,67 +180,39 @@ export function ConsultationWorkspaceView({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("station.consult.vitalsTitle")}</CardTitle>
-          <CardDescription>
-            {workspace.vitals
-              ? t("station.consult.vitalsDescription")
-              : t("station.consult.noVitals")}
-          </CardDescription>
-        </CardHeader>
-        {workspace.vitals && (
-          <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Vital
-              label={t("station.triage.systolic")}
-              value={vitalValue(workspace.vitals, "systolic_bp")}
-            />
-            <Vital
-              label={t("station.triage.diastolic")}
-              value={vitalValue(workspace.vitals, "diastolic_bp")}
-            />
-            <Vital
-              label={t("station.triage.heartRate")}
-              value={vitalValue(workspace.vitals, "heart_rate")}
-            />
-            <Vital
-              label={t("station.triage.temperature")}
-              value={vitalValue(workspace.vitals, "temperature_celsius")}
-            />
-            <Vital
-              label={t("station.triage.oxygen")}
-              value={vitalValue(workspace.vitals, "oxygen_saturation")}
-            />
-            <Vital
-              label={t("station.triage.respiratoryRate")}
-              value={vitalValue(workspace.vitals, "respiratory_rate")}
-            />
-            <Vital
-              label={t("station.triage.weight")}
-              value={vitalValue(workspace.vitals, "weight_kg")}
-            />
-            <Vital
-              label={t("station.triage.height")}
-              value={vitalValue(workspace.vitals, "height_cm")}
-            />
-            <div className="col-span-2 md:col-span-4">
-              <StationBmiReadout
-                storedBmi={workspace.vitals.bmi}
-                heightCm={workspace.vitals.height_cm}
-                weightKg={workspace.vitals.weight_kg}
-                dateOfBirth={workspace.patient.dateOfBirth}
-                sex={workspace.patient.sex}
-                asOf={
-                  typeof workspace.vitals.timestamp === "string" ||
-                  workspace.vitals.timestamp instanceof Date
-                    ? workspace.vitals.timestamp
-                    : null
-                }
-              />
-            </div>
-          </CardContent>
-        )}
-      </Card>
+      <VitalsSummaryCard
+        title={t("station.consult.vitalsTitle")}
+        vital={workspace.vitals}
+        dateOfBirth={workspace.patient.dateOfBirth}
+        emptyMessage={t("station.consult.noVitals")}
+        description={
+          workspace.vitals
+            ? t("station.consult.vitalsDescription")
+            : undefined
+        }
+        computeMissingBmi
+      >
+        {workspace.vitals ? (
+          <PediatricGrowthPanel
+            compact
+            sex={workspace.patient.sex}
+            dateOfBirth={workspace.patient.dateOfBirth}
+            heightCm={workspace.vitals.height_cm}
+            weightKg={workspace.vitals.weight_kg}
+            bmi={displayBmi(
+              workspace.vitals.bmi,
+              workspace.vitals.height_cm,
+              workspace.vitals.weight_kg,
+            )}
+            asOf={
+              typeof workspace.vitals.timestamp === "string" ||
+              workspace.vitals.timestamp instanceof Date
+                ? workspace.vitals.timestamp
+                : null
+            }
+          />
+        ) : null}
+      </VitalsSummaryCard>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
@@ -585,11 +551,3 @@ function EventFormDataSummary({ formData }: { formData: unknown }) {
   );
 }
 
-function Vital({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="font-medium">{value}</div>
-    </div>
-  );
-}
