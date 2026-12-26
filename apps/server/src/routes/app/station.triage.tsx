@@ -96,6 +96,7 @@ function StationTriagePage() {
     visitId,
     latestVitals,
     patient,
+    ecuadorProfile,
   } = Route.useLoaderData();
   const navigate = Route.useNavigate();
 
@@ -220,9 +221,33 @@ function StationTriagePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>{t("station.triage.registerTitle")}</CardTitle>
+              <CardTitle>
+                {ecuadorProfile
+                  ? t("station.triage.registerNewPatient")
+                  : t("station.triage.registerTitle")}
+              </CardTitle>
+              {ecuadorProfile ? (
+                <CardDescription>
+                  {t("station.triage.registerNewPatientDescription")}
+                </CardDescription>
+              ) : null}
             </CardHeader>
             <CardContent className="grid gap-3">
+              {ecuadorProfile ? (
+                <Button asChild disabled={!clinicId}>
+                  <Link
+                    to="/app/patients/register"
+                    search={{
+                      from: "triage",
+                      clinicId: clinicId ?? undefined,
+                    }}
+                    data-testid="triage-register-new-patient"
+                  >
+                    {t("station.triage.registerNewPatient")}
+                  </Link>
+                </Button>
+              ) : (
+                <>
               <div className="grid gap-2">
                 <Label>{t("station.triage.givenName")}</Label>
                 <Input
@@ -304,6 +329,8 @@ function StationTriagePage() {
                   ? t("station.triage.registering")
                   : t("station.triage.register")}
               </Button>
+                </>
+              )}
             </CardContent>
           </Card>
         </div>

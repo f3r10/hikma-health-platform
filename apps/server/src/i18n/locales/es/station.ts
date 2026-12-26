@@ -40,6 +40,9 @@ export const catalog = {
     sexMale: "Masculino",
     sexOther: "Otro",
     phone: "Teléfono",
+    registerNewPatient: "Registrar paciente nuevo",
+    registerNewPatientDescription:
+      "Abra el formulario de ingreso ecuatoriano. Al guardar, vuelve aquí con el paciente nuevo seleccionado.",
     register: "Registrar paciente",
     registering: "Registrando...",
     registered: "Paciente registrado",
