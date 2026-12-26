@@ -466,6 +466,18 @@ describe("user area assignments", () => {
     );
     expect(medOn.onDuty).toBe(true);
 
+    const dutyBeforeStale = await getSpecialtyDutyState(
+      { clinicId, departmentId: nutId, currentUserId: nurseId },
+      testDb,
+    );
+    expect(dutyBeforeStale.brigadeHasAssignments).toBe(true);
+    expect(dutyBeforeStale.specialtyHasAssignments).toBe(false);
+    expect(dutyBeforeStale.currentUserAssigned).toBe(false);
+    expect(dutyBeforeStale.currentUserCanToggleDuty).toBe(false);
+    expect(
+      dutyBeforeStale.reassignCandidates.map((provider) => provider.userId),
+    ).toEqual([]);
+
     await testDb
       .updateTable("clinic_departments")
       .set({
@@ -497,7 +509,6 @@ describe("user area assignments", () => {
     expect(duty.brigadeHasAssignments).toBe(true);
     expect(duty.specialtyHasAssignments).toBe(false);
     expect(duty.currentUserAssigned).toBe(false);
-    expect(duty.currentUserCanToggleDuty).toBe(false);
     expect(duty.reassignCandidates.map((provider) => provider.userId)).toEqual(
       [],
     );
