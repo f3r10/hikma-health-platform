@@ -1,11 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { getAppointmentById } from "@/lib/server-functions/appointments";
-import Appointment from "@/models/appointment";
-import { useForm } from "react-hook-form";
-import { createServerFn } from "@tanstack/react-start";
-import Select from "react-select";
-import { useEffect, useState } from "react";
-import ClinicDepartment from "@/models/clinic-department";
+import If from "@/components/if";
+import { PatientSearchSelect } from "@/components/patient-search-select";
+import { SelectInput } from "@/components/select-input";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -15,34 +13,37 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { toast } from "sonner";
-import { v1 as uuidV1 } from "uuid";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { CalendarIcon } from "lucide-react";
-import { format, formatDate } from "date-fns";
-import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Result } from "@/lib/result";
-import User from "@/models/user";
-import Clinic from "@/models/clinic";
-import { SelectInput } from "@/components/select-input";
-import { getAllClinics, getClinicById } from "@/lib/server-functions/clinics";
-import { getAllUsers } from "@/lib/server-functions/users";
+import { getAppointmentById } from "@/lib/server-functions/appointments";
 import { getCurrentUser } from "@/lib/server-functions/auth";
-import { PatientSearchSelect } from "@/components/patient-search-select";
+import { getAllClinics, getClinicById } from "@/lib/server-functions/clinics";
 import { getPatientById } from "@/lib/server-functions/patients";
-import type Patient from "@/models/patient";
-import If from "@/components/if";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Logger } from "@hikmahealth/js-utils";
+import { getAllUsers } from "@/lib/server-functions/users";
+import { cn } from "@/lib/utils";
 import { adminMiddleware } from "@/middleware/auth";
+import Appointment from "@/models/appointment";
+import type Clinic from "@/models/clinic";
+import type ClinicDepartment from "@/models/clinic-department";
+import type Patient from "@/models/patient";
+import type User from "@/models/user";
+import { Logger } from "@hikmahealth/js-utils";
+import { createFileRoute } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { CalendarIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import Select from "react-select";
+import { toast } from "sonner";
+import { v1 as uuidV1 } from "uuid";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const saveAppointment = createServerFn({ method: "POST" })
   .validator(
@@ -60,6 +61,7 @@ const saveAppointment = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/appointments/edit/$")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params, location }) => {
     const appointmentId = params["_splat"];
@@ -106,37 +108,40 @@ export const Route = createFileRoute("/app/appointments/edit/$")({
   },
 });
 
-const durationOptions = [
-  { label: "Unknown", value: 0 },
-  { label: "15 minutes", value: 15 },
-  { label: "30 minutes", value: 30 },
-  { label: "45 minutes", value: 45 },
-  { label: "1 hour", value: 60 },
-  { label: "2 hours", value: 60 * 2 },
-  { label: "3 hours", value: 60 * 3 },
-  { label: "8 hours", value: 60 * 8 },
-];
+const durationValues = [
+  { labelKey: "appointments.edit.durationOptions.unknown", value: 0 },
+  { labelKey: "appointments.edit.durationOptions.m15", value: 15 },
+  { labelKey: "appointments.edit.durationOptions.m30", value: 30 },
+  { labelKey: "appointments.edit.durationOptions.m45", value: 45 },
+  { labelKey: "appointments.edit.durationOptions.h1", value: 60 },
+  { labelKey: "appointments.edit.durationOptions.h2", value: 60 * 2 },
+  { labelKey: "appointments.edit.durationOptions.h3", value: 60 * 3 },
+  { labelKey: "appointments.edit.durationOptions.h8", value: 60 * 8 },
+] as const;
 
-const reasonOptions = [
-  // { label: "Walk-in", value: "walk-in" },
-  { label: "Doctor's Visit", value: "doctor-visit" },
-  { label: "Screening", value: "screening" },
-  { label: "Referral", value: "referral" },
-  { label: "Checkup", value: "checkup" },
-  { label: "Follow-up", value: "follow-up" },
-  { label: "Counselling", value: "counselling" },
-  { label: "Procedure", value: "procedure" },
-  { label: "Investigation", value: "investigation" },
-  { label: "Other", value: "other" },
-];
+const reasonValues = [
+  // { labelKey: "appointments.walkIn", value: "walk-in" },
+  { labelKey: "appointments.edit.reasons.doctorVisit", value: "doctor-visit" },
+  { labelKey: "appointments.edit.reasons.screening", value: "screening" },
+  { labelKey: "appointments.edit.reasons.referral", value: "referral" },
+  { labelKey: "appointments.edit.reasons.checkup", value: "checkup" },
+  { labelKey: "appointments.edit.reasons.followUp", value: "follow-up" },
+  { labelKey: "appointments.edit.reasons.counselling", value: "counselling" },
+  { labelKey: "appointments.edit.reasons.procedure", value: "procedure" },
+  {
+    labelKey: "appointments.edit.reasons.investigation",
+    value: "investigation",
+  },
+  { labelKey: "appointments.edit.reasons.other", value: "other" },
+] as const;
 
-const statusOptions = [
-  { label: "Pending", value: "pending" },
-  { label: "Confirmed", value: "confirmed" },
-  { label: "Cancelled", value: "cancelled" },
-  { label: "Completed", value: "completed" },
-  { label: "Checked In", value: "checked_in" },
-];
+const statusValues = [
+  { labelKey: "appointments.status.pending", value: "pending" },
+  { labelKey: "appointments.status.confirmed", value: "confirmed" },
+  { labelKey: "appointments.status.cancelled", value: "cancelled" },
+  { labelKey: "appointments.status.completed", value: "completed" },
+  { labelKey: "appointments.status.checkedIn", value: "checked_in" },
+] as const;
 
 const DEFAULT_FORM_VALUES: Partial<Appointment.EncodedT> = {
   provider_id: null,
@@ -162,6 +167,7 @@ const DEFAULT_FORM_VALUES: Partial<Appointment.EncodedT> = {
 };
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const {
     appointment,
     users: providers,
@@ -208,13 +214,13 @@ function RouteComponent() {
 
       toast.success(
         isEditing
-          ? "Appointment updated successfully"
-          : "Appointment created successfully",
+          ? t("appointments.edit.updated")
+          : t("appointments.edit.created"),
       );
       navigate({ to: "/app/appointments" });
     } catch (error) {
       Logger.error({ msg: "Error saving appointment:", error });
-      toast.error("Failed to save appointment");
+      toast.error(t("appointments.edit.saveFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -262,12 +268,14 @@ function RouteComponent() {
       <div className="flex-1 overflow-y-auto p-6">
         <div className="max-w-2xl">
           <h1 className="text-xl font-bold mb-2">
-            {isEditing ? "Edit Appointment" : "Create New Appointment"}
+            {isEditing
+              ? t("appointments.edit.titleEdit")
+              : t("appointments.edit.titleCreate")}
           </h1>
           <p className="text-muted-foreground mb-6">
             {isEditing
-              ? "Update the appointment information below"
-              : "Enter the details for the new appointment"}
+              ? t("appointments.edit.descriptionEdit")
+              : t("appointments.edit.descriptionCreate")}
           </p>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -279,8 +287,8 @@ function RouteComponent() {
                     <FormItem>
                       <FormControl>
                         <Checkbox
-                          label="Walk-in"
-                          description="Is this a walk-in appointment?"
+                          label={t("appointments.walkIn")}
+                          description={t("appointments.edit.walkInDescription")}
                           checked={field.value}
                           onCheckedChange={field.onChange}
                         />
@@ -296,9 +304,9 @@ function RouteComponent() {
                 value={patient?.id || ""}
                 defaultValue={patient?.id || ""}
                 defaultPatients={patient ? [patient] : []}
-                label="Patient"
+                label={t("appointments.edit.patient")}
                 clearable
-                description="Select the patient for the appointment"
+                description={t("appointments.edit.patientDescription")}
                 withAsterisk
               />
               <FormField
@@ -306,7 +314,8 @@ function RouteComponent() {
                 name="provider_id"
                 render={({ field }) => (
                   <SelectInput
-                    label="Provider"
+                    label={t("appointments.edit.provider")}
+                    placeholder={t("appointments.selectOption")}
                     data={providers.map((provider) => ({
                       label: provider.name,
                       value: provider.id,
@@ -324,9 +333,10 @@ function RouteComponent() {
                 name="clinic_id"
                 render={({ field }) => (
                   <SelectInput
-                    label="Clinic"
+                    label={t("appointments.edit.clinic")}
+                    placeholder={t("appointments.selectOption")}
                     data={clinics.map((clinic) => ({
-                      label: clinic.name || "Unknown",
+                      label: clinic.name || t("appointments.unknown"),
                       value: clinic.id,
                     }))}
                     value={field.value || ""}
@@ -364,7 +374,9 @@ function RouteComponent() {
 
                     return (
                       <FormItem>
-                        <FormLabel>Departments</FormLabel>
+                        <FormLabel>
+                          {t("appointments.edit.departments")}
+                        </FormLabel>
                         <Select
                           isMulti
                           options={departmentOptions}
@@ -395,7 +407,9 @@ function RouteComponent() {
 
                             field.onChange(updatedDepartments);
                           }}
-                          placeholder="Select departments..."
+                          placeholder={t(
+                            "appointments.edit.departmentsPlaceholder",
+                          )}
                           className="basic-multi-select"
                           classNamePrefix="select"
                           // styles={{
@@ -451,8 +465,7 @@ function RouteComponent() {
                           // }}
                         />
                         <FormDescription>
-                          Select the departments this appointment should be
-                          routed through
+                          {t("appointments.edit.departmentsDescription")}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -467,8 +480,9 @@ function RouteComponent() {
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
                     <FormLabel>
-                      Date and Time (current time is{" "}
-                      {formatDate(new Date(), "PPP HH:mm")})
+                      {t("appointments.edit.dateTime", {
+                        time: formatDate(new Date(), "PPP HH:mm"),
+                      })}
                     </FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
@@ -481,9 +495,9 @@ function RouteComponent() {
                             )}
                           >
                             {field.value ? (
-                              format(new Date(field.value), "PPP HH:mm")
+                              formatDate(new Date(field.value), "PPP HH:mm")
                             ) : (
-                              <span>Pick a date and time</span>
+                              <span>{t("appointments.edit.pickDateTime")}</span>
                             )}
                             <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                           </Button>
@@ -506,7 +520,7 @@ function RouteComponent() {
                         <div className="p-3 border-t border-border">
                           <Input
                             type="time"
-                            value={format(new Date(field.value), "HH:mm")}
+                            value={formatDate(new Date(field.value), "HH:mm")}
                             onChange={(e) => {
                               const [hours, minutes] = e.target.value
                                 .split(":")
@@ -522,8 +536,7 @@ function RouteComponent() {
                     </Popover>
                     <If show={form.watch("is_walk_in")}>
                       <FormDescription>
-                        Walk-ins do not require a date time to be set. They are
-                        scheduled on a first-come, first-served basis.
+                        {t("appointments.edit.walkInSchedule")}
                         <FormMessage />
                       </FormDescription>
                     </If>
@@ -536,15 +549,15 @@ function RouteComponent() {
                 name="duration"
                 render={({ field }) => (
                   <SelectInput
-                    data={durationOptions.map((option) => ({
-                      label: option.label,
+                    data={durationValues.map((option) => ({
+                      label: t(option.labelKey),
                       value: option.value.toString(),
                     }))}
                     value={field.value.toString()}
                     onChange={(value) => field.onChange(Number(value))}
-                    placeholder="Select duration"
+                    placeholder={t("appointments.edit.durationPlaceholder")}
                     className="w-full"
-                    label="Duration"
+                    label={t("appointments.edit.duration")}
                   />
                 )}
               />
@@ -554,14 +567,14 @@ function RouteComponent() {
                 name="reason"
                 render={({ field }) => (
                   <SelectInput
-                    label="Reason"
-                    data={reasonOptions.map((option) => ({
-                      label: option.label,
+                    label={t("appointments.edit.reason")}
+                    data={reasonValues.map((option) => ({
+                      label: t(option.labelKey),
                       value: option.value,
                     }))}
                     value={field.value || ""}
                     onChange={field.onChange}
-                    placeholder="Select reason"
+                    placeholder={t("appointments.edit.reasonPlaceholder")}
                     className="w-full"
                   />
                 )}
@@ -572,14 +585,14 @@ function RouteComponent() {
                 name="status"
                 render={({ field }) => (
                   <SelectInput
-                    label="Status"
-                    data={statusOptions.map((option) => ({
-                      label: option.label,
+                    label={t("appointments.edit.status")}
+                    data={statusValues.map((option) => ({
+                      label: t(option.labelKey),
                       value: option.value,
                     }))}
                     value={field.value || ""}
                     onChange={field.onChange}
-                    placeholder="Select status"
+                    placeholder={t("appointments.edit.statusPlaceholder")}
                     className="w-full"
                   />
                 )}
@@ -590,10 +603,10 @@ function RouteComponent() {
                 name="notes"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notes</FormLabel>
+                    <FormLabel>{t("appointments.edit.notes")}</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Add any additional notes here"
+                        placeholder={t("appointments.edit.notesPlaceholder")}
                         className="resize-none"
                         {...field}
                       />
@@ -609,14 +622,14 @@ function RouteComponent() {
                   variant="outline"
                   onClick={() => navigate({ to: "/app/appointments" })}
                 >
-                  Cancel
+                  {t("common.buttons.cancel")}
                 </Button>
                 <Button type="submit" disabled={submitting}>
                   {submitting
-                    ? "Saving..."
+                    ? t("appointments.edit.saving")
                     : isEditing
-                      ? "Update Appointment"
-                      : "Create Appointment"}
+                      ? t("appointments.edit.update")
+                      : t("appointments.edit.create")}
                 </Button>
               </div>
             </form>

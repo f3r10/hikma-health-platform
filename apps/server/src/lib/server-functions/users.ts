@@ -65,7 +65,11 @@ export const getUserById = createServerFn({ method: "GET" })
   .validator((data: { id?: string | null } = {}) => data)
   .middleware([permissionsMiddleware])
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
+    if (
+      !context.userId ||
+      (context.role !== User.ROLES.ADMIN &&
+        context.role !== User.ROLES.SUPER_ADMIN)
+    ) {
       return Promise.reject({
         message: "Unauthorized: Insufficient permissions",
         source: "getUserById",

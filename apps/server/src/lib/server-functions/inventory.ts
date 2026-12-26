@@ -5,7 +5,7 @@ import DrugBatches from "@/models/drug-batches";
 import { createServerFn } from "@tanstack/react-start";
 import { v1 as uuidV1 } from "uuid";
 import { Result } from "@/lib/result";
-import { adminMiddleware } from "@/middleware/auth";
+import { adminMiddleware, clinicalMiddleware } from "@/middleware/auth";
 import { logAdminAudit } from "@/lib/server-functions/audit";
 
 export const getClinicInventory = createServerFn({ method: "GET" })
@@ -18,7 +18,7 @@ export const getClinicInventory = createServerFn({ method: "GET" })
       sort?: string;
     }) => params,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     return Sentry.startSpan(
       { name: "Get clinic inventory with drug info" },

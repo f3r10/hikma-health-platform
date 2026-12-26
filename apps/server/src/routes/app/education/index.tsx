@@ -19,11 +19,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import db from "@/db";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { sql } from "kysely";
 import type EducationContent from "@/models/education-content";
 import { adminMiddleware } from "@/middleware/auth";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 type ContentRow = EducationContent.Serialized;
 
@@ -53,6 +54,7 @@ const deleteEducationContent = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/education/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const content = await getEducationContent();
@@ -61,41 +63,42 @@ export const Route = createFileRoute("/app/education/")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { content: initialContent } = Route.useLoaderData();
   const [contentList, setContentList] = useState<ContentRow[]>(initialContent);
 
   const handleDelete = async (id: string, title: string) => {
     const confirmed = confirm(
-      `Delete "${title}"? This action cannot be undone.`,
+      t("education.admin.confirmDelete", { title }),
     );
     if (!confirmed) return;
 
     try {
       await deleteEducationContent({ data: { id } });
       setContentList(contentList.filter((c) => c.id !== id));
-      toast.success("Content deleted");
+      toast.success(t("education.admin.deleted"));
     } catch {
-      toast.error("Failed to delete content");
+      toast.error(t("education.admin.deleteFailed"));
     }
   };
 
   return (
     <div>
       <div className="flex items-center justify-between py-4">
-        <h1 className="text-2xl font-semibold">Education Content</h1>
+        <h1 className="text-2xl font-semibold">{t("education.admin.title")}</h1>
         <Link to="/app/education/$id/editor" params={{ id: "new" }}>
           <Button>
             <LucidePlus className="mr-2 h-4 w-4" />
-            New Content
+            {t("education.admin.newContent")}
           </Button>
         </Link>
       </div>
 
       {contentList.length === 0 ? (
         <div className="flex flex-col items-center justify-center min-h-[40vh] text-center space-y-4">
-          <p className="text-gray-500">No education content yet.</p>
+          <p className="text-gray-500">{t("education.admin.empty")}</p>
           <Link to="/app/education/$id/editor" params={{ id: "new" }}>
-            <Button>Create your first content</Button>
+            <Button>{t("education.admin.createFirst")}</Button>
           </Link>
         </div>
       ) : (
@@ -103,13 +106,13 @@ function RouteComponent() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="px-4">Title</TableHead>
-                <TableHead className="px-4">Type</TableHead>
-                <TableHead className="px-4">Status</TableHead>
-                <TableHead className="px-4">Visibility</TableHead>
-                <TableHead className="px-4">Language</TableHead>
-                <TableHead className="px-4">Updated</TableHead>
-                <TableHead className="px-4">Actions</TableHead>
+                <TableHead className="px-4">{t("education.admin.titleColumn")}</TableHead>
+                <TableHead className="px-4">{t("education.admin.type")}</TableHead>
+                <TableHead className="px-4">{t("education.admin.status")}</TableHead>
+                <TableHead className="px-4">{t("education.admin.visibility")}</TableHead>
+                <TableHead className="px-4">{t("education.admin.language")}</TableHead>
+                <TableHead className="px-4">{t("education.admin.updated")}</TableHead>
+                <TableHead className="px-4">{t("education.admin.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -126,7 +129,9 @@ function RouteComponent() {
                   </TableCell>
                   <TableCell className="px-4">
                     <Badge variant="outline">
-                      {item.content_type === "tiptap" ? "Rich Text" : "File"}
+                      {item.content_type === "tiptap"
+                        ? t("education.admin.richText")
+                        : t("education.admin.file")}
                     </Badge>
                   </TableCell>
                   <TableCell className="px-4">
@@ -135,23 +140,29 @@ function RouteComponent() {
                         item.status === "published" ? "default" : "secondary"
                       }
                     >
-                      {item.status}
+                      {item.status === "published"
+                        ? t("education.admin.published")
+                        : item.status === "draft"
+                          ? t("education.admin.draft")
+                          : item.status}
                     </Badge>
                   </TableCell>
                   <TableCell className="px-4">
                     {item.visibility === "public" ? (
                       <span className="flex items-center gap-1 text-green-700">
-                        <LucideGlobe className="h-3.5 w-3.5" /> Public
+                        <LucideGlobe className="h-3.5 w-3.5" />{" "}
+                        {t("education.admin.public")}
                       </span>
                     ) : (
                       <span className="flex items-center gap-1 text-gray-500">
-                        <LucideLock className="h-3.5 w-3.5" /> Private
+                        <LucideLock className="h-3.5 w-3.5" />{" "}
+                        {t("education.admin.private")}
                       </span>
                     )}
                   </TableCell>
                   <TableCell className="px-4">{item.language}</TableCell>
                   <TableCell className="px-4 text-sm text-gray-500">
-                    {format(new Date(item.updated_at), "MMM d, yyyy")}
+                    {formatDate(new Date(item.updated_at), "MMM d, yyyy")}
                   </TableCell>
                   <TableCell className="px-4">
                     <div className="flex items-center gap-2">

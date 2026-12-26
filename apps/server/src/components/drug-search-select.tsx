@@ -3,6 +3,7 @@ import { searchDrugs, getAllDrugs } from "@/lib/server-functions/drugs";
 import AsyncSelect from "react-select/async";
 import type DrugCatalogue from "@/models/drug-catalogue";
 import { Label } from "@radix-ui/react-label";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 type MultiSelectProps = {
   isMulti: true;
@@ -38,9 +39,11 @@ export function DrugSearchSelect({
   value,
   defaultValue,
   defaultDrugs,
-  placeholder = "Search for a drug",
+  placeholder,
   disabled = false,
 }: Props) {
+  const { t } = useAppTranslation();
+  const resolvedPlaceholder = placeholder ?? t("inventory.drugSearch.placeholder");
   const formatDrugOption = (drug: DrugCatalogue.ApiDrug) => {
     const displayName = drug.brand_name
       ? `${drug.generic_name} (${drug.brand_name})`
@@ -109,7 +112,7 @@ export function DrugSearchSelect({
         cacheOptions
         clearable={clearable}
         isClearable={clearable}
-        placeholder={placeholder}
+        placeholder={resolvedPlaceholder}
         isDisabled={disabled}
         defaultValue={
           defaultDrugs && defaultDrugs.length > 0 && defaultValue

@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 // import { getCookieToken } from "@/lib/auth/request";
 // import Token from "@/models/token";
 // import { Option } from "effect";
@@ -27,6 +28,7 @@ import UserClinicPermissions from "@/models/user-clinic-permissions";
 import { permissionsMiddleware } from "@/middleware/auth";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 // const getCurrentUserId = createServerFn({ method: "GET" }).handler(async () => {
 //   const tokenCookie = getCookieToken();
@@ -64,6 +66,7 @@ const deleteUser = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/users/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>) => ({
     clinicId:
@@ -94,6 +97,7 @@ export const Route = createFileRoute("/app/users/")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const {
     users,
     filteredClinicId,
@@ -105,12 +109,12 @@ function RouteComponent() {
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this user?")) {
+    if (!window.confirm(t("users.deleteConfirm"))) {
       return;
     }
 
     if (!isSuperAdmin) {
-      toast.error("Only Super Admins can delete users.");
+      toast.error(t("users.deleteForbidden"));
       return;
     }
 
@@ -120,7 +124,7 @@ function RouteComponent() {
       router.invalidate({ sync: true });
     } catch (error) {
       Logger.error({ msg: "Failed to delete user:", error });
-      toast.error("Failed to delete user");
+      toast.error(t("users.deleteFailed"));
     } finally {
       setIsDeleting(null);
     }
@@ -136,20 +140,20 @@ function RouteComponent() {
   return (
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Users</h1>
+        <h1 className="text-2xl font-bold">{t("users.title")}</h1>
         <Button asChild>
           <Link to="/app/users/edit/$" params={{ _splat: "new" }}>
-            Add New User
+            {t("users.add")}
           </Link>
         </Button>
       </div>
 
       <If show={!!filteredClinicId}>
         <div className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
-          <span>Filtered to staff in clinic {filteredClinicId}</span>
+          <span>{t("users.filtered", { id: filteredClinicId })}</span>
           <Link to="/app/users" search={{ clinicId: undefined }}>
             <Button variant="link" size="sm" className="p-0 h-auto">
-              Clear filter
+              {t("users.clearFilter")}
             </Button>
           </Link>
         </div>
@@ -159,11 +163,11 @@ function RouteComponent() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Created At</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>{t("users.columns.name")}</TableHead>
+              <TableHead>{t("users.columns.email")}</TableHead>
+              <TableHead>{t("users.columns.role")}</TableHead>
+              <TableHead>{t("users.columns.createdAt")}</TableHead>
+              <TableHead className="text-right">{t("users.columns.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -171,10 +175,10 @@ function RouteComponent() {
               <TableRow key={user.id}>
                 <TableCell>{user.name}</TableCell>
                 <TableCell>{user.email}</TableCell>
-                <TableCell>{user.role}</TableCell>
                 <TableCell>
-                  {new Date(user.created_at).toLocaleDateString()}
+                  {t(`users.roleCode.${user.role}`, { defaultValue: user.role })}
                 </TableCell>
+                <TableCell>{formatDate(user.created_at, "P")}</TableCell>
                 <TableCell className="text-right space-x-2">
                   <If
                     show={
@@ -187,7 +191,7 @@ function RouteComponent() {
                   >
                     <Button variant="outline" size="sm" asChild>
                       <Link to="/app/users/edit/$" params={{ _splat: user.id }}>
-                        Edit
+                        {t("common.buttons.edit")}
                       </Link>
                     </Button>
                   </If>
@@ -199,7 +203,7 @@ function RouteComponent() {
                           to="/app/users/manage-permissions/$"
                           params={{ _splat: user.id }}
                         >
-                          Permissions
+                          {t("users.permissions")}
                         </Link>
                       </Button>
 
@@ -209,7 +213,9 @@ function RouteComponent() {
                         onClick={() => handleDelete(user.id)}
                         disabled={isDeleting === user.id}
                       >
-                        {isDeleting === user.id ? "Deleting..." : "Delete"}
+                        {isDeleting === user.id
+                          ? t("users.deleting")
+                          : t("common.buttons.delete")}
                       </Button>
                     </>
                   </If>
@@ -219,7 +225,7 @@ function RouteComponent() {
             {users.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-4">
-                  No users found
+                  {t("users.empty")}
                 </TableCell>
               </TableRow>
             )}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { uuidv7 } from "uuidv7";
 import { Plus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,14 @@ const DISPLAY_TYPES = [
   "PieChart",
   "StatCard",
 ] as const;
+
+const DISPLAY_LABEL_KEYS = {
+  Table: "reports.display.table",
+  BarChart: "reports.display.barChart",
+  LineChart: "reports.display.lineChart",
+  PieChart: "reports.display.pieChart",
+  StatCard: "reports.display.statCard",
+} as const;
 
 type DisplayTag = (typeof DISPLAY_TYPES)[number];
 
@@ -86,6 +95,7 @@ export const NewReportComponentDialog = ({
   gridColumns,
   onAdd,
 }: Props) => {
+  const { t } = useAppTranslation();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("sql");
   const [title, setTitle] = useState("");
@@ -165,7 +175,7 @@ export const NewReportComponentDialog = ({
       reset();
       setOpen(false);
     } catch (err: any) {
-      const message = err?.message ?? "Failed to generate component";
+      const message = err?.message ?? t("reports.component.generateFailed");
       setError(message);
     } finally {
       setLoading(false);
@@ -191,23 +201,23 @@ export const NewReportComponentDialog = ({
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus className="h-4 w-4 mr-1" />
-          Add Component
+          {t("reports.component.add")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New Report Component</DialogTitle>
+          <DialogTitle>{t("reports.component.newTitle")}</DialogTitle>
           <DialogDescription>
-            Add a component to this report using raw SQL or AI generation.
+            {t("reports.component.newDescription")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="comp-title">Title</Label>
+            <Label htmlFor="comp-title">{t("reports.component.title")}</Label>
             <Input
               id="comp-title"
-              placeholder="e.g. Patient Count by Month"
+              placeholder={t("reports.component.titlePlaceholder")}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               disabled={loading}
@@ -215,10 +225,12 @@ export const NewReportComponentDialog = ({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="comp-desc">Description</Label>
+            <Label htmlFor="comp-desc">
+              {t("reports.component.description")}
+            </Label>
             <Input
               id="comp-desc"
-              placeholder="Brief description of this component"
+              placeholder={t("reports.component.descriptionPlaceholder")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               disabled={loading}
@@ -228,16 +240,18 @@ export const NewReportComponentDialog = ({
           <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
             <TabsList className="w-full">
               <TabsTrigger value="sql" disabled={loading}>
-                Raw SQL
+                {t("reports.component.rawSql")}
               </TabsTrigger>
               <TabsTrigger value="ai" disabled={loading}>
-                AI Generation
+                {t("reports.component.aiGeneration")}
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="sql" className="space-y-4 pt-2">
               <div className="space-y-1.5">
-                <Label htmlFor="comp-display">Display Type</Label>
+                <Label htmlFor="comp-display">
+                  {t("reports.component.displayType")}
+                </Label>
                 <Select
                   value={displayType}
                   onValueChange={(v) => setDisplayType(v as DisplayTag)}
@@ -246,9 +260,9 @@ export const NewReportComponentDialog = ({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {DISPLAY_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
+                    {DISPLAY_TYPES.map((tag) => (
+                      <SelectItem key={tag} value={tag}>
+                        {t(DISPLAY_LABEL_KEYS[tag])}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -256,10 +270,10 @@ export const NewReportComponentDialog = ({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="comp-sql">SQL Query</Label>
+                <Label htmlFor="comp-sql">{t("reports.component.sqlQuery")}</Label>
                 <Textarea
                   id="comp-sql"
-                  placeholder="SELECT count(*) as value FROM patients"
+                  placeholder={t("reports.component.sqlPlaceholder")}
                   value={sql}
                   onChange={(e) => setSql(e.target.value)}
                   className="min-h-[100px] font-mono text-sm"
@@ -269,10 +283,12 @@ export const NewReportComponentDialog = ({
 
             <TabsContent value="ai" className="space-y-4 pt-2">
               <div className="space-y-1.5">
-                <Label htmlFor="comp-ai-prompt">AI Prompt</Label>
+                <Label htmlFor="comp-ai-prompt">
+                  {t("reports.component.aiPrompt")}
+                </Label>
                 <Textarea
                   id="comp-ai-prompt"
-                  placeholder="Describe what you want this component to show, e.g. 'Show a bar chart of patient registrations per month for the last 6 months'"
+                  placeholder={t("reports.component.aiPromptPlaceholder")}
                   value={aiPrompt}
                   onChange={(e) => setAiPrompt(e.target.value)}
                   className="min-h-[100px] text-sm"
@@ -291,11 +307,13 @@ export const NewReportComponentDialog = ({
             onClick={() => setOpen(false)}
             disabled={loading}
           >
-            Cancel
+            {t("common.buttons.cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={!canSubmit || loading}>
             {loading && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
-            {loading ? "Generating…" : "Add"}
+            {loading
+              ? t("reports.component.generating")
+              : t("common.buttons.add")}
           </Button>
         </DialogFooter>
       </DialogContent>

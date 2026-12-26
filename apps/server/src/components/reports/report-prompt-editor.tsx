@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { z } from "zod";
@@ -124,6 +125,7 @@ export function ReportPromptEditor({
   onRefine,
   onGenerate,
 }: ReportPromptEditorProps) {
+  const { t } = useAppTranslation();
   const {
     prompt,
     name,
@@ -149,9 +151,11 @@ export function ReportPromptEditor({
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label className="text-sm font-medium text-zinc-300">Name</label>
+          <label className="text-sm font-medium text-zinc-300">
+            {t("reports.prompt.name")}
+          </label>
           <Input
-            placeholder="e.g. Q1 Patient Summary"
+            placeholder={t("reports.prompt.namePlaceholder")}
             value={name}
             onChange={(e) =>
               dispatch({ type: "SET_NAME", name: e.target.value })
@@ -162,7 +166,7 @@ export function ReportPromptEditor({
         {/* Time range mode toggle */}
         <div className="sm:col-span-2">
           <label className="text-sm font-medium text-zinc-300">
-            Time Range
+            {t("reports.prompt.timeRange")}
           </label>
           <div className="flex gap-2 mt-1">
             <Button
@@ -174,7 +178,7 @@ export function ReportPromptEditor({
               }
               disabled={loading}
             >
-              Rolling Window
+              {t("reports.prompt.rollingWindow")}
             </Button>
             <Button
               type="button"
@@ -185,7 +189,7 @@ export function ReportPromptEditor({
               }
               disabled={loading}
             >
-              Fixed Dates
+              {t("reports.prompt.fixedDates")}
             </Button>
           </div>
         </div>
@@ -193,7 +197,7 @@ export function ReportPromptEditor({
         {timeRangeMode === "rolling" ? (
           <div className="sm:col-span-2">
             <label className="text-sm font-medium text-zinc-300">
-              Show last N days
+              {t("reports.prompt.showLastDays")}
             </label>
             <div className="flex items-center gap-2 mt-1">
               <div className="flex gap-1.5">
@@ -208,7 +212,7 @@ export function ReportPromptEditor({
                     }
                     disabled={loading}
                   >
-                    {d}d
+                    {t("reports.prompt.daysShort", { days: d })}
                   </Button>
                 ))}
               </div>
@@ -226,14 +230,16 @@ export function ReportPromptEditor({
                 className="w-24"
                 disabled={loading}
               />
-              <span className="text-sm text-zinc-400">days</span>
+              <span className="text-sm text-zinc-400">
+                {t("reports.prompt.days")}
+              </span>
             </div>
           </div>
         ) : (
           <>
             <div>
               <label className="text-sm font-medium text-zinc-300">
-                Start date
+                {t("reports.prompt.startDate")}
               </label>
               <Input
                 type="date"
@@ -246,7 +252,7 @@ export function ReportPromptEditor({
             </div>
             <div>
               <label className="text-sm font-medium text-zinc-300">
-                End date
+                {t("reports.prompt.endDate")}
               </label>
               <Input
                 type="date"
@@ -262,7 +268,7 @@ export function ReportPromptEditor({
       </div>
 
       <Textarea
-        placeholder="e.g. Show me patient registrations, visit trends, and a breakdown by sex over the last 3 months"
+        placeholder={t("reports.prompt.placeholder")}
         value={prompt}
         onChange={(e) =>
           dispatch({ type: "SET_PROMPT", prompt: e.target.value })
@@ -278,14 +284,16 @@ export function ReportPromptEditor({
           variant={hasRefined ? "outline" : "default"}
         >
           {status === "refining"
-            ? "Refining..."
+            ? t("reports.prompt.refining")
             : hasRefined
-              ? "Refine Again"
-              : "Continue"}
+              ? t("reports.prompt.refineAgain")
+              : t("common.buttons.continue")}
         </Button>
         {hasRefined && (
           <Button onClick={onGenerate} disabled={!canSubmit}>
-            {status === "generating" ? "Generating..." : "Generate Report"}
+            {status === "generating"
+              ? t("reports.prompt.generating")
+              : t("reports.prompt.generate")}
           </Button>
         )}
       </div>
@@ -295,8 +303,7 @@ export function ReportPromptEditor({
       {suggestions.length > 0 && (
         <div className="space-y-3">
           <h2 className="text-sm font-medium text-zinc-300">
-            Suggested improvements — click one to use it, or edit your prompt
-            and refine again
+            {t("reports.prompt.suggestions")}
           </h2>
           <div className="grid gap-3">
             {suggestions.map((s, i) => (

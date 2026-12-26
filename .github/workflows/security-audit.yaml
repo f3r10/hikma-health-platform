@@ -19,7 +19,9 @@ permissions:
   contents: read
 
 jobs:
+  # WarpBuild runners are on hikmahealth/hikma-health-platform only.
   pnpm-audit:
+    if: github.repository == 'hikmahealth/hikma-health-platform'
     runs-on: warp-ubuntu-latest-x64-4x
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +39,7 @@ jobs:
         run: pnpm audit --audit-level high
 
   cargo-audit:
+    if: github.repository == 'hikmahealth/hikma-health-platform'
     runs-on: warp-ubuntu-latest-x64-4x
     steps:
       - uses: actions/checkout@v4

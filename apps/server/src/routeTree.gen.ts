@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as EducationRouteImport } from './routes/education'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as ApiLoginRouteImport } from './routes/api/login'
 import { Route as AppIndexRouteImport } from './routes/app/index'
@@ -41,6 +42,9 @@ import { Route as AppPatientsRegisterRouteImport } from './routes/app/patients.r
 import { Route as AppPrescriptionsIndexRouteImport } from './routes/app/prescriptions.index'
 import { Route as AppReportsIndexRouteImport } from './routes/app/reports/index'
 import { Route as AppSettingsRegisterMobileAppRouteImport } from './routes/app/settings.register-mobile-app'
+import { Route as AppStationIndexRouteImport } from './routes/app/station.index'
+import { Route as AppStationPharmacyRouteImport } from './routes/app/station.pharmacy'
+import { Route as AppStationTriageRouteImport } from './routes/app/station.triage'
 import { Route as AppUsersIndexRouteImport } from './routes/app/users.index'
 import { Route as RpcCommandSplatRouteImport } from './routes/rpc.command.$'
 import { Route as RpcQuerySplatRouteImport } from './routes/rpc.query.$'
@@ -58,12 +62,14 @@ import { Route as AppReportsIdEditRouteImport } from './routes/app/reports/$id.e
 import { Route as AppSettingsConfigurationsIndexRouteImport } from './routes/app/settings.configurations.index'
 import { Route as AppSettingsConfigurationsPatientViewActionsRouteImport } from './routes/app/settings.configurations.patient-view-actions'
 import { Route as AppSettingsDevicesIndexRouteImport } from './routes/app/settings.devices.index'
+import { Route as AppStationSpecialtyDepartmentIdRouteImport } from './routes/app/station.specialty.$departmentId'
 import { Route as AppUsersEditSplatRouteImport } from './routes/app/users.edit.$'
 import { Route as AppUsersManagePermissionsSplatRouteImport } from './routes/app/users.manage-permissions.$'
 import { Route as ApiEventsEventIdAttachmentsResourceIdRouteImport } from './routes/api/events.$eventId.attachments.$resourceId'
 import { Route as AppInventoryDrugCatalogueEditSplatRouteImport } from './routes/app/inventory/drug-catalogue.edit.$'
 import { Route as AppSettingsDevicesEditSplatRouteImport } from './routes/app/settings.devices.edit.$'
 import { Route as AppInventoryClinicInventoryDrugEditSplatRouteImport } from './routes/app/inventory/clinic-inventory.drug.edit.$'
+import { Route as AppStationSpecialtyDepartmentIdConsultAppointmentIdRouteImport } from './routes/app/station.specialty.$departmentId_.consult.$appointmentId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -78,6 +84,11 @@ const AppRoute = AppRouteImport.update({
 const EducationRoute = EducationRouteImport.update({
   id: '/education',
   path: '/education',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -227,6 +238,21 @@ const AppSettingsRegisterMobileAppRoute =
     path: '/settings/register-mobile-app',
     getParentRoute: () => AppRoute,
   } as any)
+const AppStationIndexRoute = AppStationIndexRouteImport.update({
+  id: '/station/',
+  path: '/station/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStationPharmacyRoute = AppStationPharmacyRouteImport.update({
+  id: '/station/pharmacy',
+  path: '/station/pharmacy',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStationTriageRoute = AppStationTriageRouteImport.update({
+  id: '/station/triage',
+  path: '/station/triage',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUsersIndexRoute = AppUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -318,6 +344,12 @@ const AppSettingsDevicesIndexRoute = AppSettingsDevicesIndexRouteImport.update({
   path: '/settings/devices/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppStationSpecialtyDepartmentIdRoute =
+  AppStationSpecialtyDepartmentIdRouteImport.update({
+    id: '/station/specialty/$departmentId',
+    path: '/station/specialty/$departmentId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppUsersEditSplatRoute = AppUsersEditSplatRouteImport.update({
   id: '/users/edit/$',
   path: '/users/edit/$',
@@ -353,11 +385,18 @@ const AppInventoryClinicInventoryDrugEditSplatRoute =
     path: '/inventory/clinic-inventory/drug/edit/$',
     getParentRoute: () => AppRoute,
   } as any)
+const AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute =
+  AppStationSpecialtyDepartmentIdConsultAppointmentIdRouteImport.update({
+    id: '/station/specialty/$departmentId_/consult/$appointmentId',
+    path: '/station/specialty/$departmentId/consult/$appointmentId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/education': typeof EducationRouteWithChildren
+  '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/login': typeof ApiLoginRoute
   '/app/entries': typeof AppEntriesRoute
@@ -380,6 +419,8 @@ export interface FileRoutesByFullPath {
   '/app/patients/customize-registration-form': typeof AppPatientsCustomizeRegistrationFormRoute
   '/app/patients/register': typeof AppPatientsRegisterRoute
   '/app/settings/register-mobile-app': typeof AppSettingsRegisterMobileAppRoute
+  '/app/station/pharmacy': typeof AppStationPharmacyRoute
+  '/app/station/triage': typeof AppStationTriageRoute
   '/rpc/command/$': typeof RpcCommandSplatRoute
   '/rpc/query/$': typeof RpcQuerySplatRoute
   '/app/appointments/': typeof AppAppointmentsIndexRoute
@@ -389,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/app/patients/': typeof AppPatientsIndexRoute
   '/app/prescriptions/': typeof AppPrescriptionsIndexRoute
   '/app/reports/': typeof AppReportsIndexRoute
+  '/app/station/': typeof AppStationIndexRoute
   '/app/users/': typeof AppUsersIndexRoute
   '/api/hh/analytics/report': typeof ApiHhAnalyticsReportRoute
   '/app/appointments/edit/$': typeof AppAppointmentsEditSplatRoute
@@ -398,6 +440,7 @@ export interface FileRoutesByFullPath {
   '/app/prescriptions/edit/$': typeof AppPrescriptionsEditSplatRoute
   '/app/reports/$id/edit': typeof AppReportsIdEditRoute
   '/app/settings/configurations/patient-view-actions': typeof AppSettingsConfigurationsPatientViewActionsRoute
+  '/app/station/specialty/$departmentId': typeof AppStationSpecialtyDepartmentIdRoute
   '/app/users/edit/$': typeof AppUsersEditSplatRoute
   '/app/users/manage-permissions/$': typeof AppUsersManagePermissionsSplatRoute
   '/app/clinics/$id/': typeof AppClinicsIdIndexRoute
@@ -410,9 +453,11 @@ export interface FileRoutesByFullPath {
   '/app/inventory/drug-catalogue/edit/$': typeof AppInventoryDrugCatalogueEditSplatRoute
   '/app/settings/devices/edit/$': typeof AppSettingsDevicesEditSplatRoute
   '/app/inventory/clinic-inventory/drug/edit/$': typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  '/app/station/specialty/$departmentId/consult/$appointmentId': typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/login': typeof ApiLoginRoute
   '/app/entries': typeof AppEntriesRoute
@@ -435,6 +480,8 @@ export interface FileRoutesByTo {
   '/app/patients/customize-registration-form': typeof AppPatientsCustomizeRegistrationFormRoute
   '/app/patients/register': typeof AppPatientsRegisterRoute
   '/app/settings/register-mobile-app': typeof AppSettingsRegisterMobileAppRoute
+  '/app/station/pharmacy': typeof AppStationPharmacyRoute
+  '/app/station/triage': typeof AppStationTriageRoute
   '/rpc/command/$': typeof RpcCommandSplatRoute
   '/rpc/query/$': typeof RpcQuerySplatRoute
   '/app/appointments': typeof AppAppointmentsIndexRoute
@@ -444,6 +491,7 @@ export interface FileRoutesByTo {
   '/app/patients': typeof AppPatientsIndexRoute
   '/app/prescriptions': typeof AppPrescriptionsIndexRoute
   '/app/reports': typeof AppReportsIndexRoute
+  '/app/station': typeof AppStationIndexRoute
   '/app/users': typeof AppUsersIndexRoute
   '/api/hh/analytics/report': typeof ApiHhAnalyticsReportRoute
   '/app/appointments/edit/$': typeof AppAppointmentsEditSplatRoute
@@ -453,6 +501,7 @@ export interface FileRoutesByTo {
   '/app/prescriptions/edit/$': typeof AppPrescriptionsEditSplatRoute
   '/app/reports/$id/edit': typeof AppReportsIdEditRoute
   '/app/settings/configurations/patient-view-actions': typeof AppSettingsConfigurationsPatientViewActionsRoute
+  '/app/station/specialty/$departmentId': typeof AppStationSpecialtyDepartmentIdRoute
   '/app/users/edit/$': typeof AppUsersEditSplatRoute
   '/app/users/manage-permissions/$': typeof AppUsersManagePermissionsSplatRoute
   '/app/clinics/$id': typeof AppClinicsIdIndexRoute
@@ -465,12 +514,14 @@ export interface FileRoutesByTo {
   '/app/inventory/drug-catalogue/edit/$': typeof AppInventoryDrugCatalogueEditSplatRoute
   '/app/settings/devices/edit/$': typeof AppSettingsDevicesEditSplatRoute
   '/app/inventory/clinic-inventory/drug/edit/$': typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  '/app/station/specialty/$departmentId/consult/$appointmentId': typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
   '/education': typeof EducationRouteWithChildren
+  '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/api/login': typeof ApiLoginRoute
   '/app/entries': typeof AppEntriesRoute
@@ -493,6 +544,8 @@ export interface FileRoutesById {
   '/app/patients/customize-registration-form': typeof AppPatientsCustomizeRegistrationFormRoute
   '/app/patients/register': typeof AppPatientsRegisterRoute
   '/app/settings/register-mobile-app': typeof AppSettingsRegisterMobileAppRoute
+  '/app/station/pharmacy': typeof AppStationPharmacyRoute
+  '/app/station/triage': typeof AppStationTriageRoute
   '/rpc/command/$': typeof RpcCommandSplatRoute
   '/rpc/query/$': typeof RpcQuerySplatRoute
   '/app/appointments/': typeof AppAppointmentsIndexRoute
@@ -502,6 +555,7 @@ export interface FileRoutesById {
   '/app/patients/': typeof AppPatientsIndexRoute
   '/app/prescriptions/': typeof AppPrescriptionsIndexRoute
   '/app/reports/': typeof AppReportsIndexRoute
+  '/app/station/': typeof AppStationIndexRoute
   '/app/users/': typeof AppUsersIndexRoute
   '/api/hh/analytics/report': typeof ApiHhAnalyticsReportRoute
   '/app/appointments/edit/$': typeof AppAppointmentsEditSplatRoute
@@ -511,6 +565,7 @@ export interface FileRoutesById {
   '/app/prescriptions/edit/$': typeof AppPrescriptionsEditSplatRoute
   '/app/reports/$id/edit': typeof AppReportsIdEditRoute
   '/app/settings/configurations/patient-view-actions': typeof AppSettingsConfigurationsPatientViewActionsRoute
+  '/app/station/specialty/$departmentId': typeof AppStationSpecialtyDepartmentIdRoute
   '/app/users/edit/$': typeof AppUsersEditSplatRoute
   '/app/users/manage-permissions/$': typeof AppUsersManagePermissionsSplatRoute
   '/app/clinics/$id/': typeof AppClinicsIdIndexRoute
@@ -523,6 +578,7 @@ export interface FileRoutesById {
   '/app/inventory/drug-catalogue/edit/$': typeof AppInventoryDrugCatalogueEditSplatRoute
   '/app/settings/devices/edit/$': typeof AppSettingsDevicesEditSplatRoute
   '/app/inventory/clinic-inventory/drug/edit/$': typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  '/app/station/specialty/$departmentId_/consult/$appointmentId': typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -530,6 +586,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/education'
+    | '/login'
     | '/setup'
     | '/api/login'
     | '/app/entries'
@@ -552,6 +609,8 @@ export interface FileRouteTypes {
     | '/app/patients/customize-registration-form'
     | '/app/patients/register'
     | '/app/settings/register-mobile-app'
+    | '/app/station/pharmacy'
+    | '/app/station/triage'
     | '/rpc/command/$'
     | '/rpc/query/$'
     | '/app/appointments/'
@@ -561,6 +620,7 @@ export interface FileRouteTypes {
     | '/app/patients/'
     | '/app/prescriptions/'
     | '/app/reports/'
+    | '/app/station/'
     | '/app/users/'
     | '/api/hh/analytics/report'
     | '/app/appointments/edit/$'
@@ -570,6 +630,7 @@ export interface FileRouteTypes {
     | '/app/prescriptions/edit/$'
     | '/app/reports/$id/edit'
     | '/app/settings/configurations/patient-view-actions'
+    | '/app/station/specialty/$departmentId'
     | '/app/users/edit/$'
     | '/app/users/manage-permissions/$'
     | '/app/clinics/$id/'
@@ -582,9 +643,11 @@ export interface FileRouteTypes {
     | '/app/inventory/drug-catalogue/edit/$'
     | '/app/settings/devices/edit/$'
     | '/app/inventory/clinic-inventory/drug/edit/$'
+    | '/app/station/specialty/$departmentId/consult/$appointmentId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/setup'
     | '/api/login'
     | '/app/entries'
@@ -607,6 +670,8 @@ export interface FileRouteTypes {
     | '/app/patients/customize-registration-form'
     | '/app/patients/register'
     | '/app/settings/register-mobile-app'
+    | '/app/station/pharmacy'
+    | '/app/station/triage'
     | '/rpc/command/$'
     | '/rpc/query/$'
     | '/app/appointments'
@@ -616,6 +681,7 @@ export interface FileRouteTypes {
     | '/app/patients'
     | '/app/prescriptions'
     | '/app/reports'
+    | '/app/station'
     | '/app/users'
     | '/api/hh/analytics/report'
     | '/app/appointments/edit/$'
@@ -625,6 +691,7 @@ export interface FileRouteTypes {
     | '/app/prescriptions/edit/$'
     | '/app/reports/$id/edit'
     | '/app/settings/configurations/patient-view-actions'
+    | '/app/station/specialty/$departmentId'
     | '/app/users/edit/$'
     | '/app/users/manage-permissions/$'
     | '/app/clinics/$id'
@@ -637,11 +704,13 @@ export interface FileRouteTypes {
     | '/app/inventory/drug-catalogue/edit/$'
     | '/app/settings/devices/edit/$'
     | '/app/inventory/clinic-inventory/drug/edit/$'
+    | '/app/station/specialty/$departmentId/consult/$appointmentId'
   id:
     | '__root__'
     | '/'
     | '/app'
     | '/education'
+    | '/login'
     | '/setup'
     | '/api/login'
     | '/app/entries'
@@ -664,6 +733,8 @@ export interface FileRouteTypes {
     | '/app/patients/customize-registration-form'
     | '/app/patients/register'
     | '/app/settings/register-mobile-app'
+    | '/app/station/pharmacy'
+    | '/app/station/triage'
     | '/rpc/command/$'
     | '/rpc/query/$'
     | '/app/appointments/'
@@ -673,6 +744,7 @@ export interface FileRouteTypes {
     | '/app/patients/'
     | '/app/prescriptions/'
     | '/app/reports/'
+    | '/app/station/'
     | '/app/users/'
     | '/api/hh/analytics/report'
     | '/app/appointments/edit/$'
@@ -682,6 +754,7 @@ export interface FileRouteTypes {
     | '/app/prescriptions/edit/$'
     | '/app/reports/$id/edit'
     | '/app/settings/configurations/patient-view-actions'
+    | '/app/station/specialty/$departmentId'
     | '/app/users/edit/$'
     | '/app/users/manage-permissions/$'
     | '/app/clinics/$id/'
@@ -694,12 +767,14 @@ export interface FileRouteTypes {
     | '/app/inventory/drug-catalogue/edit/$'
     | '/app/settings/devices/edit/$'
     | '/app/inventory/clinic-inventory/drug/edit/$'
+    | '/app/station/specialty/$departmentId_/consult/$appointmentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   EducationRoute: typeof EducationRouteWithChildren
+  LoginRoute: typeof LoginRoute
   SetupRoute: typeof SetupRoute
   ApiLoginRoute: typeof ApiLoginRoute
   RpcHeartbeatRoute: typeof RpcHeartbeatRoute
@@ -739,6 +814,13 @@ declare module '@tanstack/react-router' {
       path: '/education'
       fullPath: '/education'
       preLoaderRoute: typeof EducationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -944,6 +1026,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRegisterMobileAppRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/station/': {
+      id: '/app/station/'
+      path: '/station'
+      fullPath: '/app/station/'
+      preLoaderRoute: typeof AppStationIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/station/pharmacy': {
+      id: '/app/station/pharmacy'
+      path: '/station/pharmacy'
+      fullPath: '/app/station/pharmacy'
+      preLoaderRoute: typeof AppStationPharmacyRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/station/triage': {
+      id: '/app/station/triage'
+      path: '/station/triage'
+      fullPath: '/app/station/triage'
+      preLoaderRoute: typeof AppStationTriageRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/users/': {
       id: '/app/users/'
       path: '/users'
@@ -1063,6 +1166,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsDevicesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/station/specialty/$departmentId': {
+      id: '/app/station/specialty/$departmentId'
+      path: '/station/specialty/$departmentId'
+      fullPath: '/app/station/specialty/$departmentId'
+      preLoaderRoute: typeof AppStationSpecialtyDepartmentIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/users/edit/$': {
       id: '/app/users/edit/$'
       path: '/users/edit/$'
@@ -1105,6 +1215,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInventoryClinicInventoryDrugEditSplatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/station/specialty/$departmentId_/consult/$appointmentId': {
+      id: '/app/station/specialty/$departmentId_/consult/$appointmentId'
+      path: '/station/specialty/$departmentId/consult/$appointmentId'
+      fullPath: '/app/station/specialty/$departmentId/consult/$appointmentId'
+      preLoaderRoute: typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -1117,6 +1234,8 @@ interface AppRouteChildren {
   AppPatientsCustomizeRegistrationFormRoute: typeof AppPatientsCustomizeRegistrationFormRoute
   AppPatientsRegisterRoute: typeof AppPatientsRegisterRoute
   AppSettingsRegisterMobileAppRoute: typeof AppSettingsRegisterMobileAppRoute
+  AppStationPharmacyRoute: typeof AppStationPharmacyRoute
+  AppStationTriageRoute: typeof AppStationTriageRoute
   AppAppointmentsIndexRoute: typeof AppAppointmentsIndexRoute
   AppClinicsIndexRoute: typeof AppClinicsIndexRoute
   AppEducationIndexRoute: typeof AppEducationIndexRoute
@@ -1124,6 +1243,7 @@ interface AppRouteChildren {
   AppPatientsIndexRoute: typeof AppPatientsIndexRoute
   AppPrescriptionsIndexRoute: typeof AppPrescriptionsIndexRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
+  AppStationIndexRoute: typeof AppStationIndexRoute
   AppUsersIndexRoute: typeof AppUsersIndexRoute
   AppAppointmentsEditSplatRoute: typeof AppAppointmentsEditSplatRoute
   AppClinicsEditSplatRoute: typeof AppClinicsEditSplatRoute
@@ -1132,6 +1252,7 @@ interface AppRouteChildren {
   AppPrescriptionsEditSplatRoute: typeof AppPrescriptionsEditSplatRoute
   AppReportsIdEditRoute: typeof AppReportsIdEditRoute
   AppSettingsConfigurationsPatientViewActionsRoute: typeof AppSettingsConfigurationsPatientViewActionsRoute
+  AppStationSpecialtyDepartmentIdRoute: typeof AppStationSpecialtyDepartmentIdRoute
   AppUsersEditSplatRoute: typeof AppUsersEditSplatRoute
   AppUsersManagePermissionsSplatRoute: typeof AppUsersManagePermissionsSplatRoute
   AppClinicsIdIndexRoute: typeof AppClinicsIdIndexRoute
@@ -1143,6 +1264,7 @@ interface AppRouteChildren {
   AppInventoryDrugCatalogueEditSplatRoute: typeof AppInventoryDrugCatalogueEditSplatRoute
   AppSettingsDevicesEditSplatRoute: typeof AppSettingsDevicesEditSplatRoute
   AppInventoryClinicInventoryDrugEditSplatRoute: typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute: typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1155,6 +1277,8 @@ const AppRouteChildren: AppRouteChildren = {
     AppPatientsCustomizeRegistrationFormRoute,
   AppPatientsRegisterRoute: AppPatientsRegisterRoute,
   AppSettingsRegisterMobileAppRoute: AppSettingsRegisterMobileAppRoute,
+  AppStationPharmacyRoute: AppStationPharmacyRoute,
+  AppStationTriageRoute: AppStationTriageRoute,
   AppAppointmentsIndexRoute: AppAppointmentsIndexRoute,
   AppClinicsIndexRoute: AppClinicsIndexRoute,
   AppEducationIndexRoute: AppEducationIndexRoute,
@@ -1162,6 +1286,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPatientsIndexRoute: AppPatientsIndexRoute,
   AppPrescriptionsIndexRoute: AppPrescriptionsIndexRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,
+  AppStationIndexRoute: AppStationIndexRoute,
   AppUsersIndexRoute: AppUsersIndexRoute,
   AppAppointmentsEditSplatRoute: AppAppointmentsEditSplatRoute,
   AppClinicsEditSplatRoute: AppClinicsEditSplatRoute,
@@ -1171,6 +1296,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppReportsIdEditRoute: AppReportsIdEditRoute,
   AppSettingsConfigurationsPatientViewActionsRoute:
     AppSettingsConfigurationsPatientViewActionsRoute,
+  AppStationSpecialtyDepartmentIdRoute: AppStationSpecialtyDepartmentIdRoute,
   AppUsersEditSplatRoute: AppUsersEditSplatRoute,
   AppUsersManagePermissionsSplatRoute: AppUsersManagePermissionsSplatRoute,
   AppClinicsIdIndexRoute: AppClinicsIdIndexRoute,
@@ -1184,6 +1310,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsDevicesEditSplatRoute: AppSettingsDevicesEditSplatRoute,
   AppInventoryClinicInventoryDrugEditSplatRoute:
     AppInventoryClinicInventoryDrugEditSplatRoute,
+  AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute:
+    AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -1206,6 +1334,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   EducationRoute: EducationRouteWithChildren,
+  LoginRoute: LoginRoute,
   SetupRoute: SetupRoute,
   ApiLoginRoute: ApiLoginRoute,
   RpcHeartbeatRoute: RpcHeartbeatRoute,

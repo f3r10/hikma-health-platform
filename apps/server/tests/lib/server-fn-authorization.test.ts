@@ -17,7 +17,11 @@ const SERVER_SRC = join(__dirname, "../../src");
  * its own. `permissionsMiddleware` is excluded: it calls `next()` with
  * `userId: null` when there is no token, so it proves nothing by itself.
  */
-const ENFORCING_MIDDLEWARE = ["superAdminMiddleware", "adminMiddleware"];
+const ENFORCING_MIDDLEWARE = [
+  "superAdminMiddleware",
+  "adminMiddleware",
+  "clinicalMiddleware",
+];
 
 /** Authorization checks available inside a handler body. */
 const IN_BODY_AUTH_MARKERS = [
@@ -52,8 +56,10 @@ const PUBLIC_ALLOWLIST: Record<string, string> = {
     "Public education library, non-PHI, handler filters to published+public",
   "routes/education/$id.tsx::getPublicContentById":
     "Public education article, non-PHI, handler filters to published+public",
-  "routes/index.tsx::checkToken":
-    "Pre-login probe deciding whether to redirect to /app; returns a boolean only",
+  "components/auth/web-session.ts::checkWebSession":
+    "Pre-login probe deciding whether to redirect to /app or /setup; returns booleans only",
+  "i18n/request-language.ts::getRequestLanguage":
+    "Reads the hh_lang cookie and returns es or en. No patient data.",
   "lib/server-functions/setup.ts::getSetupStatusFn":
     "Pre-setup probe deciding whether /setup exists; returns a boolean only",
   "lib/server-functions/setup.ts::checkSetupTokenFn":
@@ -165,7 +171,7 @@ describe("createServerFn authorization coverage", () => {
       ungated,
       `These createServerFn endpoints have no authorization gate and are not on the\n` +
         `public allowlist. They are reachable over HTTP by anonymous callers.\n\n` +
-        `Fix by attaching superAdminMiddleware/adminMiddleware, or by checking\n` +
+        `Fix by attaching superAdminMiddleware/adminMiddleware/clinicalMiddleware, or by checking\n` +
         `context in the handler and rejecting. Only add to PUBLIC_ALLOWLIST if the\n` +
         `endpoint is genuinely meant to serve unauthenticated users.\n\n` +
         ungated.map((k) => `  - ${k}`).join("\n") +

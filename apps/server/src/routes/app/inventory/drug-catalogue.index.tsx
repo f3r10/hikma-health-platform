@@ -31,10 +31,13 @@ import {
 } from "@/lib/server-functions/drugs";
 import { currentUserHasRole } from "@/lib/server-functions/users";
 import { Logger } from "@hikmahealth/js-utils";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const ITEMS_PER_PAGE = 100;
 
 export const Route = createFileRoute("/app/inventory/drug-catalogue/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     const [drugs, stats, isSuperAdmin] = await Promise.all([
@@ -54,6 +57,7 @@ export const Route = createFileRoute("/app/inventory/drug-catalogue/")({
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { initialDrugs, stats, isSuperAdmin } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   const router = useRouter();
@@ -103,7 +107,7 @@ function RouteComponent() {
       setCurrentPage(page);
     } catch (error) {
       Logger.error({ msg: "Error loading drugs:", error });
-      toast.error("Failed to load drugs");
+      toast.error(t("inventory.catalogue.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -123,23 +127,20 @@ function RouteComponent() {
       ? `${drug.generic_name} (${drug.brand_name})`
       : drug.generic_name;
     const confirmed = window.confirm(
-      `Delete ${name} from the catalogue? It will stop syncing to devices, ` +
-        `though existing prescriptions and stock records keep referring to it. ` +
-        `To stop it being prescribed without removing it, edit the drug and ` +
-        `uncheck "Active" instead.`,
+      t("inventory.catalogue.deleteConfirm", { name }),
     );
     if (!confirmed) return;
 
     try {
       await deleteDrug({ data: { id: drug.id } });
-      toast.success("Drug deleted successfully");
+      toast.success(t("inventory.catalogue.deleted"));
       // The rows live in local state and the total lives in loader data, so
       // neither refreshes the other.
       await handleSearch(currentPage);
       router.invalidate();
     } catch (error) {
       Logger.error({ msg: "Error deleting drug:", error });
-      toast.error("Failed to delete drug");
+      toast.error(t("inventory.catalogue.deleteFailed"));
     }
   };
 
@@ -178,9 +179,9 @@ function RouteComponent() {
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold">Drug Catalogue</h1>
+          <h1 className="text-2xl font-bold">{t("inventory.catalogue.title")}</h1>
           <div className="text-sm text-muted-foreground">
-            Total: {stats?.totalDrugs ?? 0} drugs
+            {t("inventory.catalogue.total", { count: stats?.totalDrugs ?? 0 })}
           </div>
         </div>
         {isSuperAdmin && (
@@ -190,7 +191,7 @@ function RouteComponent() {
               _splat: "new",
             }}
           >
-            <Button>Add Drug</Button>
+            <Button>{t("inventory.catalogue.add")}</Button>
           </Link>
         )}
       </div>
@@ -199,7 +200,7 @@ function RouteComponent() {
       <div className="w-full flex items-center gap-4 mb-6">
         <Input
           className="max-w-md"
-          placeholder="Search by brand name or generic name..."
+          placeholder={t("inventory.catalogue.searchPlaceholder")}
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -214,7 +215,7 @@ function RouteComponent() {
           onClick={() => handleSearch(1)}
           disabled={loading}
         >
-          {loading ? "Searching..." : "Search"}
+          {loading ? t("inventory.catalogue.searching") : t("common.buttons.search")}
         </Button>
         {searchQuery && (
           <Button
@@ -224,7 +225,7 @@ function RouteComponent() {
               handleSearch(1);
             }}
           >
-            Clear
+            {t("common.buttons.clear")}
           </Button>
         )}
       </div>
@@ -234,17 +235,21 @@ function RouteComponent() {
         <Table>
           <TableHeader>
             <TableRow>
-              {isSuperAdmin && <TableHead>Actions</TableHead>}
-              <TableHead>Generic Name</TableHead>
-              <TableHead>Brand Name</TableHead>
-              <TableHead>Form</TableHead>
-              <TableHead>Dosage</TableHead>
-              <TableHead>Route</TableHead>
-              <TableHead>Manufacturer</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Min Stock</TableHead>
-              <TableHead>Barcode</TableHead>
-              <TableHead className="text-center">Status</TableHead>
+              {isSuperAdmin && (
+                <TableHead>{t("inventory.catalogue.columns.actions")}</TableHead>
+              )}
+              <TableHead>{t("inventory.catalogue.columns.genericName")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.brandName")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.form")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.dosage")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.route")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.manufacturer")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.price")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.minStock")}</TableHead>
+              <TableHead>{t("inventory.catalogue.columns.barcode")}</TableHead>
+              <TableHead className="text-center">
+                {t("inventory.catalogue.columns.status")}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -273,12 +278,12 @@ function RouteComponent() {
                   {drug.generic_name}
                   {drug.is_controlled && (
                     <span className="ml-2 text-xs bg-red-100 text-red-800 px-2 py-1 rounded">
-                      Controlled
+                      {t("inventory.controlled")}
                     </span>
                   )}
                   {drug.requires_refrigeration && (
                     <span className="ml-2 text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                      Refrigerate
+                      {t("inventory.refrigerate")}
                     </span>
                   )}
                 </TableCell>
@@ -295,11 +300,11 @@ function RouteComponent() {
                 <TableCell className="text-center">
                   {drug.is_active ? (
                     <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
-                      Active
+                      {t("inventory.active")}
                     </span>
                   ) : (
                     <span className="text-xs bg-gray-100 text-gray-800 px-2 py-1 rounded">
-                      Inactive
+                      {t("inventory.inactive")}
                     </span>
                   )}
                 </TableCell>
@@ -312,8 +317,8 @@ function RouteComponent() {
                   className="text-center py-4"
                 >
                   {searchQuery
-                    ? "No drugs found matching your search"
-                    : "No drugs found"}
+                    ? t("inventory.catalogue.emptySearch")
+                    : t("inventory.catalogue.empty")}
                 </TableCell>
               </TableRow>
             )}

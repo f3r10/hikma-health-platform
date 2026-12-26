@@ -12,6 +12,7 @@ import {
   type StorageProbeResult,
   type StorageSettingsView,
 } from "@/lib/server-functions/storage-settings";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
 type StoreType = StorageSettingsView["storeType"];
 
@@ -37,11 +38,12 @@ const configSignature = (
 ): string =>
   JSON.stringify([store, fields.map((field) => drafts[field.key] ?? "")]);
 
-const secretDescription = (field: StorageFieldView): string | undefined => {
+const secretDescription = (
+  field: StorageFieldView,
+  replaceHint: string,
+): string | undefined => {
   if (!field.secret) return field.description ?? undefined;
-  const prefix = field.isSet
-    ? "A value is currently set. Enter a new value to replace it."
-    : "";
+  const prefix = field.isSet ? replaceHint : "";
   return [prefix, field.description ?? ""].filter(Boolean).join(" ") || undefined;
 };
 
@@ -52,6 +54,7 @@ export function StorageSettingsSection({
   settings: StorageSettingsView;
   onSaved: () => void;
 }) {
+  const { t } = useAppTranslation();
   const [store, setStore] = useState<StoreType>(settings.storeType);
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     initialDrafts(settings.fieldsByStore[settings.storeType] ?? []),
@@ -108,13 +111,15 @@ export function StorageSettingsSection({
         setProbe(result);
         setProbedSignature(result.ok ? tested : null);
         if (result.ok) {
-          toast.success(`Storage connection verified in ${result.latencyMs} ms`);
+          toast.success(
+            t("settings.storage.verified", { ms: result.latencyMs }),
+          );
         }
       })
       .catch((error: Error) => {
         setProbe(null);
         setProbedSignature(null);
-        toast.error(`Connection test failed: ${error.message}`);
+        toast.error(t("settings.storage.testFailed", { message: error.message }));
       })
       .finally(() => setIsTesting(false));
   };
@@ -122,13 +127,18 @@ export function StorageSettingsSection({
   const handleRemoveSecret = (field: StorageFieldView) => {
     deleteStorageSecret({ data: { key: field.key } })
       .then(() => {
-        toast.success(`${field.label} removed`);
+        toast.success(t("settings.storage.removed", { label: field.label }));
         setProbe(null);
         setProbedSignature(null);
         onSaved();
       })
       .catch((error: Error) => {
-        toast.error(`Failed to remove ${field.label}: ${error.message}`);
+        toast.error(
+          t("settings.storage.removeFailed", {
+            label: field.label,
+            message: error.message,
+          }),
+        );
       });
   };
 
@@ -136,29 +146,26 @@ export function StorageSettingsSection({
     setIsSaving(true);
     saveStorageSettings({ data: { storeType: store, values: submittedValues() } })
       .then(() => {
-        toast.success("Storage settings saved");
+        toast.success(t("settings.storage.saved"));
         setProbe(null);
         setProbedSignature(null);
         onSaved();
       })
       .catch((error: Error) => {
-        toast.error(`Failed to save storage settings: ${error.message}`);
+        toast.error(t("settings.storage.saveFailed", { message: error.message }));
       })
       .finally(() => setIsSaving(false));
   };
 
   return (
     <div className="flex flex-col gap-4 pt-4 border-t">
-      <h2 className="text-lg font-semibold">File Storage</h2>
+      <h2 className="text-lg font-semibold">{t("settings.storage.title")}</h2>
       <div className="text-sm text-muted-foreground">
-        Where uploaded files, form attachments and educational content are
-        stored. New uploads go to the backend selected here; files that were
-        already uploaded keep being served from wherever they were originally
-        stored. Currently active: <strong>{activeLabel}</strong>.
+        {t("settings.storage.intro")} <strong>{activeLabel}</strong>.
       </div>
 
       <SelectInput
-        label="Storage provider"
+        label={t("settings.storage.provider")}
         description={selected?.description}
         value={store}
         onChange={handleStoreChange}
@@ -172,9 +179,10 @@ export function StorageSettingsSection({
 
       {isSwitching && (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          Saving will send new uploads to {selected?.label ?? store}. Existing
-          files stay where they are and keep working — every backend keeps its
-          own credentials, so {activeLabel} stays readable.
+          {t("settings.storage.switching", {
+            selected: selected?.label ?? store,
+            active: activeLabel,
+          })}
         </div>
       )}
 
@@ -184,12 +192,15 @@ export function StorageSettingsSection({
             {field.valueType === "json" ? (
               <Textarea
                 label={field.label}
-                description={secretDescription(field)}
+                description={secretDescription(
+                  field,
+                  t("settings.storage.secretReplace"),
+                )}
                 required={field.required}
                 rows={6}
                 placeholder={
                   field.isSet
-                    ? "A value is currently set"
+                    ? t("settings.storage.valueSet")
                     : (field.placeholder ?? "")
                 }
                 value={drafts[field.key] ?? ""}
@@ -201,7 +212,10 @@ export function StorageSettingsSection({
             ) : (
               <Input
                 label={field.label}
-                description={secretDescription(field)}
+                description={secretDescription(
+                  field,
+                  t("settings.storage.secretReplace"),
+                )}
                 required={field.required}
                 type={field.secret ? "password" : "text"}
                 autoComplete={field.secret ? "new-password" : "off"}
@@ -224,7 +238,7 @@ export function StorageSettingsSection({
                 variant="outline"
                 onClick={() => handleRemoveSecret(field)}
               >
-                Remove
+                {t("common.buttons.remove")}
               </Button>
             )}
           </div>
@@ -240,21 +254,27 @@ export function StorageSettingsSection({
           }`}
         >
           {probe.ok
-            ? `Connected in ${probe.latencyMs} ms. ${probe.message}`
-            : `Failed at step "${probe.step}": ${probe.message}`}
+            ? t("settings.storage.connected", {
+                ms: probe.latencyMs,
+                message: probe.message,
+              })
+            : t("settings.storage.probeFailed", {
+                step: probe.step,
+                message: probe.message,
+              })}
         </div>
       )}
 
       <div className="flex flex-row gap-4 items-center">
         <Button variant="outline" onClick={handleTest} disabled={isTesting}>
-          {isTesting ? "Testing…" : "Test connection"}
+          {isTesting ? t("settings.storage.testing") : t("settings.storage.test")}
         </Button>
         <Button onClick={handleSave} disabled={!isTested || isSaving}>
-          {isSaving ? "Saving…" : "Save"}
+          {isSaving ? t("settings.storage.saving") : t("common.buttons.save")}
         </Button>
         {!isTested && (
           <span className="text-sm text-muted-foreground">
-            Test the connection before saving.
+            {t("settings.storage.testBeforeSave")}
           </span>
         )}
       </div>

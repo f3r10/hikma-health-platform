@@ -6,7 +6,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { formatAppDate } from "@/i18n/format-date";
+import { i18n } from "@/i18n/instance";
 import type Prescription from "@/models/prescription";
 import type { Pagination } from "@/lib/server-functions/builders";
 import { PaginationControls } from "./PaginationControls";
@@ -108,15 +110,26 @@ const priorityVariant = (priority: string | null) => {
   }
 };
 
+const PRESCRIPTION_STATUSES = new Set([
+  "pending",
+  "prepared",
+  "picked-up",
+  "not-picked-up",
+  "partially-picked-up",
+  "cancelled",
+  "other",
+]);
+
 /** Format a prescription date for display. Returns "—" for null/missing/invalid. */
 export const formatPrescriptionDate = (
   date: Date | string | null | undefined,
+  language: string | null = i18n.language,
 ): string => {
   if (!date) return "—";
   try {
     const d = new Date(date);
     if (isNaN(d.getTime())) return "—";
-    return format(d, "MMM dd, yyyy");
+    return formatAppDate(d, "MMM dd, yyyy", language);
   } catch {
     return "—";
   }
@@ -135,23 +148,35 @@ export function PrescriptionRow({
 }: {
   prescription: Prescription.EncodedT;
 }) {
+  const { t, i18n: active } = useAppTranslation();
+  const status = PRESCRIPTION_STATUSES.has(prescription.status)
+    ? t(`patientsUi.prescriptions.status.${prescription.status}`)
+    : statusLabel(prescription.status);
   return (
     <div className="border rounded-lg p-4">
       <div className="flex justify-between items-start mb-2">
         <div className="space-y-1">
           <p className="text-sm font-medium">
-            Prescribed: {formatPrescriptionDate(prescription.prescribed_at)}
+            {t("patientsUi.prescriptions.prescribed", {
+              date: formatPrescriptionDate(
+                prescription.prescribed_at,
+                active.language,
+              ),
+            })}
           </p>
           {prescription.expiration_date && (
             <p className="text-xs text-muted-foreground">
-              Expires: {formatPrescriptionDate(prescription.expiration_date)}
+              {t("patientsUi.prescriptions.expires", {
+                date: formatPrescriptionDate(
+                  prescription.expiration_date,
+                  active.language,
+                ),
+              })}
             </p>
           )}
         </div>
         <div className="flex gap-2">
-          <Badge variant={statusVariant(prescription.status)}>
-            {statusLabel(prescription.status)}
-          </Badge>
+          <Badge variant={statusVariant(prescription.status)}>{status}</Badge>
           {prescription.priority && prescription.priority !== "normal" && (
             <Badge variant={priorityVariant(prescription.priority)}>
               {prescription.priority}
@@ -174,16 +199,18 @@ export function PrescriptionsSummaryLine({
 }: {
   summary: PrescriptionsSummary;
 }) {
+  const { t, i18n: active } = useAppTranslation();
+  const parts = [
+    t("patientsUi.prescriptions.total", { count: summary.total }),
+    ...summary.byStatus.map(({ status, count }) => {
+      const key = `patientsUi.prescriptions.count.${status}`;
+      return active.exists(key)
+        ? t(key, { count })
+        : `${count} ${statusLabel(status).toLowerCase()}`;
+    }),
+  ];
   return (
-    <p className="text-xs text-muted-foreground mb-3">
-      {[
-        `${summary.total} total`,
-        ...summary.byStatus.map(
-          ({ status, count }) =>
-            `${count} ${statusLabel(status).toLowerCase()}`,
-        ),
-      ].join(" · ")}
-    </p>
+    <p className="text-xs text-muted-foreground mb-3">{parts.join(" · ")}</p>
   );
 }
 
@@ -194,6 +221,7 @@ export function PrescriptionsList({
   loading,
   statusCounts,
 }: Props) {
+  const { t } = useAppTranslation();
   const summary = statusCounts
     ? summarizePrescriptionStatuses(statusCounts)
     : null;
@@ -201,8 +229,10 @@ export function PrescriptionsList({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Prescriptions</CardTitle>
-        <CardDescription>Active and past medications</CardDescription>
+        <CardTitle>{t("patientsUi.prescriptions.title")}</CardTitle>
+        <CardDescription>
+          {t("patientsUi.prescriptions.description")}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {/* Keyed off the summary, not the page: `hasMore` can land the user on an
@@ -212,7 +242,7 @@ export function PrescriptionsList({
         )}
         {prescriptions.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            No prescriptions recorded
+            {t("patientsUi.prescriptions.empty")}
           </div>
         ) : (
           <div className="space-y-3">

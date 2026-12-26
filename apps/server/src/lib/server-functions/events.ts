@@ -3,7 +3,6 @@ import Event from "@/models/event";
 import { userRoleTokenHasCapability } from "../auth/request";
 import User from "@/models/user";
 import * as Sentry from "@sentry/tanstackstart-react";
-import { permissionsMiddleware } from "@/middleware/auth";
 import db from "@/db";
 import { sql } from "kysely";
 import {
@@ -13,7 +12,7 @@ import {
 } from "./builders";
 import { logAuditEvent } from "./audit";
 import { Result } from "@/lib/result";
-import { adminMiddleware } from "@/middleware/auth";
+import { adminMiddleware, clinicalMiddleware } from "@/middleware/auth";
 
 /** Events for one form, paginated. */
 export const getEventsByFormId = createServerFn({ method: "GET" })
@@ -56,6 +55,7 @@ export const getEventsByFormId = createServerFn({ method: "GET" })
 /** Non-deleted events for a visit, most recent first. Online mode only. */
 export const getVisitEvents = createServerFn({ method: "GET" })
   .validator((data: { visitId: string }) => data)
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -65,7 +65,7 @@ export const getVisitEvents = createServerFn({ method: "GET" })
       }>
     > => {
       const authorized = await userRoleTokenHasCapability([
-        User.CAPABILITIES.READ_ALL_PATIENT,
+        User.CAPABILITIES.READ_PATIENT,
       ]);
 
       if (!authorized) {
@@ -95,7 +95,7 @@ export const getVisitEvents = createServerFn({ method: "GET" })
  */
 export const createEvent = createServerFn({ method: "POST" })
   .validator((data: CreateEventInput) => data)
-  .middleware([permissionsMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -103,7 +103,12 @@ export const createEvent = createServerFn({ method: "POST" })
     }): Promise<
       { success: true; id: string } | { success: false; error: string }
     > => {
-      if (!context.userId) {
+      if (
+        !context.userId ||
+        (context.role !== User.ROLES.PROVIDER &&
+          context.role !== User.ROLES.ADMIN &&
+          context.role !== User.ROLES.SUPER_ADMIN)
+      ) {
         return Promise.reject({
           message: "Unauthorized",
           source: "createEvent",
@@ -161,13 +166,18 @@ export const createEvent = createServerFn({ method: "POST" })
 /** Update an event's `form_data` and `metadata`, nothing else. Online mode only. */
 export const updateEvent = createServerFn({ method: "POST" })
   .validator((data: UpdateEventInput) => data)
-  .middleware([permissionsMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
       context,
     }): Promise<{ success: true } | { success: false; error: string }> => {
-      if (!context.userId) {
+      if (
+        !context.userId ||
+        (context.role !== User.ROLES.PROVIDER &&
+          context.role !== User.ROLES.ADMIN &&
+          context.role !== User.ROLES.SUPER_ADMIN)
+      ) {
         return Promise.reject({
           message: "Unauthorized",
           source: "updateEvent",

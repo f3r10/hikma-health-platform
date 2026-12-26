@@ -5,6 +5,7 @@ import { userRoleTokenHasCapability } from "../auth/request";
 import type { Pagination } from "./builders";
 import * as Sentry from "@sentry/tanstackstart-react";
 import { Result } from "@/lib/result";
+import { clinicalMiddleware } from "@/middleware/auth";
 
 /**
  * Get paginated problems for a patient, most recently updated first.
@@ -13,6 +14,7 @@ const getPatientProblems = createServerFn({ method: "GET" })
   .validator(
     (data: { patientId: string; offset?: number; limit?: number }) => data,
   )
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -23,7 +25,7 @@ const getPatientProblems = createServerFn({ method: "GET" })
       }>
     > => {
       const authorized = await userRoleTokenHasCapability([
-        User.CAPABILITIES.READ_ALL_PATIENT,
+        User.CAPABILITIES.READ_PATIENT,
       ]);
 
       if (!authorized) {

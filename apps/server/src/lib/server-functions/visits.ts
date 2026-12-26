@@ -4,7 +4,7 @@ import User from "@/models/user";
 import Visit from "@/models/visit";
 import Event from "@/models/event";
 import * as Sentry from "@sentry/tanstackstart-react";
-import { permissionsMiddleware } from "@/middleware/auth";
+import { clinicalMiddleware } from "@/middleware/auth";
 import db from "@/db";
 import { sql } from "kysely";
 import {
@@ -30,6 +30,7 @@ export const getPatientVisits = createServerFn({ method: "GET" })
       includeEvents?: boolean;
     }) => data,
   )
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -40,7 +41,7 @@ export const getPatientVisits = createServerFn({ method: "GET" })
       }>
     > => {
       const authorized = await userRoleTokenHasCapability([
-        User.CAPABILITIES.READ_ALL_PATIENT,
+        User.CAPABILITIES.READ_PATIENT,
       ]);
 
       if (!authorized) {
@@ -100,7 +101,7 @@ export const getPatientVisits = createServerFn({ method: "GET" })
 /** Create a visit for a patient. Online mode only. Returns the new visit id. */
 export const createVisit = createServerFn({ method: "POST" })
   .validator((data: CreateVisitInput) => data)
-  .middleware([permissionsMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(
     async ({
       data,
@@ -108,7 +109,12 @@ export const createVisit = createServerFn({ method: "POST" })
     }): Promise<
       { success: true; id: string } | { success: false; error: string }
     > => {
-      if (!context.userId) {
+      if (
+        !context.userId ||
+        (context.role !== User.ROLES.PROVIDER &&
+          context.role !== User.ROLES.ADMIN &&
+          context.role !== User.ROLES.SUPER_ADMIN)
+      ) {
         return Promise.reject({
           message: "Unauthorized",
           source: "createVisit",

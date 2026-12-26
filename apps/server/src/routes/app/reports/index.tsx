@@ -15,6 +15,8 @@ import { superAdminMiddleware } from "@/middleware/auth";
 import { truncate } from "es-toolkit/compat";
 import { AlertTriangleIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const getAllReports = createServerFn({ method: "GET" })
   .middleware([superAdminMiddleware])
@@ -41,6 +43,7 @@ export const Route = createFileRoute("/app/reports/")({
     return { reports, aiConfig };
   },
   beforeLoad: async () => {
+    await requireAdminRoute();
     const [reports, aiConfig] = await Promise.all([
       getAllReports(),
       checkAiConfig().catch(() => ({ hasUrl: false, hasProxyKey: false })),
@@ -50,6 +53,7 @@ export const Route = createFileRoute("/app/reports/")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { reports, aiConfig } = Route.useLoaderData();
   const navigate = useNavigate();
   const aiConfigured = aiConfig.hasUrl && aiConfig.hasProxyKey;
@@ -57,34 +61,36 @@ function RouteComponent() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Reports</h1>
+        <h1 className="text-xl font-semibold">{t("reports.index.title")}</h1>
         <Link to="/app/reports/$id/edit" params={{ id: "new" }}>
-          <Button disabled={!aiConfigured}>Create Report</Button>
+          <Button disabled={!aiConfigured}>{t("reports.index.create")}</Button>
         </Link>
       </div>
 
       <Alert className=" border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50">
         <AlertTriangleIcon />
-        <AlertTitle>🧪 Reports feature is under development.</AlertTitle>
+        <AlertTitle>{t("reports.index.underDevelopment")}</AlertTitle>
         <AlertDescription>
-          The reports feature is new and under active development. Please report
-          any issues you experience and expect changes in the coming weeks.
+          {t("reports.index.underDevelopmentBody")}
         </AlertDescription>
       </Alert>
 
       {!aiConfigured && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 space-y-1">
-          <p className="font-medium">AI service not configured</p>
+          <p className="font-medium">{t("reports.index.aiNotConfigured")}</p>
           <p>
-            To generate reports with AI, set the{" "}
-            {!aiConfig.hasUrl && "AI service URL"}
-            {!aiConfig.hasUrl && !aiConfig.hasProxyKey && " and "}
-            {!aiConfig.hasProxyKey && "AI proxy service API key"} in the{" "}
+            {t("reports.index.aiSetThe")}{" "}
+            {!aiConfig.hasUrl && t("reports.index.aiServiceUrl")}
+            {!aiConfig.hasUrl &&
+              !aiConfig.hasProxyKey &&
+              ` ${t("reports.index.aiAnd")} `}
+            {!aiConfig.hasProxyKey && t("reports.index.aiProxyKey")}{" "}
+            {t("reports.index.aiInThe")}{" "}
             <Link
               to="/app/settings/configurations"
               className="underline font-medium"
             >
-              configurations page
+              {t("reports.index.configurationsPage")}
             </Link>
             .
           </p>
@@ -92,26 +98,22 @@ function RouteComponent() {
       )}
 
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-        <p className="font-medium">🚩 Verify AI-generated reports</p>
-        <p>
-          AI-generated reports may contain inaccuracies. Always review the
-          underlying data and queries before making decisions based on these
-          results.
-        </p>
+        <p className="font-medium">{t("reports.index.verifyTitle")}</p>
+        <p>{t("reports.index.verifyBody")}</p>
       </div>
 
       {reports.length === 0 ? (
         <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-6 text-sm text-zinc-600">
-          <p>No reports yet. Create one to get started.</p>
+          <p>{t("reports.index.empty")}</p>
         </div>
       ) : (
         <div className="rounded-md border overflow-hidden">
           <Table className="overflow-scroll">
             <TableHeader>
               <TableRow>
-                <TableHead className="px-6">Name</TableHead>
-                <TableHead className="px-6">Description</TableHead>
-                <TableHead className="px-6">Updated</TableHead>
+                <TableHead className="px-6">{t("reports.index.name")}</TableHead>
+                <TableHead className="px-6">{t("reports.index.description")}</TableHead>
+                <TableHead className="px-6">{t("reports.index.updated")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -131,7 +133,7 @@ function RouteComponent() {
                     {truncate(report.description || "—", { length: 256 })}
                   </TableCell>
                   <TableCell className="px-6 text-zinc-500">
-                    {new Date(report.updated_at)?.toLocaleDateString()}
+                    {formatDate(report.updated_at, "P")}
                   </TableCell>
                 </TableRow>
               ))}

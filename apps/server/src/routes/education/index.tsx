@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LucideSearch, LucideFileText, LucideFile } from "lucide-react";
-import { format } from "date-fns";
 import db from "@/db";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { sql } from "kysely";
 import type EducationContent from "@/models/education-content";
 
@@ -46,6 +46,7 @@ export const Route = createFileRoute("/education/")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { content: initialContent } = Route.useLoaderData();
   const [contentList, setContentList] = useState<ContentRow[]>(initialContent);
   const [searchQuery, setSearchQuery] = useState("");
@@ -67,10 +68,8 @@ function RouteComponent() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-2">Health Education</h1>
-      <p className="text-gray-600 mb-6">
-        Browse educational resources about health topics.
-      </p>
+      <h1 className="text-3xl font-bold mb-2">{t("education.public.title")}</h1>
+      <p className="text-gray-600 mb-6">{t("education.public.subtitle")}</p>
 
       {/* Search bar */}
       <div className="flex gap-2 mb-8 max-w-lg">
@@ -78,19 +77,21 @@ function RouteComponent() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Search content..."
+          placeholder={t("education.public.searchPlaceholder")}
           type="search"
         />
         <Button onClick={handleSearch} disabled={searching}>
           <LucideSearch className="mr-1 h-4 w-4" />
-          {searching ? "..." : "Search"}
+          {searching ? t("education.public.searching") : t("common.buttons.search")}
         </Button>
       </div>
 
       {/* Content grid */}
       {contentList.length === 0 ? (
         <div className="text-center py-16 text-gray-500">
-          {searchQuery ? "No results found." : "No content available yet."}
+          {searchQuery
+            ? t("education.public.noResults")
+            : t("education.public.empty")}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -121,7 +122,7 @@ function RouteComponent() {
                   <div className="flex items-center gap-2 text-xs text-gray-400">
                     {item.published_at && (
                       <span>
-                        {format(new Date(item.published_at), "MMM d, yyyy")}
+                        {formatDate(new Date(item.published_at), "MMM d, yyyy")}
                       </span>
                     )}
                     {((item.tags as string[]) ?? []).length > 0 && (

@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { useCallback, useEffect, useState } from "react";
-import { format } from "date-fns";
 
 import DrugCatalogue from "@/models/drug-catalogue";
 import DrugBatches from "@/models/drug-batches";
@@ -69,6 +68,8 @@ import {
 import { currencyCodesOptions } from "@/data/currencies";
 import Creatable from "react-select/creatable";
 import { Logger } from "@hikmahealth/js-utils";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 type NewBatchFormValues = {
   batch_number: string;
@@ -94,26 +95,10 @@ const DEFAULT_BATCH_VALUES: NewBatchFormValues = {
   notes: "",
 };
 
-const describeClinicStock = (
-  stock: ClinicInventory.ClinicDrugStock,
-  drugName: string,
-  clinicName: string,
-) => {
-  if (stock.batch_count === 0) {
-    return `No stock of ${drugName} is recorded at ${clinicName}.`;
-  }
-
-  const reserved =
-    stock.reserved_quantity > 0
-      ? `, ${stock.reserved_quantity} of them reserved`
-      : "";
-
-  return `${stock.quantity_available} units across ${stock.batch_count} batches at ${clinicName}${reserved}.`;
-};
-
 export const Route = createFileRoute(
   "/app/inventory/clinic-inventory/drug/edit/$",
 )({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   // Carried from the inventory list so both clinic pickers open on the clinic
   // the user was already looking at.
@@ -162,6 +147,7 @@ export const Route = createFileRoute(
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const {
     drug: initialDrug,
     batches: initialBatches,
@@ -235,7 +221,30 @@ function RouteComponent() {
 
   const removalClinicName =
     clinics.find((clinic) => clinic.id === removalClinicId)?.name ||
-    "this clinic";
+    t("inventory.batch.thisClinic");
+
+  const stockSummary = (stock: ClinicInventory.ClinicDrugStock) => {
+    if (!selectedDrug) return "";
+    if (stock.batch_count === 0) {
+      return t("inventory.batch.noStock", {
+        drug: selectedDrug.generic_name,
+        clinic: removalClinicName,
+      });
+    }
+    if (stock.reserved_quantity > 0) {
+      return t("inventory.batch.stockReserved", {
+        units: stock.quantity_available,
+        batches: stock.batch_count,
+        clinic: removalClinicName,
+        reserved: stock.reserved_quantity,
+      });
+    }
+    return t("inventory.batch.stock", {
+      units: stock.quantity_available,
+      batches: stock.batch_count,
+      clinic: removalClinicName,
+    });
+  };
 
   const loadRemovalStock = useCallback(
     async (clinicId: string) => {
@@ -282,15 +291,24 @@ function RouteComponent() {
       });
 
       if (!result.success) {
-        toast.error(result.error || "Failed to remove drug from clinic");
+        toast.error(result.error || t("inventory.clinic.removeFailed"));
         return;
       }
 
       const { units_destroyed, units_retained } = result.data;
       toast.success(
         units_retained > 0
-          ? `${selectedDrug.generic_name} removed from ${removalClinicName}. ${units_destroyed} units destroyed, ${units_retained} reserved units kept for prescriptions in flight.`
-          : `${selectedDrug.generic_name} removed from ${removalClinicName}. ${units_destroyed} units destroyed.`,
+          ? t("inventory.clinic.removedKept", {
+              name: selectedDrug.generic_name,
+              clinic: removalClinicName,
+              destroyed: units_destroyed,
+              retained: units_retained,
+            })
+          : t("inventory.clinic.removed", {
+              name: selectedDrug.generic_name,
+              clinic: removalClinicName,
+              destroyed: units_destroyed,
+            }),
       );
 
       setIsRemoveDialogOpen(false);
@@ -305,7 +323,7 @@ function RouteComponent() {
       setExistingBatches(Result.getOrElse(batchesResult, []));
     } catch (error) {
       Logger.error({ msg: "Error removing drug from clinic:", error });
-      toast.error("Failed to remove drug from clinic");
+      toast.error(t("inventory.clinic.removeFailed"));
     } finally {
       setIsRemoving(false);
     }
@@ -315,12 +333,12 @@ function RouteComponent() {
   // TODO: show a confirmation dialog if the batch already exists.
   const handleCreateBatch = async (values: NewBatchFormValues) => {
     if (!selectedDrug || !currentUser) {
-      toast.error("Please select a drug first");
+      toast.error(t("inventory.batch.selectDrugFirst"));
       return;
     }
 
     if (!values.clinic_id) {
-      toast.error("Please select a clinic");
+      toast.error(t("inventory.batch.selectClinic"));
       return;
     }
 
@@ -345,7 +363,10 @@ function RouteComponent() {
 
       if (result?.success) {
         toast.success(
-          `Batch created successfully. ${values.quantity_received} units of ${selectedDrug.generic_name} added to inventory.`,
+          t("inventory.batch.created", {
+            quantity: values.quantity_received,
+            drug: selectedDrug.generic_name,
+          }),
         );
 
         // Reset form but keep the drug and clinic selected
@@ -360,11 +381,11 @@ function RouteComponent() {
         });
         setExistingBatches(Result.getOrElse(batchesResult, []));
       } else {
-        toast.error(result?.error || "Failed to create batch");
+        toast.error(result?.error || t("inventory.batch.createFailed"));
       }
     } catch (error) {
       Logger.error({ msg: "Error creating batch:", error });
-      toast.error("Failed to create batch and add to inventory");
+      toast.error(t("inventory.batch.createAddFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -375,34 +396,31 @@ function RouteComponent() {
       <div className="max-w-4xl">
         <div className="flex items-center gap-2 mb-2">
           <Package className="h-6 w-6" />
-          <h1 className="text-2xl font-bold">Add Inventory via Batch</h1>
+          <h1 className="text-2xl font-bold">{t("inventory.batch.title")}</h1>
         </div>
-        <p className="text-muted-foreground mb-6">
-          Add new products to your clinic's inventory by creating batches. Each
-          batch represents a shipment or purchase of drugs.
-        </p>
+        <p className="text-muted-foreground mb-6">{t("inventory.batch.intro")}</p>
 
         {/* Drug Selection/Details Section */}
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>Drug Information</CardTitle>
+            <CardTitle>{t("inventory.batch.drugInfo")}</CardTitle>
             <CardDescription>
               {isExistingDrug
-                ? "Adding batches for this drug"
-                : "Select a drug from the catalogue to add batches"}
+                ? t("inventory.batch.addingFor")
+                : t("inventory.batch.selectToAdd")}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {!isExistingDrug ? (
               <div className="space-y-4">
                 <DrugSearchSelect
-                  label="Select Drug"
+                  label={t("inventory.batch.selectDrug")}
                   withAsterisk
                   value={selectedDrug?.id || ""}
                   onChange={handleDrugSelect}
                   isMulti={false}
                   clearable={false}
-                  placeholder="Search for a drug in the catalogue"
+                  placeholder={t("inventory.batch.searchPlaceholder")}
                 />
               </div>
             ) : null}
@@ -413,35 +431,43 @@ function RouteComponent() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <p className="text-sm text-muted-foreground">
-                      Generic Name
+                      {t("inventory.batch.genericName")}
                     </p>
                     <p className="font-medium">{selectedDrug.generic_name}</p>
                   </div>
                   {selectedDrug.brand_name && (
                     <div>
                       <p className="text-sm text-muted-foreground">
-                        Brand Name
+                        {t("inventory.batch.brandName")}
                       </p>
                       <p className="font-medium">{selectedDrug.brand_name}</p>
                     </div>
                   )}
                   <div>
-                    <p className="text-sm text-muted-foreground">Form</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("inventory.batch.form")}
+                    </p>
                     <p className="font-medium">{selectedDrug.form}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Strength</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("inventory.batch.strength")}
+                    </p>
                     <p className="font-medium">
                       {formatDrugStrength(selectedDrug.dosage_quantity)}{" "}
                       {selectedDrug.dosage_units}
                     </p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Route</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("inventory.batch.route")}
+                    </p>
                     <p className="font-medium">{selectedDrug.route}</p>
                   </div>
                   <div>
-                    <p className="text-sm text-muted-foreground">Sale Price</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("inventory.batch.salePrice")}
+                    </p>
                     <p className="font-medium">
                       {selectedDrug.sale_currency} {selectedDrug.sale_price}
                     </p>
@@ -449,15 +475,17 @@ function RouteComponent() {
                 </div>
                 <div className="flex gap-2 mt-2">
                   {selectedDrug.is_controlled && (
-                    <Badge variant="destructive">Controlled</Badge>
+                    <Badge variant="destructive">{t("inventory.controlled")}</Badge>
                   )}
                   {selectedDrug.requires_refrigeration && (
-                    <Badge variant="secondary">Requires Refrigeration</Badge>
+                    <Badge variant="secondary">
+                      {t("inventory.batch.requiresRefrigeration")}
+                    </Badge>
                   )}
                   {selectedDrug.is_active ? (
-                    <Badge variant="default">Active</Badge>
+                    <Badge variant="default">{t("inventory.active")}</Badge>
                   ) : (
-                    <Badge variant="outline">Inactive</Badge>
+                    <Badge variant="outline">{t("inventory.inactive")}</Badge>
                   )}
                 </div>
               </div>
@@ -469,9 +497,9 @@ function RouteComponent() {
         {selectedDrug && (
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle>Create New Batch</CardTitle>
+              <CardTitle>{t("inventory.batch.createTitle")}</CardTitle>
               <CardDescription>
-                Add a new batch to create inventory for this drug
+                {t("inventory.batch.createDescription")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -487,18 +515,18 @@ function RouteComponent() {
                       name="clinic_id"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Clinic *</FormLabel>
+                          <FormLabel>{t("inventory.batch.clinic")}</FormLabel>
                           <FormControl>
                             <SelectInput
                               data={clinics?.map((clinic) => ({
                                 label: clinic.name
                                   ? clinic.name
-                                  : "Unnamed Clinic",
+                                  : t("inventory.unnamedClinic"),
                                 value: clinic.id,
                               }))}
                               value={field.value}
                               onChange={field.onChange}
-                              placeholder="Select a clinic"
+                              placeholder={t("inventory.batch.clinicPlaceholder")}
                             />
                           </FormControl>
                           <FormMessage />
@@ -512,17 +540,19 @@ function RouteComponent() {
                       name="batch_number"
                       render={({ field: { value, onChange } }) => (
                         <FormItem>
-                          <FormLabel>Batch Number *</FormLabel>
+                          <FormLabel>{t("inventory.batch.batchNumber")}</FormLabel>
                           <FormControl>
                             {/*<Input
                               {...field}
                             />*/}
                             <Creatable
                               isClearable
-                              placeholder="Enter batch number"
+                              placeholder={t("inventory.batch.batchNumberPlaceholder")}
                               isSearchable
                               options={batchNumberOptions}
-                              formatCreateLabel={(item) => `New Batch: ${item}`}
+                              formatCreateLabel={(item) =>
+                                t("inventory.batch.newBatch", { name: item })
+                              }
                               // value={value}
                               onChange={(field) => {
                                 if (field?.value) {
@@ -547,7 +577,7 @@ function RouteComponent() {
                       name="expiry_date"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Expiry Date *</FormLabel>
+                          <FormLabel>{t("inventory.batch.expiry")}</FormLabel>
                           <Popover>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -559,9 +589,9 @@ function RouteComponent() {
                                   )}
                                 >
                                   {field.value ? (
-                                    format(field.value, "PPP")
+                                    formatDate(field.value, "PPP")
                                   ) : (
-                                    <span>Pick a date</span>
+                                    <span>{t("inventory.batch.pickDate")}</span>
                                   )}
                                   <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                 </Button>
@@ -594,7 +624,7 @@ function RouteComponent() {
                       name="manufacture_date"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Manufacture Date</FormLabel>
+                          <FormLabel>{t("inventory.batch.manufacture")}</FormLabel>
                           <Popover>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -606,9 +636,9 @@ function RouteComponent() {
                                   )}
                                 >
                                   {field.value ? (
-                                    format(field.value, "PPP")
+                                    formatDate(field.value, "PPP")
                                   ) : (
-                                    <span>Pick a date (optional)</span>
+                                    <span>{t("inventory.batch.pickDateOptional")}</span>
                                   )}
                                   <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                                 </Button>
@@ -639,7 +669,7 @@ function RouteComponent() {
                     name="quantity_received"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Quantity Received *</FormLabel>
+                        <FormLabel>{t("inventory.batch.quantityReceived")}</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
@@ -648,11 +678,11 @@ function RouteComponent() {
                             onChange={(e) =>
                               field.onChange(parseInt(e.target.value) || 0)
                             }
-                            placeholder="Number of units in this batch"
+                            placeholder={t("inventory.batch.quantityPlaceholder")}
                           />
                         </FormControl>
                         <FormDescription>
-                          This quantity will be added to the clinic's inventory
+                          {t("inventory.batch.quantityDescription")}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -665,9 +695,12 @@ function RouteComponent() {
                     name="supplier_name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Supplier Name</FormLabel>
+                        <FormLabel>{t("inventory.batch.supplier")}</FormLabel>
                         <FormControl>
-                          <Input {...field} placeholder="Enter supplier name" />
+                          <Input
+                            {...field}
+                            placeholder={t("inventory.batch.supplierPlaceholder")}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -681,7 +714,7 @@ function RouteComponent() {
                       name="purchase_price"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Purchase Price per Unit</FormLabel>
+                          <FormLabel>{t("inventory.batch.purchasePrice")}</FormLabel>
                           <FormControl>
                             <Input
                               type="number"
@@ -705,7 +738,7 @@ function RouteComponent() {
                       name="purchase_currency"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Currency</FormLabel>
+                          <FormLabel>{t("inventory.batch.currency")}</FormLabel>
                           <FormControl>
                             <SelectInput
                               data={currencyCodesOptions}
@@ -725,11 +758,11 @@ function RouteComponent() {
                     name="notes"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Notes</FormLabel>
+                        <FormLabel>{t("inventory.batch.notes")}</FormLabel>
                         <FormControl>
                           <Textarea
                             {...field}
-                            placeholder="Add any additional notes about this batch (optional)"
+                            placeholder={t("inventory.batch.notesPlaceholder")}
                             rows={3}
                           />
                         </FormControl>
@@ -747,12 +780,12 @@ function RouteComponent() {
                         navigate({ to: "/app/inventory/clinic-inventory" })
                       }
                     >
-                      Back to Inventory
+                      {t("inventory.batch.back")}
                     </Button>
                     <Button type="submit" disabled={isLoading}>
                       {isLoading
-                        ? "Adding to Inventory..."
-                        : "Add to Inventory"}
+                        ? t("inventory.batch.adding")
+                        : t("inventory.batch.add")}
                     </Button>
                   </div>
                 </form>
@@ -765,20 +798,22 @@ function RouteComponent() {
         {selectedDrug && existingBatches.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>Existing Batches</CardTitle>
+              <CardTitle>{t("inventory.batch.existing")}</CardTitle>
               <CardDescription>
-                Previously created batches for {selectedDrug.generic_name}
+                {t("inventory.batch.existingFor", {
+                  name: selectedDrug.generic_name,
+                })}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Batch Number</TableHead>
-                    <TableHead>Expiry Date</TableHead>
-                    <TableHead>Quantity Remaining</TableHead>
-                    <TableHead>Supplier</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{t("inventory.batch.batchNumberColumn")}</TableHead>
+                    <TableHead>{t("inventory.batch.expiryColumn")}</TableHead>
+                    <TableHead>{t("inventory.batch.quantityRemaining")}</TableHead>
+                    <TableHead>{t("inventory.batch.supplierColumn")}</TableHead>
+                    <TableHead>{t("inventory.batch.status")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -788,19 +823,27 @@ function RouteComponent() {
                         {batch.batch_number}
                       </TableCell>
                       <TableCell>
-                        {format(new Date(batch.expiry_date), "MM/dd/yyyy")}
+                        {formatDate(new Date(batch.expiry_date), "MM/dd/yyyy")}
                       </TableCell>
-                      <TableCell>{batch.quantity_remaining} units</TableCell>
+                      <TableCell>
+                        {t("inventory.batch.units", {
+                          count: batch.quantity_remaining,
+                        })}
+                      </TableCell>
                       <TableCell>{batch.supplier_name || "-"}</TableCell>
                       <TableCell>
                         {batch.quantity_remaining > 0 ? (
-                          <Badge variant="default">Available</Badge>
+                          <Badge variant="default">
+                            {t("inventory.batch.available")}
+                          </Badge>
                         ) : (
-                          <Badge variant="outline">Depleted</Badge>
+                          <Badge variant="outline">
+                            {t("inventory.batch.depleted")}
+                          </Badge>
                         )}
                         {new Date(batch.expiry_date) < new Date() && (
                           <Badge variant="destructive" className="ml-2">
-                            Expired
+                            {t("inventory.batch.expired")}
                           </Badge>
                         )}
                       </TableCell>
@@ -817,34 +860,31 @@ function RouteComponent() {
           <Card className="mt-6 border-destructive/40">
             <CardHeader>
               <CardTitle className="text-destructive">
-                Remove From Clinic
+                {t("inventory.batch.removeTitle")}
               </CardTitle>
               <CardDescription>
-                Destroy a single clinic's stock of {selectedDrug.generic_name}{" "}
-                and take the product off that clinic's shelves.
+                {t("inventory.batch.removeDescription", {
+                  drug: selectedDrug.generic_name,
+                })}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="max-w-sm">
                 <SelectInput
-                  label="Clinic"
+                  label={t("inventory.batch.clinicLabel")}
                   data={clinics.map((clinic) => ({
-                    label: clinic.name ? clinic.name : "Unnamed Clinic",
+                    label: clinic.name ? clinic.name : t("inventory.unnamedClinic"),
                     value: clinic.id,
                   }))}
                   value={removalClinicId}
                   onChange={(value) => setRemovalClinicId(value || "")}
-                  placeholder="Select a clinic"
+                  placeholder={t("inventory.batch.clinicPlaceholder")}
                 />
               </div>
 
               {removalClinicId && removalStock && (
                 <p className="text-sm text-muted-foreground">
-                  {describeClinicStock(
-                    removalStock,
-                    selectedDrug.generic_name,
-                    removalClinicName,
-                  )}
+                  {stockSummary(removalStock)}
                 </p>
               )}
 
@@ -859,7 +899,7 @@ function RouteComponent() {
                 onClick={() => setIsRemoveDialogOpen(true)}
               >
                 <Trash2 className="h-4 w-4" />
-                Remove from clinic
+                {t("inventory.batch.removeFromClinic")}
               </Button>
             </CardContent>
           </Card>
@@ -874,27 +914,27 @@ function RouteComponent() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                Remove {selectedDrug.generic_name} from {removalClinicName}?
+                {t("inventory.batch.dialogTitle", {
+                  drug: selectedDrug.generic_name,
+                  clinic: removalClinicName,
+                })}
               </DialogTitle>
               <DialogDescription asChild>
                 <div className="space-y-3 text-sm">
                   <p>
-                    This destroys the {removalStock?.destroyable_quantity ?? 0}{" "}
-                    units held at {removalClinicName} and takes the product off
-                    that clinic's shelves. It cannot be undone.
+                    {t("inventory.batch.dialogBody", {
+                      units: removalStock?.destroyable_quantity ?? 0,
+                      clinic: removalClinicName,
+                    })}
                   </p>
                   {(removalStock?.reserved_quantity ?? 0) > 0 && (
                     <p>
-                      {removalStock?.reserved_quantity} units reserved for
-                      prescriptions already in flight are kept and stay
-                      dispensable.
+                      {t("inventory.batch.dialogReserved", {
+                        count: removalStock?.reserved_quantity,
+                      })}
                     </p>
                   )}
-                  <p>
-                    Medications already prescribed or dispensed are not
-                    affected. The drug stays in the drug catalogue and its stock
-                    at other clinics is untouched.
-                  </p>
+                  <p>{t("inventory.batch.dialogUnaffected")}</p>
                 </div>
               </DialogDescription>
             </DialogHeader>
@@ -905,7 +945,7 @@ function RouteComponent() {
                 disabled={isRemoving}
                 onClick={() => setIsRemoveDialogOpen(false)}
               >
-                Cancel
+                {t("common.buttons.cancel")}
               </Button>
               <Button
                 type="button"
@@ -913,7 +953,9 @@ function RouteComponent() {
                 disabled={isRemoving}
                 onClick={handleRemoveFromClinic}
               >
-                {isRemoving ? "Removing..." : "Remove from clinic"}
+                {isRemoving
+                  ? t("inventory.batch.removing")
+                  : t("inventory.batch.removeFromClinic")}
               </Button>
             </DialogFooter>
           </DialogContent>

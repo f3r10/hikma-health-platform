@@ -26,8 +26,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { CalendarIcon } from "lucide-react";
-import { format } from "date-fns";
 import { cn, isValidUUID } from "@/lib/utils";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { Result } from "@/lib/result";
 import { SelectInput } from "@/components/select-input";
 import { getAllClinics } from "@/lib/server-functions/clinics";
@@ -43,7 +43,8 @@ import {
   type PrescriptionItemValues,
 } from "@/components/prescription-form";
 import { Logger } from "@hikmahealth/js-utils";
-import { adminMiddleware } from "@/middleware/auth";
+import { clinicalMiddleware } from "@/middleware/auth";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
 const savePrescription = createServerFn({ method: "POST" })
   .validator(
@@ -55,7 +56,7 @@ const savePrescription = createServerFn({ method: "POST" })
       currentClinicId: string;
     }) => data,
   )
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const { prescription, items, id, currentUserName, currentClinicId } = data;
 
@@ -72,7 +73,7 @@ const savePrescription = createServerFn({ method: "POST" })
 
 const getPrescriptionById = createServerFn({ method: "POST" })
   .validator((data: { id: string }) => data)
-  .middleware([adminMiddleware])
+  .middleware([clinicalMiddleware])
   .handler(async ({ data }) => {
     const { id } = data;
     const res = await db
@@ -86,6 +87,7 @@ const getPrescriptionById = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/prescriptions/edit/$")({
+  beforeLoad: requireClinicalRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const prescriptionId = params["_splat"];
@@ -113,24 +115,19 @@ export const Route = createFileRoute("/app/prescriptions/edit/$")({
   },
 });
 
-const priorityOptions = [
-  { label: "Normal", value: "normal" },
-  { label: "Low", value: "low" },
-  { label: "High", value: "high" },
-  { label: "Emergency", value: "emergency" },
-];
-
-const statusOptions = [
-  { label: "Pending", value: "pending" },
-  { label: "Prepared", value: "prepared" },
-  { label: "Picked Up", value: "picked-up" },
-  { label: "Not Picked Up", value: "not-picked-up" },
-  { label: "Partially Picked Up", value: "partially-picked-up" },
-  { label: "Cancelled", value: "cancelled" },
-  { label: "Other", value: "other" },
-];
+const PRIORITY_VALUES = ["normal", "low", "high", "emergency"] as const;
+const STATUS_VALUES = [
+  "pending",
+  "prepared",
+  "picked-up",
+  "not-picked-up",
+  "partially-picked-up",
+  "cancelled",
+  "other",
+] as const;
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const {
     prescription,
     users: providers,
@@ -183,20 +180,24 @@ function RouteComponent() {
       });
 
       toast.success(
-        `Prescription ${isEditing ? "updated" : "created"} successfully`,
+        isEditing ? t("prescriptions.updated") : t("prescriptions.created"),
       );
 
       navigate({ to: "/app/prescriptions" });
     } catch (error) {
       Logger.error(error);
-      toast.error(`Failed to ${isEditing ? "update" : "create"} prescription`);
+      toast.error(
+        isEditing
+          ? t("prescriptions.updateFailed")
+          : t("prescriptions.createFailed"),
+      );
     }
   };
 
   return (
     <div className="container py-6">
       <h1 className="text-2xl font-bold mb-6">
-        {isEditing ? "Edit" : "Create"} Prescription
+        {isEditing ? t("prescriptions.editTitle") : t("prescriptions.createTitle")}
       </h1>
 
       <div className="grid grid-cols-1 gap-6 max-w-2xl">
@@ -225,7 +226,7 @@ function RouteComponent() {
                   <FormItem>
                     <FormControl>
                       <PatientSearchSelect
-                        label="Patient"
+                        label={t("prescriptions.edit.patient")}
                         value={field.value as Patient.EncodedT["id"] | null}
                         isMulti={false}
                         onChange={(value) => {
@@ -243,14 +244,14 @@ function RouteComponent() {
                 name="provider_id"
                 render={({ field }) => (
                   <SelectInput
-                    label="Provider"
+                    label={t("prescriptions.edit.provider")}
                     data={providers.map((provider) => ({
                       label: provider.name,
                       value: provider.id,
                     }))}
                     value={field.value || ""}
                     onChange={field.onChange}
-                    placeholder="Select provider"
+                    placeholder={t("prescriptions.edit.providerPlaceholder")}
                     className="w-full"
                   />
                 )}
@@ -261,14 +262,14 @@ function RouteComponent() {
                 name="pickup_clinic_id"
                 render={({ field }) => (
                   <SelectInput
-                    label="Pickup Clinic"
+                    label={t("prescriptions.edit.pickupClinic")}
                     data={clinics.map((clinic) => ({
                       label: clinic.name,
                       value: clinic.id,
                     }))}
                     value={field.value || ""}
                     onChange={field.onChange}
-                    placeholder="Select pickup clinic"
+                    placeholder={t("prescriptions.edit.pickupPlaceholder")}
                     className="w-full"
                   />
                 )}
@@ -279,11 +280,14 @@ function RouteComponent() {
                 name="priority"
                 render={({ field }) => (
                   <SelectInput
-                    label="Priority"
-                    data={priorityOptions}
+                    label={t("prescriptions.edit.priority")}
+                    data={PRIORITY_VALUES.map((value) => ({
+                      value,
+                      label: t(`prescriptions.priority.${value}`),
+                    }))}
                     value={field.value || ""}
                     onChange={field.onChange}
-                    placeholder="Select priority"
+                    placeholder={t("prescriptions.edit.priorityPlaceholder")}
                     className="w-full"
                   />
                 )}
@@ -294,7 +298,7 @@ function RouteComponent() {
                 name="expiration_date"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Expiration Date</FormLabel>
+                    <FormLabel>{t("prescriptions.edit.expiration")}</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
                         <FormControl>
@@ -306,9 +310,9 @@ function RouteComponent() {
                             )}
                           >
                             {field.value ? (
-                              format(new Date(field.value), "PPP")
+                              formatDate(field.value, "PPP")
                             ) : (
-                              <span>Pick a date</span>
+                              <span>{t("prescriptions.edit.pickDate")}</span>
                             )}
                             <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                           </Button>
@@ -339,11 +343,14 @@ function RouteComponent() {
                 name="status"
                 render={({ field }) => (
                   <SelectInput
-                    label="Status"
-                    data={statusOptions}
+                    label={t("prescriptions.edit.status")}
+                    data={STATUS_VALUES.map((value) => ({
+                      value,
+                      label: t(`prescriptions.status.${value}`),
+                    }))}
                     value={field.value || ""}
                     onChange={field.onChange}
-                    placeholder="Select status"
+                    placeholder={t("prescriptions.edit.statusPlaceholder")}
                     className="w-full"
                   />
                 )}
@@ -354,10 +361,10 @@ function RouteComponent() {
                 name="notes"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notes</FormLabel>
+                    <FormLabel>{t("prescriptions.edit.notes")}</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Add prescription notes here"
+                        placeholder={t("prescriptions.edit.notesPlaceholder")}
                         className="resize-none"
                         {...field}
                       />
@@ -373,10 +380,10 @@ function RouteComponent() {
                   variant="outline"
                   onClick={() => navigate({ to: "/app/prescriptions" })}
                 >
-                  Cancel
+                  {t("common.buttons.cancel")}
                 </Button>
                 <Button type="submit">
-                  {isEditing ? "Update Prescription" : "Create Prescription"}
+                  {isEditing ? t("prescriptions.update") : t("prescriptions.create")}
                 </Button>
               </div>
             </form>

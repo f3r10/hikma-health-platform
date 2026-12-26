@@ -24,11 +24,23 @@ import {
 } from "../../types/Inputs";
 import { listToFieldOptions } from "../../utils/form-builder";
 import If from "../If";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 
-let YesNoOptions: FieldOption[] = [
-  { value: "yes", label: "Yes" },
-  { value: "no", label: "No" },
-];
+const HEADING_KEYS: Record<string, string> = {
+  text: "formBuilder.fields.headings.text",
+  number: "formBuilder.fields.headings.number",
+  date: "formBuilder.fields.headings.date",
+  select: "formBuilder.fields.headings.select",
+  radio: "formBuilder.fields.headings.radio",
+  checkbox: "formBuilder.fields.headings.checkbox",
+  dropdown: "formBuilder.fields.headings.dropdown",
+  file: "formBuilder.fields.headings.file",
+  medicine: "formBuilder.fields.headings.medicine",
+  diagnosis: "formBuilder.fields.headings.diagnosis",
+  options: "formBuilder.fields.headings.options",
+  binary: "formBuilder.fields.headings.binary",
+  "input-group": "formBuilder.fields.headings.inputGroup",
+};
 
 const measurementOptions: MeasurementUnit[] = uniq([
   "cm",
@@ -117,8 +129,13 @@ export function InputSettingsList({
   onFieldUnitChange,
   onReorder,
 }: DndListHandleProps) {
+  const { t } = useAppTranslation();
   const { classes, cx } = useStyles();
   const { colorScheme } = useMantineColorScheme();
+  const yesNoOptions: FieldOption[] = [
+    { value: "yes", label: t("common.buttons.yes") },
+    { value: "no", label: t("common.buttons.no") },
+  ];
 
   const items = React.useMemo(
     () =>
@@ -146,17 +163,19 @@ export function InputSettingsList({
                   </div>
                   <div className="w-full">
                     <h3 className="text-lg font-bold">
-                      {upperFirst(item.inputType)} Input
+                      {HEADING_KEYS[item.inputType]
+                        ? t(HEADING_KEYS[item.inputType])
+                        : `${upperFirst(item.inputType)} Input`}
                     </h3>
                     <TextInput
-                      label={"Name"}
+                      label={t("formBuilder.fields.name")}
                       value={item.name}
                       onChange={(e) =>
                         onFieldChange(index, "name", e.currentTarget.value)
                       }
                     />
                     <TextInput
-                      label="Description (Optional)"
+                      label={t("formBuilder.fields.descriptionOptional")}
                       value={item.description}
                       onChange={(e) =>
                         onFieldChange(
@@ -167,7 +186,7 @@ export function InputSettingsList({
                       }
                     />
                     <Text color="dimmed" size="sm">
-                      Type: {item.inputType}
+                      {t("formBuilder.fields.type", { type: item.inputType })}
                     </Text>
 
                     {/* IF the field type is medicine, then show the textarea for medication options the doctor can choose from. This is optional. */}
@@ -184,8 +203,10 @@ export function InputSettingsList({
                               .filter((option) => option.trim() !== ""),
                           )
                         }
-                        label="Medication options, separated by semicolon (;1)"
-                        placeholder="Enter the options - Leave empty if not applicable"
+                        label={t("formBuilder.fields.medicationOptionsLegacy")}
+                        placeholder={t(
+                          "formBuilder.fields.medicationOptionsPlaceholder",
+                        )}
                       />
                     </If>
 
@@ -198,7 +219,7 @@ export function InputSettingsList({
                       }
                     >
                       <Box py={4}>
-                        <Text size="sm">Add Options</Text>
+                        <Text size="sm">{t("formBuilder.fields.addOptions")}</Text>
                         <CreatableSelect
                           value={item.options}
                           isMulti
@@ -208,7 +229,7 @@ export function InputSettingsList({
                           }
                           name="colors"
                           options={fieldOptionsUnion(
-                            YesNoOptions,
+                            yesNoOptions,
                             item.options || [],
                           )}
                           className={
@@ -237,7 +258,7 @@ export function InputSettingsList({
                           )
                         }
                         checked={item.units && item.units.length > 0}
-                        label="Has Units"
+                        label={t("formBuilder.fields.hasUnits")}
                       />
                     )}
 
@@ -253,7 +274,7 @@ export function InputSettingsList({
                             )
                           }
                           checked={item.multi}
-                          label="Supports multiple options"
+                          label={t("formBuilder.fields.multipleOptions")}
                         />
                       )}
 
@@ -267,7 +288,7 @@ export function InputSettingsList({
                         )
                       }
                       checked={item.required}
-                      label="Required Field"
+                      label={t("formBuilder.fields.requiredField")}
                     />
 
                     <div className="pt-4">
@@ -278,7 +299,7 @@ export function InputSettingsList({
                         color="red"
                         leftIcon={<IconTrash size="1rem" />}
                       >
-                        Remove
+                        {t("common.buttons.remove")}
                       </Button>
                     </div>
                   </div>
@@ -288,7 +309,7 @@ export function InputSettingsList({
           </Draggable>
         );
       }),
-    [fields],
+    [fields, t, yesNoOptions, classes, cx],
   );
 
   return (

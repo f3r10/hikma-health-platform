@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { checkPasswordLength } from "@/lib/setup/password-policy";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import type {
   SetupInput,
   SetupOutcome,
@@ -86,12 +87,6 @@ export const INITIAL_WIZARD_STATE: WizardState = {
   screen: { step: "unlock", values: EMPTY, status: { kind: "editing" } },
 };
 
-const STEP_TITLES: Record<FormStep, string> = {
-  unlock: "Unlock setup",
-  organization: "Your organization",
-  admin: "Your administrator account",
-};
-
 const STEP_NUMBERS: Record<FormStep, number> = {
   unlock: 1,
   organization: 2,
@@ -169,6 +164,45 @@ const toSetupInput = ({
 });
 
 const editing = { kind: "editing" } as const;
+
+const SETUP_MESSAGE_KEYS: Record<string, string> = {
+  "Enter the setup token": "setup.errors.enterToken",
+  "Enter your organization's name": "setup.errors.organizationName",
+  "Enter a clinic name": "setup.errors.clinicName",
+  "Enter your name": "setup.errors.adminName",
+  "Enter a valid email address": "setup.errors.adminEmail",
+  "Passwords do not match": "setup.errors.passwordMismatch",
+  "Confirm that you are responsible for this data":
+    "setup.errors.acknowledgement",
+  "That setup token is not correct": "setup.errors.tokenIncorrect",
+  "That setup token is no longer valid": "setup.errors.tokenExpired",
+  [ALREADY_COMPLETE]: "setup.errors.alreadyComplete",
+  [NETWORK_FAILURE]: "setup.errors.network",
+  "Password must be at least 8 characters": "setup.errors.passwordMin",
+  "Password is too long. Use at most 72 characters, fewer if it has accents or emoji":
+    "setup.errors.passwordMax",
+};
+
+type SetupTranslator = (
+  key: string,
+  options?: Record<string, unknown>,
+) => string;
+
+/** Map stable English wizard messages onto the active language. Unknown server text is shown as-is. */
+export const translateSetupMessage = (
+  message: string,
+  translate: SetupTranslator,
+): string => {
+  const rateLimited =
+    /^Too many attempts\. Try again in (\d+) minute\(s\)\.$/.exec(message);
+  if (rateLimited) {
+    return translate("setup.errors.rateLimited", {
+      minutes: Number(rateLimited[1]),
+    });
+  }
+  const key = SETUP_MESSAGE_KEYS[message];
+  return key ? translate(key) : message;
+};
 
 /** Moves to the step that shows `field`, with `message` on it. */
 const rejectField = (
@@ -355,6 +389,7 @@ export const wizardReducer = (
 
 /** The three-step first-run wizard. Server calls are injected so it can be tested alone. */
 export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
+  const { t } = useAppTranslation();
   const [state, dispatch] = useImmerReducer(
     wizardReducer,
     INITIAL_WIZARD_STATE,
@@ -407,26 +442,28 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
     <div className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
       <div className="w-full max-w-md space-y-4">
         <div className="text-center">
-          <h1 className="text-2xl font-bold">Set up Hikma Health</h1>
+          <h1 className="text-2xl font-bold">{t("setup.title")}</h1>
           <p className="text-sm text-muted-foreground">
-            Step {STEP_NUMBERS[step]} of 3 · {STEP_TITLES[step]}
+            {t("setup.step", {
+              current: STEP_NUMBERS[step],
+              total: 3,
+              title: t(`setup.steps.${step}`),
+            })}
           </p>
         </div>
 
         {state.insecure && (
           <Alert variant="destructive" data-testid="insecure-connection">
-            <AlertTitle>This connection is not secure</AlertTitle>
-            <AlertDescription>
-              This page was loaded over plain HTTP, so the setup token and your
-              password can be read by anyone on the network. Use an https://
-              address before entering them if you can.
-            </AlertDescription>
+            <AlertTitle>{t("setup.insecure.title")}</AlertTitle>
+            <AlertDescription>{t("setup.insecure.body")}</AlertDescription>
           </Alert>
         )}
 
         {notice && (
           <Alert data-testid="setup-notice">
-            <AlertDescription>{notice}</AlertDescription>
+            <AlertDescription>
+              {translateSetupMessage(notice, t)}
+            </AlertDescription>
           </Alert>
         )}
 
@@ -437,13 +474,10 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
         >
           {step === "unlock" && (
             <>
-              <p className="text-sm text-muted-foreground">
-                The setup token is printed in the server logs when it starts, or
-                is the SETUP_TOKEN value you configured for this deployment.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("setup.intro")}</p>
               <TextField
                 id="token"
-                label="Setup token"
+                label={t("setup.fields.token")}
                 value={values.token}
                 onChange={setText("token")}
                 error={errors.token}
@@ -456,28 +490,28 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
             <>
               <TextField
                 id="organizationName"
-                label="Organization name"
+                label={t("setup.fields.organizationName")}
                 value={values.organizationName}
                 onChange={setText("organizationName")}
                 error={errors.organizationName}
               />
               <TextField
                 id="clinicName"
-                label="Clinic name"
+                label={t("setup.fields.clinicName")}
                 value={values.clinicName}
                 onChange={setText("clinicName")}
                 error={errors.clinicName}
               />
               <TextField
                 id="clinicCountry"
-                label="Country (optional)"
+                label={t("setup.fields.country")}
                 value={values.clinicCountry}
                 onChange={setText("clinicCountry")}
                 error={errors.clinicCountry}
               />
               <TextField
                 id="clinicCity"
-                label="City (optional)"
+                label={t("setup.fields.city")}
                 value={values.clinicCity}
                 onChange={setText("clinicCity")}
                 error={errors.clinicCity}
@@ -489,7 +523,7 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
             <>
               <TextField
                 id="adminName"
-                label="Your name"
+                label={t("setup.fields.adminName")}
                 value={values.adminName}
                 onChange={setText("adminName")}
                 error={errors.adminName}
@@ -497,7 +531,7 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
               />
               <TextField
                 id="adminEmail"
-                label="Email"
+                label={t("setup.fields.email")}
                 type="email"
                 value={values.adminEmail}
                 onChange={setText("adminEmail")}
@@ -506,17 +540,17 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
               />
               <TextField
                 id="adminPassword"
-                label="Password"
+                label={t("setup.fields.password")}
                 type="password"
                 value={values.adminPassword}
                 onChange={setText("adminPassword")}
                 error={errors.adminPassword}
                 autoComplete="new-password"
-                hint="At least 8 characters. Common passwords are not allowed."
+                hint={t("setup.fields.passwordHint")}
               />
               <TextField
                 id="confirmPassword"
-                label="Confirm password"
+                label={t("setup.fields.confirmPassword")}
                 type="password"
                 value={values.confirmPassword}
                 onChange={setText("confirmPassword")}
@@ -544,8 +578,7 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
                     htmlFor="acknowledgedDataResponsibility"
                     className="text-sm leading-snug font-normal"
                   >
-                    This system will hold patient health data. I am responsible
-                    for who gets access and for backups.
+                    {t("setup.acknowledgement")}
                   </Label>
                 </div>
                 <FieldError message={errors.acknowledgedDataResponsibility} />
@@ -561,15 +594,15 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
                 disabled={submitting}
                 onClick={() => dispatch({ type: "back" })}
               >
-                Back
+                {t("setup.buttons.back")}
               </Button>
             )}
             <Button type="submit" className="flex-1" disabled={submitting}>
               {submitting
-                ? "Please wait..."
+                ? t("setup.buttons.wait")
                 : step === "admin"
-                  ? "Finish setup"
-                  : "Continue"}
+                  ? t("setup.buttons.finish")
+                  : t("setup.buttons.continue")}
             </Button>
           </div>
         </form>
@@ -579,16 +612,14 @@ export function SetupWizard({ checkToken, completeSetup }: SetupWizardProps) {
 }
 
 function SetupComplete() {
+  const { t } = useAppTranslation();
   return (
     <div className="container mx-auto flex min-h-screen flex-col items-center justify-center p-4">
       <div className="w-full max-w-md space-y-4 rounded-lg border border-gray-200 bg-white p-6 text-center shadow-md">
-        <h1 className="text-2xl font-bold">You're set up</h1>
-        <p className="text-sm text-muted-foreground">
-          Sign in with the email and password you just chose. Next, invite your
-          team, pair a mobile device, and set up backups.
-        </p>
+        <h1 className="text-2xl font-bold">{t("setup.done.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("setup.done.body")}</p>
         <Button asChild className="w-full">
-          <a href="/">Sign in</a>
+          <a href="/">{t("setup.done.signIn")}</a>
         </Button>
       </div>
     </div>
@@ -636,6 +667,11 @@ function TextField({
 }
 
 function FieldError({ message }: { message?: string }) {
+  const { t } = useAppTranslation();
   if (!message) return null;
-  return <p className="text-sm text-destructive">{message}</p>;
+  return (
+    <p className="text-sm text-destructive">
+      {translateSetupMessage(message, t)}
+    </p>
+  );
 }

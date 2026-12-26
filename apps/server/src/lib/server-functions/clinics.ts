@@ -12,6 +12,13 @@ import UserClinicPermissions from "@/models/user-clinic-permissions";
 import { Result } from "@/lib/result";
 import { Logger } from "@hikmahealth/js-utils";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import db from "@/db";
+import {
+  createOrReviveClinicDepartment,
+  DepartmentSetupError,
+  removeClinicDepartment,
+} from "@/lib/clinic-departments";
+import { seedPrasDepartments } from "@/lib/pras/seed";
 
 export const getAllClinics = createServerFn({ method: "GET" })
   .middleware([permissionsMiddleware])
@@ -20,12 +27,13 @@ export const getAllClinics = createServerFn({ method: "GET" })
     // loader, where a throw takes down every page rather than one widget.
     if (
       !context.userId ||
-      (context.role !== User.ROLES.ADMIN &&
+      (context.role !== User.ROLES.PROVIDER &&
+        context.role !== User.ROLES.ADMIN &&
         context.role !== User.ROLES.SUPER_ADMIN)
     ) {
       return Result.err({
         _tag: "Unauthorized" as const,
-        message: "Unauthorized: admin role required",
+        message: "Unauthorized: clinical role required",
       });
     }
     return Sentry.startSpan({ name: "Get all clinics" }, async () => {
@@ -84,33 +92,58 @@ export const createDepartment = createServerFn({ method: "POST" })
   )
   .middleware([superAdminMiddleware])
   .handler(async ({ data, context }) => {
-    const departmentId = await ClinicDepartment.API.upsert({
-      clinic_id: data.clinicId,
-      name: data.name,
-      code: data.code || null,
-      description: data.description || null,
-      status: ClinicDepartment.STATUS.ACTIVE,
-      can_dispense_medications: data.can_dispense_medications,
-      can_perform_labs: data.can_perform_labs,
-      can_perform_imaging: false,
-      additional_capabilities: [],
-      metadata: {},
-      is_deleted: false,
-    });
-
-    if (departmentId) {
-      await logAdminAudit(context.userId, {
-        actionType: "CREATE",
-        tableName: "clinic_departments",
-        rowId: departmentId,
-        changes: {
-          can_dispense_medications: data.can_dispense_medications,
-          can_perform_labs: data.can_perform_labs,
-        },
-        metadata: { clinic_id: data.clinicId },
+    let written: { departmentId: string; revived: boolean };
+    try {
+      written = await createOrReviveClinicDepartment(db, {
+        clinicId: data.clinicId,
+        name: data.name,
+        code: data.code || null,
+        description: data.description || null,
+        can_dispense_medications: data.can_dispense_medications,
+        can_perform_labs: data.can_perform_labs,
       });
+    } catch (error) {
+      if (error instanceof DepartmentSetupError) {
+        throw new Error(error.code);
+      }
+      throw error;
     }
-    return { success: true, departmentId };
+
+    await logAdminAudit(context.userId, {
+      actionType: written.revived ? "UPDATE" : "CREATE",
+      tableName: "clinic_departments",
+      rowId: written.departmentId,
+      changes: {
+        can_dispense_medications: data.can_dispense_medications,
+        can_perform_labs: data.can_perform_labs,
+        revived: written.revived,
+      },
+      metadata: { clinic_id: data.clinicId },
+    });
+    return {
+      success: true,
+      departmentId: written.departmentId,
+      revived: written.revived,
+    };
+  });
+
+export const seedPrasDepartmentsForClinic = createServerFn({ method: "POST" })
+  .validator((data: { clinicId: string }) => data)
+  .middleware([adminMiddleware])
+  .handler(async ({ data, context }) => {
+    const result = await seedPrasDepartments(db, data.clinicId);
+    await logAdminAudit(context.userId, {
+      actionType: result.created.length > 0 ? "CREATE" : "UPDATE",
+      tableName: "clinic_departments",
+      rowId: data.clinicId,
+      changes: {
+        created: result.created.map((row) => row.code),
+        updated: result.updated.map((row) => row.code),
+        revived: result.revived.map((row) => row.code),
+      },
+      metadata: { clinic_id: data.clinicId, source: "pras" },
+    });
+    return result;
   });
 
 export const toggleDepartmentCapability = createServerFn({ method: "POST" })
@@ -123,10 +156,14 @@ export const toggleDepartmentCapability = createServerFn({ method: "POST" })
   )
   .middleware([permissionsMiddleware])
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
+    if (
+      !context.userId ||
+      (context.role !== User.ROLES.ADMIN &&
+        context.role !== User.ROLES.SUPER_ADMIN)
+    ) {
       return Promise.reject({
-        message: "Unauthorized: Isufficient permissions",
-        source: "deleteDepartment",
+        message: "Unauthorized: admin role required",
+        source: "toggleDepartmentCapability",
       });
     }
 
@@ -148,27 +185,27 @@ export const toggleDepartmentCapability = createServerFn({ method: "POST" })
 
 export const deleteDepartment = createServerFn({ method: "POST" })
   .validator((data: { clinicId: string; departmentId: string }) => data)
-  .middleware([permissionsMiddleware])
+  .middleware([adminMiddleware])
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
-      return Promise.reject({
-        message: "Unauthorized: Isufficient permissions",
-        source: "deleteDepartment",
+    let removed: { departmentId: string; name: string };
+    try {
+      removed = await removeClinicDepartment(db, {
+        clinicId: data.clinicId,
+        departmentId: data.departmentId,
       });
+    } catch (error) {
+      if (error instanceof DepartmentSetupError) {
+        throw new Error(error.code);
+      }
+      throw error;
     }
 
-    await UserClinicPermissions.API.isAuthorizedWithClinic(
-      data.clinicId,
-      "is_clinic_admin",
-    );
-    const { departmentId } = data;
-
-    await ClinicDepartment.API.softDelete(departmentId);
     await logAdminAudit(context.userId, {
       actionType: "SOFT_DELETE",
       tableName: "clinic_departments",
-      rowId: departmentId,
-      changes: {},
-      metadata: { clinic_id: data.clinicId },
+      rowId: removed.departmentId,
+      changes: { is_deleted: { old: false, new: true } },
+      metadata: { clinic_id: data.clinicId, name: removed.name },
     });
+    return { success: true, departmentId: removed.departmentId };
   });

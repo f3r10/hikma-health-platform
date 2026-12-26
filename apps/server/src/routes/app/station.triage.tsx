@@ -1,0 +1,402 @@
+import { PatientSearchSelect } from "@/components/patient-search-select";
+import { BrigadeSelect } from "@/components/station/brigade-select";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { getCurrentUser } from "@/lib/server-functions/auth";
+import {
+  getStationTriageContext,
+  registerStationPatient,
+  saveStationVitals,
+  sendStationPatientToSpecialties,
+} from "@/lib/server-functions/station";
+import type { StationVitalsInput } from "@/lib/station-flow";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
+
+export const Route = createFileRoute("/app/station/triage")({
+  beforeLoad: requireClinicalRoute,
+  validateSearch: (search: Record<string, unknown>) => ({
+    clinicId:
+      typeof search.clinicId === "string" && search.clinicId.length > 0
+        ? search.clinicId
+        : undefined,
+    patientId:
+      typeof search.patientId === "string" && search.patientId.length > 0
+        ? search.patientId
+        : undefined,
+  }),
+  loaderDeps: ({ search: { clinicId, patientId } }) => ({ clinicId, patientId }),
+  loader: async ({ deps }) => {
+    const user = await getCurrentUser();
+    const userClinicId =
+      user && typeof user.clinic_id === "string" ? user.clinic_id : null;
+    return getStationTriageContext({
+      data: {
+        clinicId: deps.clinicId ?? null,
+        userClinicId,
+        patientId: deps.patientId ?? null,
+      },
+    });
+  },
+  component: StationTriagePage,
+});
+
+const emptyVitals: StationVitalsInput = {
+  systolic_bp: null,
+  diastolic_bp: null,
+  heart_rate: null,
+  temperature_celsius: null,
+  oxygen_saturation: null,
+  respiratory_rate: null,
+  weight_kg: null,
+  height_cm: null,
+  pain_level: null,
+};
+
+function numberOrNull(value: string): number | null {
+  if (!value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function StationTriagePage() {
+  const { t } = useAppTranslation();
+  const { clinics, clinicId, specialties, visitId, patient } =
+    Route.useLoaderData();
+  const navigate = Route.useNavigate();
+
+  const [givenName, setGivenName] = useState("");
+  const [surname, setSurname] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [sex, setSex] = useState("");
+  const [phone, setPhone] = useState("");
+  const [registering, setRegistering] = useState(false);
+  const [savingVitals, setSavingVitals] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
+  const [vitals, setVitals] = useState<StationVitalsInput>(emptyVitals);
+
+  const clinicSearch = clinicId ? { clinicId } : {};
+
+  const patientName = useMemo(() => {
+    if (!patient) return "";
+    return `${patient.given_name ?? ""} ${patient.surname ?? ""}`.trim();
+  }, [patient]);
+
+  const setVital = (key: keyof StationVitalsInput, value: string) => {
+    setVitals((current) => ({ ...current, [key]: numberOrNull(value) }));
+  };
+
+  const toggleSpecialty = (departmentId: string, checked: boolean) => {
+    setSelectedSpecialties((current) =>
+      checked
+        ? [...new Set([...current, departmentId])]
+        : current.filter((id) => id !== departmentId),
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-6 py-6">
+      <div className="flex flex-col gap-2">
+        <Link
+          to="/app/station"
+          search={clinicSearch}
+          className="text-sm text-muted-foreground underline"
+        >
+          {t("station.triage.backToHub")}
+        </Link>
+        <h1 className="text-2xl font-semibold">{t("station.triage.title")}</h1>
+        <p className="text-sm text-muted-foreground">
+          {t("station.triage.description")}
+        </p>
+      </div>
+
+      <BrigadeSelect
+        clinics={clinics}
+        clinicId={clinicId}
+        onChange={(nextClinicId) =>
+          navigate({ search: { clinicId: nextClinicId } })
+        }
+      />
+
+      {!patient ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("station.triage.searchTitle")}</CardTitle>
+              <CardDescription>
+                {t("station.triage.searchDescription")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <PatientSearchSelect
+                label={t("station.triage.searchLabel")}
+                onChange={(selected) => {
+                  if (!selected || !clinicId) return;
+                  navigate({
+                    search: { clinicId, patientId: selected.id },
+                  });
+                }}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("station.triage.registerTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <div className="grid gap-2">
+                <Label>{t("station.triage.givenName")}</Label>
+                <Input
+                  value={givenName}
+                  onChange={(event) => setGivenName(event.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label>{t("station.triage.surname")}</Label>
+                <Input
+                  value={surname}
+                  onChange={(event) => setSurname(event.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label>{t("station.triage.dateOfBirth")}</Label>
+                <Input
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(event) => setDateOfBirth(event.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label>{t("station.triage.sex")}</Label>
+                <Select value={sex} onValueChange={setSex}>
+                  <SelectTrigger>
+                    <SelectValue
+                      placeholder={t("station.triage.sexPlaceholder")}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="female">
+                      {t("station.triage.sexFemale")}
+                    </SelectItem>
+                    <SelectItem value="male">
+                      {t("station.triage.sexMale")}
+                    </SelectItem>
+                    <SelectItem value="other">
+                      {t("station.triage.sexOther")}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label>{t("station.triage.phone")}</Label>
+                <Input
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+              </div>
+              <Button
+                disabled={!clinicId || registering}
+                onClick={async () => {
+                  if (!clinicId) return;
+                  setRegistering(true);
+                  try {
+                    const result = await registerStationPatient({
+                      data: {
+                        clinicId,
+                        givenName,
+                        surname,
+                        dateOfBirth: dateOfBirth || null,
+                        sex: sex || null,
+                        phone: phone || null,
+                      },
+                    });
+                    toast.success(t("station.triage.registered"));
+                    navigate({
+                      search: { clinicId, patientId: result.patientId },
+                    });
+                  } catch {
+                    toast.error(t("station.triage.registerFailed"));
+                  } finally {
+                    setRegistering(false);
+                  }
+                }}
+              >
+                {registering
+                  ? t("station.triage.registering")
+                  : t("station.triage.register")}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>{t("station.triage.selectedPatient")}</CardTitle>
+                <CardDescription>{patientName}</CardDescription>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  navigate({
+                    search: { clinicId: clinicId ?? undefined },
+                  })
+                }
+              >
+                {t("station.triage.changePatient")}
+              </Button>
+            </CardHeader>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("station.triage.vitalsTitle")}</CardTitle>
+              <CardDescription>
+                {t("station.triage.vitalsDescription")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {(
+                [
+                  ["systolic_bp", "station.triage.systolic"],
+                  ["diastolic_bp", "station.triage.diastolic"],
+                  ["heart_rate", "station.triage.heartRate"],
+                  ["temperature_celsius", "station.triage.temperature"],
+                  ["oxygen_saturation", "station.triage.oxygen"],
+                  ["respiratory_rate", "station.triage.respiratoryRate"],
+                  ["weight_kg", "station.triage.weight"],
+                  ["height_cm", "station.triage.height"],
+                  ["pain_level", "station.triage.pain"],
+                ] as const
+              ).map(([key, labelKey]) => (
+                <div key={key} className="grid gap-2">
+                  <Label>{t(labelKey)}</Label>
+                  <Input
+                    type="number"
+                    onChange={(event) => setVital(key, event.target.value)}
+                  />
+                </div>
+              ))}
+              <div className="md:col-span-3">
+                <Button
+                  disabled={savingVitals || !clinicId}
+                  onClick={async () => {
+                    if (!clinicId) return;
+                    setSavingVitals(true);
+                    try {
+                      await saveStationVitals({
+                        data: {
+                          clinicId,
+                          patientId: patient.id,
+                          visitId,
+                          vitals,
+                        },
+                      });
+                      toast.success(t("station.triage.vitalsSaved"));
+                    } catch {
+                      toast.error(t("station.triage.vitalsFailed"));
+                    } finally {
+                      setSavingVitals(false);
+                    }
+                  }}
+                >
+                  {savingVitals
+                    ? t("station.triage.savingVitals")
+                    : t("station.triage.saveVitals")}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("station.triage.specialtiesTitle")}</CardTitle>
+              <CardDescription>
+                {t("station.triage.specialtiesDescription")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              {specialties.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("station.triage.noSpecialties")}
+                </p>
+              ) : (
+                specialties.map((department) => (
+                  <label
+                    key={department.id}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <Checkbox
+                      checked={selectedSpecialties.includes(department.id)}
+                      onCheckedChange={(checked) =>
+                        toggleSpecialty(department.id, checked === true)
+                      }
+                    />
+                    {department.name}
+                  </label>
+                ))
+              )}
+              <Button
+                disabled={sending || specialties.length === 0 || !clinicId}
+                onClick={async () => {
+                  if (!clinicId) {
+                    toast.error(t("station.triage.selectPatient"));
+                    return;
+                  }
+                  if (selectedSpecialties.length === 0) {
+                    toast.error(t("station.triage.selectSpecialty"));
+                    return;
+                  }
+                  setSending(true);
+                  try {
+                    await sendStationPatientToSpecialties({
+                      data: {
+                        clinicId,
+                        patientId: patient.id,
+                        departmentIds: selectedSpecialties,
+                        visitId,
+                      },
+                    });
+                    toast.success(t("station.triage.sent"));
+                    navigate({
+                      to: "/app/station",
+                      search: { clinicId },
+                    });
+                  } catch {
+                    toast.error(t("station.triage.sendFailed"));
+                  } finally {
+                    setSending(false);
+                  }
+                }}
+              >
+                {sending ? t("station.triage.sending") : t("station.triage.send")}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}

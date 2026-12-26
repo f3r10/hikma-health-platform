@@ -33,6 +33,8 @@ import {
   type PatientViewActionEntry,
 } from "@/lib/patient-view-actions";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const getPatientViewActions = createServerFn({ method: "GET" })
   .middleware([superAdminMiddleware])
@@ -82,11 +84,13 @@ const savePatientViewActions = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/settings/configurations/patient-view-actions")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => ({ entries: await getPatientViewActions() }),
 });
 
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const { entries: loaded } = Route.useLoaderData();
   const router = useRouter();
   const [entries, setEntries] = useState<PatientViewActionEntry[]>(loaded);
@@ -123,10 +127,10 @@ function RouteComponent() {
     setIsSaving(true);
     try {
       await savePatientViewActions({ data: { entries } });
-      toast.success("Patient view actions saved");
+      toast.success(t("settings.patientView.saved"));
       router.invalidate();
     } catch {
-      toast.error("Could not save patient view actions");
+      toast.error(t("settings.patientView.saveFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -135,9 +139,14 @@ function RouteComponent() {
   const resetToDefault = () => setEntries([...DEFAULT_PATIENT_VIEW_ACTIONS]);
 
   const labelOf = (id: string) =>
-    PATIENT_VIEW_ACTIONS.find((a) => a.id === id)?.label ?? id;
+    t(`settings.patientView.actions.${id}.label`, {
+      defaultValue: PATIENT_VIEW_ACTIONS.find((a) => a.id === id)?.label ?? id,
+    });
   const descriptionOf = (id: string) =>
-    PATIENT_VIEW_ACTIONS.find((a) => a.id === id)?.description ?? "";
+    t(`settings.patientView.actions.${id}.description`, {
+      defaultValue:
+        PATIENT_VIEW_ACTIONS.find((a) => a.id === id)?.description ?? "",
+    });
 
   return (
     <div className="p-4 max-w-2xl">
@@ -148,14 +157,12 @@ function RouteComponent() {
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4"
       >
         <ChevronLeft className="h-4 w-4" />
-        Configurations
+        {t("settings.patientView.back")}
       </Link>
 
-      <h1 className="text-xl font-semibold">Patient View Actions</h1>
+      <h1 className="text-xl font-semibold">{t("settings.patientView.title")}</h1>
       <p className="text-sm text-muted-foreground pt-1 pb-6">
-        Drag to reorder the action rows clinicians see on a patient&apos;s file
-        in the mobile app, and untick any you want hidden. Changes reach devices
-        on their next sync.
+        {t("settings.patientView.description")}
       </p>
 
       <DndContext
@@ -177,7 +184,9 @@ function RouteComponent() {
                   <Checkbox
                     checked={entry.visible}
                     onCheckedChange={() => toggleVisible(entry.id)}
-                    aria-label={`Show ${labelOf(entry.id)}`}
+                    aria-label={t("settings.patientView.show", {
+                      name: labelOf(entry.id),
+                    })}
                   />
                   <div>
                     <div className="font-medium">{labelOf(entry.id)}</div>
@@ -194,10 +203,10 @@ function RouteComponent() {
 
       <div className="flex gap-2 pt-6">
         <Button onClick={save} disabled={isSaving}>
-          {isSaving ? "Saving…" : "Save"}
+          {isSaving ? t("settings.patientView.saving") : t("common.buttons.save")}
         </Button>
         <Button variant="outline" onClick={resetToDefault} disabled={isSaving}>
-          Reset to default
+          {t("settings.patientView.reset")}
         </Button>
       </div>
     </div>

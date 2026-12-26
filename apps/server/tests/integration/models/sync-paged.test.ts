@@ -134,8 +134,9 @@ const makeMobileCaller = (userId: string, clinicId: string): RequestCaller =>
 // shared group is the interesting half; the spread half keeps the ordinary
 // path covered in the same run.
 //
-// Everything is seeded just after `sinceMark` and every pull below passes
-// `since: sinceMark`, so a run sees this fixture rather than the whole table.
+// Everything is seeded after `sinceMark` and already in the past, and every
+// pull below passes `since: sinceMark`, so a run sees this fixture rather
+// than the whole table.
 // The target database holds thousands of rows and is written to concurrently;
 // draining it wholesale at pageRows=3 is hundreds of round trips and makes the
 // assertions depend on data no test controls.
@@ -152,12 +153,17 @@ beforeAll(async () => {
   seededClinicId = clinicId;
   caller = makeMobileCaller(userId, clinicId);
 
-  sinceMark = Date.now();
-  sharedAt = new Date(sinceMark + 10).toISOString();
+  // The pull's snapshot is Date.now() when the test calls getDeltaPage, after
+  // this hook returns. Timestamps have to be in the past by then. Offsets of
+  // +10..+100ms from a sinceMark taken at the start of seeding land in the
+  // future when the inserts finish in under 100ms, and those rows never appear.
+  const start = Date.now();
+  sinceMark = start - 1_000;
+  sharedAt = new Date(start - 500).toISOString();
 
   for (let i = 0; i < 5; i++) seeded.push(await insertPatient(sharedAt));
   for (let i = 1; i <= 5; i++) {
-    seeded.push(await insertPatient(new Date(sinceMark + 20 * i).toISOString()));
+    seeded.push(await insertPatient(new Date(start - 500 + i).toISOString()));
   }
 
   seededPermissionId = await insertPermission(userId, clinicId, sharedAt);

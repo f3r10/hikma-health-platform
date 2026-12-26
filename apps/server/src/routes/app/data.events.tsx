@@ -30,11 +30,12 @@ import Event from "@/models/event";
 import { getEventsByFormId } from "@/lib/server-functions/events";
 import { Option } from "effect";
 import EventForm from "@/models/event-form";
-import { format } from "date-fns";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import { createServerFn } from "@tanstack/react-start";
 import User from "@/models/user";
 import { getCurrentUser } from "@/lib/server-functions/auth";
 import { Logger } from "@hikmahealth/js-utils";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 // Function endpoint to get all the event data for exports (no pagination)
 // const getEventDataForExport = createServerFn({ method: "GET" }).handler(
@@ -58,6 +59,7 @@ import { Logger } from "@hikmahealth/js-utils";
 // );
 
 export const Route = createFileRoute("/app/data/events")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async () => {
     return {
@@ -67,6 +69,7 @@ export const Route = createFileRoute("/app/data/events")({
 });
 
 function RouteComponent() {
+  const { t, formatDate } = useAppTranslation();
   const { forms } = Route.useLoaderData();
 
   const [eventsList, setEventsList] = useState<Event.EncodedT[]>([]);
@@ -165,19 +168,19 @@ function RouteComponent() {
   return (
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Events Explorer</h1>
+        <h1 className="text-2xl font-bold">{t("data.events.title")}</h1>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         <div>
           <SelectInput
-            label="Select an event form"
+            label={t("data.events.selectForm")}
             className="w-full"
             defaultValue={selectedForm}
             onChange={(value) => setSelectedForm(value)}
             labelClassName="text-[14px] font-semibold nth-2:mt-8"
             data={[
               {
-                label: "Active Forms",
+                label: t("data.events.activeForms"),
                 options: forms
                   .filter((form) => !form.is_deleted)
                   .map((form) => ({
@@ -186,7 +189,7 @@ function RouteComponent() {
                   })),
               },
               {
-                label: "Deleted Forms",
+                label: t("data.events.deletedForms"),
                 options: forms
                   .filter((form) => form.is_deleted)
                   .map((form) => ({
@@ -202,10 +205,10 @@ function RouteComponent() {
       <div className="rounded-md border overflow-hidden">
         <div className="overflow-x-auto">
           <Table>
-            <TableCaption>Event Forms</TableCaption>
+            <TableCaption>{t("data.events.caption")}</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead>Date</TableHead>
+                <TableHead>{t("data.events.date")}</TableHead>
                 {tableColumns?.map((column) => (
                   <TableHead key={column.id}>{column.name}</TableHead>
                 ))}
@@ -215,7 +218,7 @@ function RouteComponent() {
               {eventsList.map((event) => (
                 <TableRow key={event.id}>
                   <TableCell>
-                    {format(event.created_at, "yyyy-MM-dd HH:mm:ss")}
+                    {formatDate(event.created_at, "yyyy-MM-dd HH:mm:ss")}
                   </TableCell>
                   {tableColumns?.map((column) => {
                     const field = event.form_data.find(
@@ -341,6 +344,7 @@ function AttachmentCellList({
   eventId: string;
   attachments: Attachment[];
 }) {
+  const { t } = useAppTranslation();
   const shown = attachments.slice(0, ATTACHMENT_CELL_RENDER_MAX);
   const hidden = attachments.length - shown.length;
 
@@ -357,7 +361,7 @@ function AttachmentCellList({
       ))}
       {hidden > 0 ? (
         <span className="text-muted-foreground text-xs">
-          +{hidden} more not shown
+          {t("data.events.moreHidden", { count: hidden })}
         </span>
       ) : null}
     </div>
@@ -375,12 +379,13 @@ function AttachmentCell({
   fileName: string | null;
   mimetype: string | null;
 }) {
+  const { t } = useAppTranslation();
   const [imageError, setImageError] = useState(false);
 
   if (!resourceId) return null;
 
   const url = `/api/events/${eventId}/attachments/${resourceId}`;
-  const label = fileName ?? "Attachment";
+  const label = fileName ?? t("data.events.attachment");
 
   if (attachmentKind(mimetype) === "image" && !imageError) {
     return (
@@ -444,6 +449,7 @@ function RenderMedicineField({
     }>;
   };
 }) {
+  const { t } = useAppTranslation();
   Logger.log(field?.value?.map((medicine) => medicine?.name)?.join(", "));
   Logger.log(field?.value);
   return (
@@ -457,7 +463,9 @@ function RenderMedicineField({
             <p className="medicine-details">
               {medicine?.form} - {medicine?.route}
             </p>
-            <p className="medicine-schedule">Frequency {medicine?.frequency}</p>
+            <p className="medicine-schedule">
+              {t("data.events.frequency", { frequency: medicine?.frequency })}
+            </p>
           </div>
         </>
       ))}

@@ -31,6 +31,8 @@ import {
   unregisterFromReportingService,
 } from "@/action/register.reporter";
 import { logAdminAudit } from "@/lib/server-functions/audit";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { requireAdminRoute } from "@/lib/auth/web-route-guards";
 
 const saveConfiguration = createServerFn({ method: "POST" })
   .validator(
@@ -160,6 +162,7 @@ const upsertServerVariable = createServerFn({ method: "POST" })
   });
 
 export const Route = createFileRoute("/app/settings/configurations/")({
+  beforeLoad: requireAdminRoute,
   component: RouteComponent,
   loader: async ({ params }) => {
     const [
@@ -226,10 +229,8 @@ export const Route = createFileRoute("/app/settings/configurations/")({
   },
 });
 
-const overrideMobilePermissionsConfirmation =
-  "I am sure I want to disable permissions on mobile devices";
-
 function RouteComponent() {
+  const { t } = useAppTranslation();
   const {
     config,
     anthropicKeyIsSet,
@@ -360,14 +361,16 @@ function RouteComponent() {
 
     Promise.all(promises)
       .then(() => {
-        toast.success("AI settings saved successfully");
+        toast.success(t("settings.configurations.aiSaved"));
         setAnthropicApiKey("");
         setOpenaiApiKey("");
         setGeminiApiKey("");
         setAiProxyApiKey("");
       })
       .catch((error) => {
-        toast.error(`Failed to save AI settings: ${error.message}`);
+        toast.error(
+          t("settings.configurations.aiSaveFailed", { message: error.message }),
+        );
       })
       .finally(() => {
         router.invalidate({ sync: true });
@@ -388,10 +391,14 @@ function RouteComponent() {
       },
     })
       .then(() => {
-        toast.success("Operation mode updated successfully");
+        toast.success(t("settings.configurations.operationModeUpdated"));
       })
       .catch((error) => {
-        toast.error(`Failed to update operation mode: ${error.message}`);
+        toast.error(
+          t("settings.configurations.operationModeFailed", {
+            message: error.message,
+          }),
+        );
       })
       .finally(() => {
         router.invalidate({ sync: true });
@@ -414,13 +421,15 @@ function RouteComponent() {
       .then(() => {
         toast.success(
           checked
-            ? "Screenshots and screen recording allowed on mobile"
-            : "Screenshots and screen recording blocked on mobile",
+            ? t("settings.configurations.screenCaptureAllowed")
+            : t("settings.configurations.screenCaptureBlocked"),
         );
       })
       .catch((error) => {
         toast.error(
-          `Failed to update screen capture setting: ${error.message}`,
+          t("settings.configurations.screenCaptureFailed", {
+            message: error.message,
+          }),
         );
       })
       .finally(() => {
@@ -443,10 +452,14 @@ function RouteComponent() {
       },
     })
       .then(() => {
-        toast.success("Organization name saved successfully");
+        toast.success(t("settings.configurations.organizationSaved"));
       })
       .catch((error) => {
-        toast.error(`Failed to save organization name: ${error.message}`);
+        toast.error(
+          t("settings.configurations.organizationSaveFailed", {
+            message: error.message,
+          }),
+        );
       })
       .finally(() => {
         router.invalidate({ sync: true });
@@ -468,11 +481,13 @@ function RouteComponent() {
         },
       })
         .then(() => {
-          toast.success("Override mobile permissions disabled successfully");
+          toast.success(t("settings.configurations.overrideDisabled"));
         })
         .catch((error) => {
           toast.error(
-            `Failed to disable override mobile permissions: ${error.message}`,
+            t("settings.configurations.overrideDisableFailed", {
+              message: error.message,
+            }),
           );
         })
         .finally(() => {
@@ -481,16 +496,17 @@ function RouteComponent() {
     }
 
     // Confirm before toggling, ask user if they are sure and ask them to type "confirm"
+    const confirmation = t("settings.configurations.overrideConfirmation");
     setOpenDialog({
-      title: "Toggle Override Mobile Permissions",
+      title: t("settings.configurations.overrideTitle"),
       description: `
-      Are you sure you want to toggle override mobile permissions?
+      ${t("settings.configurations.overrideQuestion")}
 
-      Type "${overrideMobilePermissionsConfirmation}" to confirm`,
-      confirmationText: overrideMobilePermissionsConfirmation,
+      ${t("settings.configurations.overrideType", { phrase: confirmation })}`,
+      confirmationText: confirmation,
       userInputText: "",
       onConfirm: (userInputText: string) => {
-        if (userInputText === overrideMobilePermissionsConfirmation) {
+        if (userInputText === confirmation) {
           saveConfiguration({
             data: {
               namespace: AppConfig.Namespaces.AUTH,
@@ -502,19 +518,23 @@ function RouteComponent() {
             },
           })
             .then(() => {
-              toast.success("Override mobile permissions toggled successfully");
+              toast.success(t("settings.configurations.overrideToggled"));
               setOpenDialog(null);
             })
             .catch((error) => {
               toast.error(
-                `Failed to toggle override mobile permissions: ${error.message}`,
+                t("settings.configurations.overrideToggleFailed", {
+                  message: error.message,
+                }),
               );
             })
             .finally(() => {
               router.invalidate({ sync: true });
             });
         } else {
-          toast.error("Invalid confirmation text", { richColors: true });
+          toast.error(t("settings.configurations.invalidConfirmation"), {
+            richColors: true,
+          });
         }
       },
     });
@@ -527,14 +547,20 @@ function RouteComponent() {
         data: { organization_name: organizationName },
       });
       if (result.detailsSubmitted) {
-        toast.success("Connected; waiting for Hikma Health to verify");
+        toast.success(t("settings.configurations.connectedPending"));
       } else {
-        toast.error(`Connected, but sending the report URL failed: ${result.detailsError}`);
+        toast.error(
+          t("settings.configurations.connectedDetailsFailed", {
+            message: result.detailsError,
+          }),
+        );
       }
       await router.invalidate({ sync: true });
     } catch (e) {
       toast.error(
-        e instanceof Error ? e.message : "Failed to enable analytics reporting",
+        e instanceof Error
+          ? e.message
+          : t("settings.configurations.enableFailed"),
       );
     } finally {
       setIsUpdatingReporting(false);
@@ -545,13 +571,13 @@ function RouteComponent() {
     setIsUpdatingReporting(true);
     try {
       await unsubscribeFromReporting();
-      toast.success("Analytics reporting disabled");
+      toast.success(t("settings.configurations.reportingDisabled"));
       await router.invalidate({ sync: true });
     } catch (e) {
       toast.error(
         e instanceof Error
           ? e.message
-          : "Failed to disable analytics reporting",
+          : t("settings.configurations.disableFailed"),
       );
     } finally {
       setIsUpdatingReporting(false);
@@ -562,11 +588,13 @@ function RouteComponent() {
     setIsUpdatingReporting(true);
     try {
       await retryReportDetails();
-      toast.success("Report URL sent");
+      toast.success(t("settings.configurations.reportUrlSent"));
       await router.invalidate({ sync: true });
     } catch (e) {
       toast.error(
-        e instanceof Error ? e.message : "Failed to send the report URL",
+        e instanceof Error
+          ? e.message
+          : t("settings.configurations.reportUrlFailed"),
       );
     } finally {
       setIsUpdatingReporting(false);
@@ -577,10 +605,11 @@ function RouteComponent() {
     <div className="container py-6">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-2xl font-bold">Configurations</h1>
+          <h1 className="text-2xl font-bold">
+            {t("settings.configurations.title")}
+          </h1>
           <div className="text-sm text-muted-foreground">
-            Settings and configuration flags that can be set for the entire
-            Hikma Health Application.
+            {t("settings.configurations.subtitle")}
           </div>
         </div>
       </div>
@@ -588,19 +617,21 @@ function RouteComponent() {
       <div className="flex flex-col gap-10">
         <div className="flex flex-row gap-4 items-end">
           <Input
-            label="Organization Name"
-            description="The name of your organization"
+            label={t("settings.configurations.organizationName")}
+            description={t("settings.configurations.organizationDescription")}
             defaultValue={organizationName}
             onChange={(e) => setOrganizationName(e.target.value)}
             className="lg:w-md"
           />
-          <Button onClick={handleSaveOrganizationName}>Save</Button>
+          <Button onClick={handleSaveOrganizationName}>
+            {t("common.buttons.save")}
+          </Button>
         </div>
 
         <div className="flex flex-row gap-14 items-end">
           <Checkbox
-            label="Override Mobile Permissions"
-            description="Override the mobile permissions for all users"
+            label={t("settings.configurations.overrideLabel")}
+            description={t("settings.configurations.overrideDescription")}
             color="destructive"
             checked={isMobilePermissionsOverridden}
             onCheckedChange={handleToggleOverrideMobilePermissions}
@@ -608,25 +639,30 @@ function RouteComponent() {
         </div>
 
         <div className="flex flex-col gap-4 pt-4 border-t">
-          <h2 className="text-lg font-semibold">Mobile Configurations</h2>
+          <h2 className="text-lg font-semibold">
+            {t("settings.configurations.mobileTitle")}
+          </h2>
 
           <SelectInput
-            label="Operation Mode"
-            description="Controls whether the mobile app operates in online, offline, or lets the user choose"
+            label={t("settings.configurations.operationMode")}
+            description={t("settings.configurations.operationModeDescription")}
             value={operationMode}
             onChange={handleOperationModeChange}
             allowDeselect={false}
             className="lg:w-md"
             data={[
-              { value: "online", label: "Online" },
-              { value: "offline", label: "Offline" },
-              { value: "user_choice", label: "User Choice" },
+              { value: "online", label: t("settings.configurations.online") },
+              { value: "offline", label: t("settings.configurations.offline") },
+              {
+                value: "user_choice",
+                label: t("settings.configurations.userChoice"),
+              },
             ]}
           />
 
           <Checkbox
-            label="Allow Screenshots & Screen Recording"
-            description="Off by default. When on, clinicians can screenshot, record, and cast patient records from the mobile app. Devices apply the change on their next sync."
+            label={t("settings.configurations.screenCapture")}
+            description={t("settings.configurations.screenCaptureDescription")}
             color="destructive"
             checked={isScreenCaptureAllowed}
             onCheckedChange={handleToggleScreenCapture}
@@ -634,16 +670,17 @@ function RouteComponent() {
         </div>
 
         <div className="flex flex-col gap-4 pt-4 border-t">
-          <h2 className="text-lg font-semibold">Client App Layout</h2>
+          <h2 className="text-lg font-semibold">
+            {t("settings.configurations.layoutTitle")}
+          </h2>
           <div className="text-sm text-muted-foreground">
-            Control what clinicians see, and in what order, inside the mobile
-            app. Changes reach devices on their next sync.
+            {t("settings.configurations.layoutDescription")}
           </div>
 
           <div>
             <Button asChild variant="outline">
               <Link to="/app/settings/configurations/patient-view-actions">
-                Patient view actions
+                {t("settings.configurations.patientViewActions")}
                 <ChevronRight className="h-4 w-4" />
               </Link>
             </Button>
@@ -656,23 +693,26 @@ function RouteComponent() {
         />
 
         <div className="flex flex-col gap-4 pt-4 border-t">
-          <h2 className="text-lg font-semibold">Analytics reporting</h2>
+          <h2 className="text-lg font-semibold">
+            {t("settings.configurations.analyticsTitle")}
+          </h2>
           <div className="text-sm text-muted-foreground">
-            Allow this instance to share aggregated analytics data (e.g. patient
-            counts) when requested by the Hikma Health reporting service.
+            {t("settings.configurations.analyticsDescription")}
           </div>
 
           <div className="text-sm">
-            Status:{" "}
+            {t("settings.configurations.statusLabel")}{" "}
             <span className="font-medium">
-              {reportingStatus.state === "registered" && "Opted in"}
+              {reportingStatus.state === "registered" &&
+                t("settings.configurations.status.registered")}
               {reportingStatus.state === "pending_verification" &&
-                "Pending verification by Hikma Health"}
-              {reportingStatus.state === "unregistered" && "Opted out"}
+                t("settings.configurations.status.pending_verification")}
+              {reportingStatus.state === "unregistered" &&
+                t("settings.configurations.status.unregistered")}
               {reportingStatus.state === "forbidden" &&
-                "Registered, but access was denied by the reporting service"}
+                t("settings.configurations.status.forbidden")}
               {reportingStatus.state === "unreachable" &&
-                "Unable to reach the reporting service"}
+                t("settings.configurations.status.unreachable")}
             </span>
           </div>
 
@@ -682,7 +722,7 @@ function RouteComponent() {
                 onClick={handleSubscribeReporting}
                 disabled={isUpdatingReporting}
               >
-                Opt in to analytics reporting
+                {t("settings.configurations.optIn")}
               </Button>
             ) : (
               <>
@@ -692,7 +732,7 @@ function RouteComponent() {
                       onClick={handleRetryReportDetails}
                       disabled={isUpdatingReporting}
                     >
-                      Send report URL
+                      {t("settings.configurations.sendReportUrl")}
                     </Button>
                   )}
                 <Button
@@ -700,7 +740,7 @@ function RouteComponent() {
                   onClick={handleUnsubscribeReporting}
                   disabled={isUpdatingReporting}
                 >
-                  Unsubscribe from analytics reporting
+                  {t("settings.configurations.unsubscribe")}
                 </Button>
               </>
             )}
@@ -708,27 +748,33 @@ function RouteComponent() {
         </div>
 
         <div className="flex flex-col gap-4 pt-4 border-t">
-          <h2 className="text-lg font-semibold">AI</h2>
+          <h2 className="text-lg font-semibold">
+            {t("settings.configurations.aiTitle")}
+          </h2>
 
           <div className="flex flex-row gap-4 items-end">
             <Input
-              label="Service URL"
-              description="The URL or IP address of the AI data analysis service"
-              placeholder="https://ai-service.example.com"
+              label={t("settings.configurations.serviceUrl")}
+              description={t("settings.configurations.serviceUrlDescription")}
+              placeholder={t("settings.configurations.serviceUrlPlaceholder")}
               value={aiUrl}
               onChange={(e) => setAiUrl(e.target.value)}
               autoComplete="one-time-code"
               className="lg:w-md"
             />
             <Input
-              label="AI Proxy Service API Key"
+              label={t("settings.configurations.proxyKey")}
               description={
                 aiProxyKeyIsSet
-                  ? "A key is currently set. Enter a new value to replace it."
-                  : "Enter the API key for the AI proxy service."
+                  ? t("settings.configurations.keyReplace")
+                  : t("settings.configurations.proxyKeyEmpty")
               }
               type="password"
-              placeholder={aiProxyKeyIsSet ? "••••••••" : "Enter API key"}
+              placeholder={
+                aiProxyKeyIsSet
+                  ? t("settings.configurations.keyPlaceholderSet")
+                  : t("settings.configurations.keyPlaceholder")
+              }
               value={aiProxyApiKey}
               onChange={(e) => setAiProxyApiKey(e.target.value)}
               autoComplete="new-password"
@@ -738,14 +784,18 @@ function RouteComponent() {
 
           <div className="flex flex-row gap-4 items-end">
             <Input
-              label="Anthropic API Key"
+              label={t("settings.configurations.anthropicKey")}
               description={
                 anthropicKeyIsSet
-                  ? "A key is currently set. Enter a new value to replace it."
-                  : "Enter your Anthropic API key."
+                  ? t("settings.configurations.keyReplace")
+                  : t("settings.configurations.anthropicKeyEmpty")
               }
               type="password"
-              placeholder={anthropicKeyIsSet ? "••••••••" : "Enter API key"}
+              placeholder={
+                anthropicKeyIsSet
+                  ? t("settings.configurations.keyPlaceholderSet")
+                  : t("settings.configurations.keyPlaceholder")
+              }
               value={anthropicApiKey}
               onChange={(e) => setAnthropicApiKey(e.target.value)}
               autoComplete="new-password"
@@ -755,14 +805,18 @@ function RouteComponent() {
 
           <div className="flex flex-row gap-4 items-end">
             <Input
-              label="OpenAI API Key"
+              label={t("settings.configurations.openaiKey")}
               description={
                 openaiKeyIsSet
-                  ? "A key is currently set. Enter a new value to replace it."
-                  : "Enter your OpenAI API key."
+                  ? t("settings.configurations.keyReplace")
+                  : t("settings.configurations.openaiKeyEmpty")
               }
               type="password"
-              placeholder={openaiKeyIsSet ? "••••••••" : "Enter API key"}
+              placeholder={
+                openaiKeyIsSet
+                  ? t("settings.configurations.keyPlaceholderSet")
+                  : t("settings.configurations.keyPlaceholder")
+              }
               value={openaiApiKey}
               onChange={(e) => setOpenaiApiKey(e.target.value)}
               autoComplete="new-password"
@@ -772,14 +826,18 @@ function RouteComponent() {
 
           <div className="flex flex-row gap-4 items-end">
             <Input
-              label="Gemini API Key"
+              label={t("settings.configurations.geminiKey")}
               description={
                 geminiKeyIsSet
-                  ? "A key is currently set. Enter a new value to replace it."
-                  : "Enter your Google Gemini API key."
+                  ? t("settings.configurations.keyReplace")
+                  : t("settings.configurations.geminiKeyEmpty")
               }
               type="password"
-              placeholder={geminiKeyIsSet ? "••••••••" : "Enter API key"}
+              placeholder={
+                geminiKeyIsSet
+                  ? t("settings.configurations.keyPlaceholderSet")
+                  : t("settings.configurations.keyPlaceholder")
+              }
               value={geminiApiKey}
               onChange={(e) => setGeminiApiKey(e.target.value)}
               autoComplete="new-password"
@@ -798,7 +856,7 @@ function RouteComponent() {
                 aiUrl === aiServiceUrl
               }
             >
-              Save
+              {t("common.buttons.save")}
             </Button>
           </div>
         </div>
@@ -826,13 +884,15 @@ function RouteComponent() {
             </DialogDescription>
 
             <DialogFooter>
-              <Button onClick={() => setOpenDialog(null)}>Cancel</Button>
+              <Button onClick={() => setOpenDialog(null)}>
+                {t("common.buttons.cancel")}
+              </Button>
               <Button
                 onClick={() =>
                   openDialog.onConfirm(openDialog.userInputText || "")
                 }
               >
-                Save
+                {t("common.buttons.save")}
               </Button>
             </DialogFooter>
           </DialogContent>

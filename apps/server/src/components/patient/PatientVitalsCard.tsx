@@ -14,7 +14,7 @@ import {
   Ruler,
   Weight,
 } from "lucide-react";
-import { format } from "date-fns";
+import { useAppTranslation } from "@/i18n/use-app-translation";
 import type PatientVital from "@/models/patient-vital";
 import { classifyAdultBmi } from "@hikmahealth/common";
 
@@ -38,7 +38,7 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/** Spanish WHO label. Nothing for a child, an unknown age, or a missing measurement. */
+/** WHO category label. Nothing for a child, an unknown age, or a missing measurement. */
 export function AdultBmiBadge({
   bmi,
   heightCm,
@@ -54,6 +54,7 @@ export function AdultBmiBadge({
   asOf?: Date | string | null;
   className?: string;
 }) {
+  const { t } = useAppTranslation();
   const classification = classifyAdultBmi({
     bmi: finiteNumber(bmi),
     heightCm: finiteNumber(heightCm),
@@ -78,7 +79,7 @@ export function AdultBmiBadge({
         borderColor: classification.color,
       }}
     >
-      {classification.label}
+      {t(`patientsUi.bmiCategory.${classification.category}`)}
     </span>
   );
 }
@@ -89,8 +90,9 @@ export const formatVital = (value: unknown): string =>
 
 type VitalDef = {
   key: string;
-  label: string;
-  unit: string;
+  labelKey: string;
+  unitKey?: string;
+  unit?: string;
   icon: React.ElementType;
   iconColor: string;
   getValue: (v: VitalEncoded) => string;
@@ -99,7 +101,7 @@ type VitalDef = {
 const vitalDefs: VitalDef[] = [
   {
     key: "bp",
-    label: "Blood Pressure",
+    labelKey: "patientsUi.vitals.bloodPressure",
     unit: "mmHg",
     icon: Heart,
     iconColor: "text-red-500",
@@ -110,15 +112,15 @@ const vitalDefs: VitalDef[] = [
   },
   {
     key: "hr",
-    label: "Heart Rate",
-    unit: "bpm",
+    labelKey: "patientsUi.vitals.heartRate",
+    unitKey: "patientsUi.vitals.beatsPerMin",
     icon: Activity,
     iconColor: "text-pink-500",
     getValue: (v) => formatVital(v.heart_rate),
   },
   {
     key: "temp",
-    label: "Temperature",
+    labelKey: "patientsUi.vitals.temperature",
     unit: "\u00B0C",
     icon: Thermometer,
     iconColor: "text-orange-500",
@@ -126,7 +128,7 @@ const vitalDefs: VitalDef[] = [
   },
   {
     key: "o2",
-    label: "O\u2082 Saturation",
+    labelKey: "patientsUi.vitals.oxygen",
     unit: "%",
     icon: Droplets,
     iconColor: "text-blue-500",
@@ -134,15 +136,15 @@ const vitalDefs: VitalDef[] = [
   },
   {
     key: "rr",
-    label: "Respiratory Rate",
-    unit: "breaths/min",
+    labelKey: "patientsUi.vitals.respiratoryRate",
+    unitKey: "patientsUi.vitals.breathsPerMin",
     icon: Wind,
     iconColor: "text-teal-500",
     getValue: (v) => formatVital(v.respiratory_rate),
   },
   {
     key: "weight",
-    label: "Weight",
+    labelKey: "patientsUi.vitals.weight",
     unit: "kg",
     icon: Weight,
     iconColor: "text-purple-500",
@@ -150,7 +152,7 @@ const vitalDefs: VitalDef[] = [
   },
   {
     key: "height",
-    label: "Height",
+    labelKey: "patientsUi.vitals.height",
     unit: "cm",
     icon: Ruler,
     iconColor: "text-green-500",
@@ -158,7 +160,7 @@ const vitalDefs: VitalDef[] = [
   },
   {
     key: "bmi",
-    label: "BMI",
+    labelKey: "patientsUi.vitals.bmi",
     unit: "kg/m\u00B2",
     icon: Brain,
     iconColor: "text-indigo-500",
@@ -176,12 +178,13 @@ function VitalTile({
   vital: VitalEncoded;
   dateOfBirth?: Date | string | null;
 }) {
+  const { t } = useAppTranslation();
   const Icon = def.icon;
   return (
     <div className="p-4 border rounded-lg">
       <div className="flex items-center mb-2">
         <Icon className={`h-4 w-4 ${def.iconColor} mr-2`} />
-        <span className="text-sm font-medium">{def.label}</span>
+        <span className="text-sm font-medium">{t(def.labelKey)}</span>
       </div>
       <p className="text-2xl font-bold">{def.getValue(vital)}</p>
       {def.key === "bmi" && (
@@ -194,21 +197,28 @@ function VitalTile({
           asOf={vital.timestamp}
         />
       )}
-      <p className="text-xs text-muted-foreground">{def.unit}</p>
+      <p className="text-xs text-muted-foreground">
+        {def.unitKey ? t(def.unitKey) : def.unit}
+      </p>
     </div>
   );
 }
 
 export function PatientVitalsCard({ vital, dateOfBirth }: Props) {
+  const { t, formatDate } = useAppTranslation();
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg">Current Vitals</CardTitle>
+          <CardTitle className="text-lg">{t("patientsUi.vitals.title")}</CardTitle>
           {vital && (
             <span className="text-sm text-muted-foreground">
-              Last recorded:{" "}
-              {format(new Date(vital.timestamp), "MMM dd, yyyy HH:mm")}
+              {t("patientsUi.vitals.lastRecorded", {
+                date: formatDate(
+                  new Date(vital.timestamp),
+                  "MMM dd, yyyy HH:mm",
+                ),
+              })}
             </span>
           )}
         </div>
@@ -227,7 +237,7 @@ export function PatientVitalsCard({ vital, dateOfBirth }: Props) {
           </div>
         ) : (
           <div className="text-center py-8 text-muted-foreground">
-            No vitals recorded yet
+            {t("patientsUi.vitals.empty")}
           </div>
         )}
       </CardContent>
