@@ -2,9 +2,11 @@ import { FC, useCallback } from "react"
 import { Pressable, ViewStyle, TextStyle } from "react-native"
 import { PencilIcon, PlusIcon } from "lucide-react-native"
 
+import { AdultBmiBadge } from "@/components/AdultBmiBadge"
 import { Screen } from "@/components/Screen"
 import { Text } from "@/components/Text"
 import { View } from "@/components/View"
+import { usePatientRecord } from "@/hooks/usePatientRecord"
 import { usePatientVitals } from "@/hooks/usePatientVitals"
 import { usePermissionGuard } from "@/hooks/usePermissionGuard"
 import { translate } from "@/i18n/translate"
@@ -17,6 +19,7 @@ interface VitalHistoryScreenProps extends PatientStackScreenProps<"VitalHistory"
 export const VitalHistoryScreen: FC<VitalHistoryScreenProps> = ({ navigation, route }) => {
   const { patientId } = route.params
   const patientVitals = usePatientVitals(patientId)
+  const { patient } = usePatientRecord(patientId)
   const { can } = usePermissionGuard()
   const canEdit = can("vitals:edit")
 
@@ -48,6 +51,7 @@ export const VitalHistoryScreen: FC<VitalHistoryScreenProps> = ({ navigation, ro
               <VitalEntry
                 key={vital.id}
                 vital={vital}
+                dateOfBirth={patient?.dateOfBirth || null}
                 onEdit={canEdit ? () => editVital(vital.id) : undefined}
               />
             ))
@@ -63,7 +67,15 @@ export const VitalHistoryScreen: FC<VitalHistoryScreenProps> = ({ navigation, ro
 }
 
 /** One recorded entry. `onEdit` is absent when the provider cannot edit vitals. */
-function VitalEntry({ vital, onEdit }: { vital: PatientVitals.T; onEdit?: () => void }) {
+function VitalEntry({
+  vital,
+  dateOfBirth,
+  onEdit,
+}: {
+  vital: PatientVitals.T
+  dateOfBirth: string | null
+  onEdit?: () => void
+}) {
   const formattedDate = new Date(vital.timestamp).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -96,13 +108,6 @@ function VitalEntry({ vital, onEdit }: { vital: PatientVitals.T; onEdit?: () => 
   // Determine color styles based on values
   const oxygenSatColor = oxygenSat && oxygenSat < 95 ? $alertText : $valueText
   const painLevelColor = painLevel && painLevel > 7 ? $alertText : $valueText
-  const bmiColor = bmi
-    ? bmi < 18.5 || bmi > 30
-      ? $alertText
-      : bmi > 25
-        ? $warningText
-        : $valueText
-    : $valueText
 
   return (
     <View p={12} mb={12} style={$vitalEntryCard}>
@@ -211,7 +216,22 @@ function VitalEntry({ vital, onEdit }: { vital: PatientVitals.T; onEdit?: () => 
             {bmi && (
               <View direction="row" justifyContent="space-between" alignItems="center">
                 <Text text={translate("common:bmi")} size="sm" style={$labelText} />
-                <Text text={`${bmi.toFixed(1)} kg/m²`} size="sm" preset="bold" style={bmiColor} />
+                <View alignItems="flex-end">
+                  <Text
+                    text={`${bmi.toFixed(1)} kg/m²`}
+                    size="sm"
+                    preset="bold"
+                    style={$valueText}
+                  />
+                  <AdultBmiBadge
+                    bmi={bmi}
+                    heightCm={height}
+                    weightKg={weight}
+                    dateOfBirth={dateOfBirth}
+                    asOf={new Date(vital.timestamp)}
+                    style={$bmiBadge}
+                  />
+                </View>
               </View>
             )}
 
@@ -305,8 +325,8 @@ const $alertText: TextStyle = {
   color: colors.error,
 }
 
-const $warningText: TextStyle = {
-  color: colors.palette.accent500,
+const $bmiBadge: ViewStyle = {
+  marginTop: 4,
 }
 
 const $divider: ViewStyle = {

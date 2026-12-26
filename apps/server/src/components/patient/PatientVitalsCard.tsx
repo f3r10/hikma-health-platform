@@ -16,12 +16,73 @@ import {
 } from "lucide-react";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import type PatientVital from "@/models/patient-vital";
+import { classifyAdultBmi } from "@hikmahealth/common";
 
 type VitalEncoded = typeof PatientVital.PatientVitalSchema.Encoded;
 
 type Props = {
   vital: VitalEncoded | null;
+  /**
+   * Civil date of birth. Adult categories are omitted when this is missing,
+   * or when the patient was under 18 on the day the vital was recorded.
+   */
+  dateOfBirth?: Date | string | null;
 };
+
+function finiteNumber(value: unknown): number | null {
+  if (typeof value === "string") {
+    if (value.trim() === "") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** WHO category label. Nothing for a child, an unknown age, or a missing measurement. */
+export function AdultBmiBadge({
+  bmi,
+  heightCm,
+  weightKg,
+  dateOfBirth,
+  asOf,
+  className,
+}: {
+  bmi: unknown;
+  heightCm: unknown;
+  weightKg: unknown;
+  dateOfBirth?: Date | string | null;
+  asOf?: Date | string | null;
+  className?: string;
+}) {
+  const { t } = useAppTranslation();
+  const classification = classifyAdultBmi({
+    bmi: finiteNumber(bmi),
+    heightCm: finiteNumber(heightCm),
+    weightKg: finiteNumber(weightKg),
+    dateOfBirth: dateOfBirth ?? null,
+    asOf:
+      asOf == null
+        ? null
+        : asOf instanceof Date
+          ? asOf
+          : new Date(asOf),
+  });
+  if (!classification) return null;
+
+  return (
+    <span
+      data-testid="bmi-category"
+      className={`inline-block rounded border px-1.5 py-0.5 text-xs font-semibold ${className ?? ""}`}
+      style={{
+        color: classification.color,
+        backgroundColor: classification.backgroundColor,
+        borderColor: classification.color,
+      }}
+    >
+      {t(`patientsUi.bmiCategory.${classification.category}`)}
+    </span>
+  );
+}
 
 /** Format a vital value for display. Returns "—" when nil. */
 export const formatVital = (value: unknown): string =>
@@ -108,7 +169,15 @@ const vitalDefs: VitalDef[] = [
   },
 ];
 
-function VitalTile({ def, vital }: { def: VitalDef; vital: VitalEncoded }) {
+function VitalTile({
+  def,
+  vital,
+  dateOfBirth,
+}: {
+  def: VitalDef;
+  vital: VitalEncoded;
+  dateOfBirth?: Date | string | null;
+}) {
   const { t } = useAppTranslation();
   const Icon = def.icon;
   return (
@@ -118,6 +187,16 @@ function VitalTile({ def, vital }: { def: VitalDef; vital: VitalEncoded }) {
         <span className="text-sm font-medium">{t(def.labelKey)}</span>
       </div>
       <p className="text-2xl font-bold">{def.getValue(vital)}</p>
+      {def.key === "bmi" && (
+        <AdultBmiBadge
+          className="mt-1"
+          bmi={vital.bmi}
+          heightCm={vital.height_cm}
+          weightKg={vital.weight_kg}
+          dateOfBirth={dateOfBirth}
+          asOf={vital.timestamp}
+        />
+      )}
       <p className="text-xs text-muted-foreground">
         {def.unitKey ? t(def.unitKey) : def.unit}
       </p>
@@ -125,7 +204,7 @@ function VitalTile({ def, vital }: { def: VitalDef; vital: VitalEncoded }) {
   );
 }
 
-export function PatientVitalsCard({ vital }: Props) {
+export function PatientVitalsCard({ vital, dateOfBirth }: Props) {
   const { t, formatDate } = useAppTranslation();
   return (
     <Card>
@@ -148,7 +227,12 @@ export function PatientVitalsCard({ vital }: Props) {
         {vital ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {vitalDefs.map((def) => (
-              <VitalTile key={def.key} def={def} vital={vital} />
+              <VitalTile
+                key={def.key}
+                def={def}
+                vital={vital}
+                dateOfBirth={dateOfBirth}
+              />
             ))}
           </div>
         ) : (

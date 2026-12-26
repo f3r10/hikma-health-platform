@@ -152,6 +152,7 @@ export const catalog = {
     temp: "Temperatura: {{value}}°C",
     oxygen: "O₂: {{value}}%",
     pain: "Dolor: {{value}}/10",
+    bmi: "IMC: {{value}}",
     appointmentsDescription: "Citas próximas y pasadas",
     appointmentsEmpty: "No hay citas programadas",
     appointmentWhen: "{{date}} a las {{time}}",

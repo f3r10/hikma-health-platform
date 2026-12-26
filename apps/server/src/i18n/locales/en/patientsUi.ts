@@ -14,6 +14,18 @@ export const catalog = {
     breathsPerMin: "breaths/min",
     beatsPerMin: "bpm",
   },
+  bmiCategory: {
+    bajo_peso: "Underweight",
+    normal: "Normal",
+    sobrepeso: "Overweight",
+    obesidad_i: "Obesity class I",
+    obesidad_ii: "Obesity class II",
+    obesidad_iii: "Obesity class III",
+  },
+  bmiNote: {
+    adultOnly: "The adult BMI category is shown from age 18.",
+    needsDob: "Add the date of birth to show the adult BMI category.",
+  },
   visits: {
     title: "Recent Visits",
     description: "Patient's visit history",
