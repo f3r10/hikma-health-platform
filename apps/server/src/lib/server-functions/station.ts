@@ -83,16 +83,25 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
       id: string;
       given_name: string | null;
       surname: string | null;
+      dateOfBirth: string | null;
     } | null = null;
 
     if (data.patientId) {
-      patient =
+      const row =
         (await db
           .selectFrom("patients")
-          .select(["id", "given_name", "surname"])
+          .select(["id", "given_name", "surname", "date_of_birth"])
           .where("id", "=", data.patientId)
           .where("is_deleted", "=", false)
           .executeTakeFirst()) ?? null;
+      patient = row
+        ? {
+            id: row.id,
+            given_name: row.given_name,
+            surname: row.surname,
+            dateOfBirth: civilDateOnly(row.date_of_birth),
+          }
+        : null;
 
       if (patient && context.userId) {
         visitId = await ensureTodayVisit({
@@ -302,6 +311,20 @@ export const reassignStationSpecialtyAppointment = createServerFn({
     }
     return reassignSpecialtyAppointment(data);
   });
+
+/** Civil YYYY-MM-DD. A Date from the driver is read in UTC so the day does not shift. */
+function civilDateOnly(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    const year = value.getUTCFullYear();
+    const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(value.getUTCDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  const matched = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
+  return matched ? matched[1] : null;
+}
 
 export const getStationPharmacyQueue = createServerFn({ method: "GET" })
   .validator(

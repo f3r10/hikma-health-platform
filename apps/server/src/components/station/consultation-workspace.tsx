@@ -1,5 +1,6 @@
 import { SelectInput } from "@/components/select-input";
 import { EventFormRenderer } from "@/components/station/event-form-renderer";
+import { StationBmiReadout } from "@/components/station/station-bmi-readout";
 import { StationHandoffDialog } from "@/components/station/station-handoff-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -228,6 +229,20 @@ export function ConsultationWorkspaceView({
               label={t("station.triage.height")}
               value={vitalValue(workspace.vitals, "height_cm")}
             />
+            <div className="col-span-2 md:col-span-4">
+              <StationBmiReadout
+                storedBmi={workspace.vitals.bmi}
+                heightCm={workspace.vitals.height_cm}
+                weightKg={workspace.vitals.weight_kg}
+                dateOfBirth={workspace.patient.dateOfBirth}
+                asOf={
+                  typeof workspace.vitals.timestamp === "string" ||
+                  workspace.vitals.timestamp instanceof Date
+                    ? workspace.vitals.timestamp
+                    : null
+                }
+              />
+            </div>
           </CardContent>
         )}
       </Card>

@@ -1,5 +1,6 @@
 import { PatientSearchSelect } from "@/components/patient-search-select";
 import { BrigadeSelect } from "@/components/station/brigade-select";
+import { StationBmiReadout } from "@/components/station/station-bmi-readout";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -299,6 +300,13 @@ function StationTriagePage() {
                   />
                 </div>
               ))}
+              <div className="md:col-span-3">
+                <StationBmiReadout
+                  heightCm={vitals.height_cm}
+                  weightKg={vitals.weight_kg}
+                  dateOfBirth={patient.dateOfBirth}
+                />
+              </div>
               <div className="md:col-span-3">
                 <Button
                   disabled={savingVitals || !clinicId}

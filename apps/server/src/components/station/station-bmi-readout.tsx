@@ -1,0 +1,65 @@
+import { AdultBmiBadge } from "@/components/patient/PatientVitalsCard";
+import { useAppTranslation } from "@/i18n/use-app-translation";
+import { displayBmi } from "@/lib/adult-bmi-display";
+import { classifyAdultBmi } from "@hikmahealth/common";
+
+type Props = {
+  heightCm?: unknown;
+  weightKg?: unknown;
+  storedBmi?: unknown;
+  dateOfBirth?: Date | string | null;
+  asOf?: Date | string | null;
+};
+
+/**
+ * Live or saved BMI with the adult WHO category. The number shows whenever
+ * height and weight (or a stored BMI) are present. The category badge is
+ * omitted under 18, when the date of birth is missing, or when a measurement
+ * is missing.
+ */
+export function StationBmiReadout({
+  heightCm,
+  weightKg,
+  storedBmi,
+  dateOfBirth,
+  asOf,
+}: Props) {
+  const { t } = useAppTranslation();
+  const bmi = displayBmi(storedBmi, heightCm, weightKg);
+  if (bmi == null) return null;
+
+  const classification = classifyAdultBmi({
+    bmi,
+    heightCm: heightCm as number | string | null,
+    weightKg: weightKg as number | string | null,
+    dateOfBirth: dateOfBirth ?? null,
+    asOf: asOf == null ? null : asOf instanceof Date ? asOf : new Date(asOf),
+  });
+
+  return (
+    <div className="grid gap-1" data-testid="station-bmi">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted-foreground">
+          {t("patientsUi.vitals.bmi")}
+        </span>
+        <span className="font-medium" data-testid="station-bmi-value">
+          {bmi.toFixed(1)} kg/m²
+        </span>
+        <AdultBmiBadge
+          bmi={bmi}
+          heightCm={heightCm}
+          weightKg={weightKg}
+          dateOfBirth={dateOfBirth}
+          asOf={asOf}
+        />
+      </div>
+      {!classification && (
+        <p className="text-xs text-muted-foreground" data-testid="station-bmi-note">
+          {dateOfBirth
+            ? t("patientsUi.bmiNote.adultOnly")
+            : t("patientsUi.bmiNote.needsDob")}
+        </p>
+      )}
+    </div>
+  );
+}
