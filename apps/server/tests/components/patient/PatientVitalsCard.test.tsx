@@ -72,7 +72,7 @@ describe("PatientVitalsCard", () => {
     expect(screen.queryByTestId("bmi-category")).toBeNull();
   });
 
-  it("shows the Spanish adult category with the BMI", () => {
+  it("shows the adult category with the BMI", () => {
     render(
       <PatientVitalsCard
         dateOfBirth="1990-01-15"
