@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { v1 as uuidV1 } from "uuid";
 import { testDb } from "../setup";
-import { sendPatientToSpecialties, getStationHub } from "@/lib/station-flow";
+import {
+  recordStationVitals,
+  sendPatientToSpecialties,
+  getStationHub,
+} from "@/lib/station-flow";
 import {
   claimSpecialtyAppointment,
   getSpecialtyDutyState,
@@ -19,6 +23,7 @@ import {
 
 const created = {
   appointments: [] as string[],
+  vitals: [] as string[],
   visits: [] as string[],
   departments: [] as string[],
   patients: [] as string[],
@@ -31,6 +36,12 @@ afterEach(async () => {
     await testDb
       .deleteFrom("appointments")
       .where("id", "in", created.appointments)
+      .execute();
+  }
+  if (created.vitals.length) {
+    await testDb
+      .deleteFrom("patient_vitals")
+      .where("id", "in", created.vitals)
       .execute();
   }
   if (created.visits.length) {
@@ -58,6 +69,7 @@ afterEach(async () => {
       .execute();
   }
   created.appointments = [];
+  created.vitals = [];
   created.visits = [];
   created.departments = [];
   created.patients = [];
@@ -153,6 +165,18 @@ async function sendSyntheticPatient(
   givenName: string,
 ) {
   const patientId = await insertPatient(givenName);
+  const vitals = await recordStationVitals(
+    {
+      clinicId,
+      patientId,
+      providerId: nurseId,
+      providerName: "Synthetic Nurse",
+      vitals: { heart_rate: 72 },
+    },
+    testDb,
+  );
+  created.vitals.push(vitals.vitalId);
+  created.visits.push(vitals.visitId);
   const sent = await sendPatientToSpecialties(
     {
       clinicId,
@@ -160,6 +184,7 @@ async function sendSyntheticPatient(
       departmentIds: [departmentId],
       userId: nurseId,
       providerName: "Synthetic Nurse",
+      visitId: vitals.visitId,
     },
     testDb,
   );
@@ -491,12 +516,92 @@ describe("user area assignments", () => {
       .where("id", "=", nutId)
       .execute();
 
-    const appointmentId = await sendSyntheticPatient(
-      clinicId,
-      nutId,
-      nurseId,
-      "Kilo",
+    const blockedPatientId = await insertPatient("KiloBlocked");
+    const blockedVitals = await recordStationVitals(
+      {
+        clinicId,
+        patientId: blockedPatientId,
+        providerId: nurseId,
+        providerName: "Synthetic Nurse",
+        vitals: { heart_rate: 72 },
+      },
+      testDb,
     );
+    created.vitals.push(blockedVitals.vitalId);
+    created.visits.push(blockedVitals.visitId);
+    await expect(
+      sendPatientToSpecialties(
+        {
+          clinicId,
+          patientId: blockedPatientId,
+          departmentIds: [nutId],
+          userId: nurseId,
+          providerName: "Synthetic Nurse",
+          visitId: blockedVitals.visitId,
+        },
+        testDb,
+      ),
+    ).rejects.toThrow(/no assigned staff/);
+
+    // Overflow claim still applies to a walk-in that was queued before the
+    // specialty became unstaffed, so seed that appointment directly.
+    const overflowPatientId = await insertPatient("Kilo");
+    const overflowVisitId = uuidV1();
+    created.visits.push(overflowVisitId);
+    await testDb
+      .insertInto("visits")
+      .values({
+        id: overflowVisitId,
+        patient_id: overflowPatientId,
+        clinic_id: clinicId,
+        provider_id: nurseId,
+        provider_name: "Synthetic Nurse",
+        check_in_timestamp: sql`now()`,
+        metadata: sql`'{}'::jsonb`,
+        is_deleted: false,
+        created_at: sql`now()`,
+        updated_at: sql`now()`,
+        last_modified: sql`now()`,
+        server_created_at: sql`now()`,
+        deleted_at: null,
+      })
+      .execute();
+    const appointmentId = uuidV1();
+    created.appointments.push(appointmentId);
+    await testDb
+      .insertInto("appointments")
+      .values({
+        id: appointmentId,
+        clinic_id: clinicId,
+        patient_id: overflowPatientId,
+        user_id: nurseId,
+        provider_id: null,
+        current_visit_id: overflowVisitId,
+        fulfilled_visit_id: null,
+        timestamp: sql`now()`,
+        duration: 30,
+        reason: "Walk-in",
+        notes: "",
+        status: "checked_in",
+        departments: sql`${JSON.stringify([
+          {
+            id: nutId,
+            name: "Nutrición",
+            status: "pending",
+            seen_at: null,
+            seen_by: null,
+          },
+        ])}::jsonb`,
+        is_walk_in: true,
+        metadata: sql`'{}'::jsonb`,
+        is_deleted: false,
+        created_at: sql`now()`,
+        updated_at: sql`now()`,
+        last_modified: sql`now()`,
+        server_created_at: sql`now()`,
+        deleted_at: null,
+      })
+      .execute();
     expect(await appointmentProvider(appointmentId)).toBeNull();
     expect(
       await pickLeastLoadedOnDutyProvider(clinicId, nutId, testDb),

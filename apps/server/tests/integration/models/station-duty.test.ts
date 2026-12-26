@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { v1 as uuidV1 } from "uuid";
 import { testDb } from "../setup";
-import { sendPatientToSpecialties } from "@/lib/station-flow";
+import { recordStationVitals, sendPatientToSpecialties } from "@/lib/station-flow";
 import {
   claimSpecialtyAppointment,
   getSpecialtyDutyState,
@@ -13,6 +13,7 @@ import {
 
 const created = {
   appointments: [] as string[],
+  vitals: [] as string[],
   visits: [] as string[],
   departments: [] as string[],
   patients: [] as string[],
@@ -25,6 +26,12 @@ afterEach(async () => {
     await testDb
       .deleteFrom("appointments")
       .where("id", "in", created.appointments)
+      .execute();
+  }
+  if (created.vitals.length) {
+    await testDb
+      .deleteFrom("patient_vitals")
+      .where("id", "in", created.vitals)
       .execute();
   }
   if (created.visits.length) {
@@ -52,6 +59,7 @@ afterEach(async () => {
       .execute();
   }
   created.appointments = [];
+  created.vitals = [];
   created.visits = [];
   created.departments = [];
   created.patients = [];
@@ -144,6 +152,18 @@ async function sendSyntheticPatient(
   givenName: string,
 ) {
   const patientId = await insertPatient(givenName);
+  const vitals = await recordStationVitals(
+    {
+      clinicId,
+      patientId,
+      providerId: nurseId,
+      providerName: "Synthetic Nurse",
+      vitals: { heart_rate: 72 },
+    },
+    testDb,
+  );
+  created.vitals.push(vitals.vitalId);
+  created.visits.push(vitals.visitId);
   const sent = await sendPatientToSpecialties(
     {
       clinicId,
@@ -151,6 +171,7 @@ async function sendSyntheticPatient(
       departmentIds: [departmentId],
       userId: nurseId,
       providerName: "Synthetic Nurse",
+      visitId: vitals.visitId,
     },
     testDb,
   );

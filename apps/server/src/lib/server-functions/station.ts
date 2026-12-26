@@ -1,5 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getCookie } from "@tanstack/react-start/server";
 import { clinicalMiddleware } from "@/middleware/auth";
+import { LANGUAGE_COOKIE, resolveServerLanguage } from "@/i18n/language";
+import { en, es } from "@/i18n/resources";
+import {
+  TRIAGE_UNSTAFFED_SPECIALTY_ERROR,
+  TRIAGE_VITALS_REQUIRED_ERROR,
+} from "@/lib/station-triage-rules";
 import Clinic from "@/models/clinic";
 import {
   completeSpecialtyAppointment,
@@ -192,6 +199,19 @@ export const saveStationVitals = createServerFn({ method: "POST" })
     });
   });
 
+function localizedTriageError(error: unknown): Error {
+  const language = resolveServerLanguage(getCookie(LANGUAGE_COOKIE));
+  const copy = language === "en" ? en.station.triage : es.station.triage;
+  const message = error instanceof Error ? error.message : "";
+  if (message === TRIAGE_VITALS_REQUIRED_ERROR) {
+    return new Error(copy.vitalsRequired);
+  }
+  if (message === TRIAGE_UNSTAFFED_SPECIALTY_ERROR) {
+    return new Error(copy.unstaffedSpecialty);
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
 export const sendStationPatientToSpecialties = createServerFn({ method: "POST" })
   .validator(
     (data: {
@@ -199,6 +219,7 @@ export const sendStationPatientToSpecialties = createServerFn({ method: "POST" }
       patientId: string;
       departmentIds: string[];
       visitId?: string | null;
+      vitals?: StationVitalsInput | null;
     }) => data,
   )
   .middleware([clinicalMiddleware])
@@ -206,11 +227,15 @@ export const sendStationPatientToSpecialties = createServerFn({ method: "POST" }
     if (!context.userId) {
       throw new Error("Unauthorized");
     }
-    return sendPatientToSpecialties({
-      ...data,
-      userId: context.userId,
-      providerName: "",
-    });
+    try {
+      return await sendPatientToSpecialties({
+        ...data,
+        userId: context.userId,
+        providerName: "",
+      });
+    } catch (error) {
+      throw localizedTriageError(error);
+    }
   });
 
 export const getStationSpecialtyQueue = createServerFn({ method: "GET" })

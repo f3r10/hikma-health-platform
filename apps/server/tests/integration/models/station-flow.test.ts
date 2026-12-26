@@ -189,6 +189,26 @@ async function insertPrescription(
   return id;
 }
 
+async function recordVisitVitals(
+  clinicId: string,
+  patientId: string,
+  userId: string,
+) {
+  const vitals = await recordStationVitals(
+    {
+      clinicId,
+      patientId,
+      providerId: userId,
+      providerName: "Station Tester",
+      vitals: { heart_rate: 72 },
+    },
+    testDb,
+  );
+  created.vitals.push(vitals.vitalId);
+  created.visits.push(vitals.visitId);
+  return vitals.visitId;
+}
+
 describe("brigade station flow", () => {
   it("builds dynamic hub cards and waiting counts, including department add/remove and no ENF/FAR duplicates", async () => {
     const clinicId = await insertClinic("Station Hub Brigade");
@@ -212,6 +232,7 @@ describe("brigade station flow", () => {
       can_dispense_medications: true,
     });
     await insertPrescription(patientId, clinicId, userId);
+    const visitId = await recordVisitVitals(clinicId, patientId, userId);
 
     const sent = await sendPatientToSpecialties(
       {
@@ -220,6 +241,7 @@ describe("brigade station flow", () => {
         departmentIds: [medId],
         userId,
         providerName: "Station Tester",
+        visitId,
       },
       testDb,
     );
@@ -278,6 +300,7 @@ describe("brigade station flow", () => {
       code: "PSI",
     });
 
+    const visitId = await recordVisitVitals(clinicId, patientId, userId);
     const first = await sendPatientToSpecialties(
       {
         clinicId,
@@ -285,6 +308,7 @@ describe("brigade station flow", () => {
         departmentIds: [medId, psiId],
         userId,
         providerName: "Station Tester",
+        visitId,
       },
       testDb,
     );
@@ -378,6 +402,7 @@ describe("brigade station flow", () => {
       code: "PSI",
     });
 
+    const visitId = await recordVisitVitals(clinicId, patientId, userId);
     const sent = await sendPatientToSpecialties(
       {
         clinicId,
@@ -385,6 +410,7 @@ describe("brigade station flow", () => {
         departmentIds: [medId, psiId],
         userId,
         providerName: "Station Tester",
+        visitId,
       },
       testDb,
     );
@@ -449,6 +475,7 @@ describe("brigade station flow", () => {
       code: "NUT",
     });
 
+    const visitId = await recordVisitVitals(clinicId, patientId, userId);
     const sent = await sendPatientToSpecialties(
       {
         clinicId,
@@ -456,6 +483,7 @@ describe("brigade station flow", () => {
         departmentIds: [medId, nutritionId],
         userId,
         providerName: "Station Tester",
+        visitId,
       },
       testDb,
     );
@@ -499,6 +527,7 @@ describe("brigade station flow", () => {
     expect(remaining).toEqual(completed.remainingAreas);
 
     const soloPatientId = await insertPatient("Solo");
+    const soloVisitId = await recordVisitVitals(clinicId, soloPatientId, userId);
     const solo = await sendPatientToSpecialties(
       {
         clinicId,
@@ -506,6 +535,7 @@ describe("brigade station flow", () => {
         departmentIds: [medId],
         userId,
         providerName: "Station Tester",
+        visitId: soloVisitId,
       },
       testDb,
     );

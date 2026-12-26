@@ -24,6 +24,8 @@ function load(
     onDutyCount,
     crowded: partial.crowded ?? isSpecialtyCrowded(waitingCount, onDutyCount),
     isMedicalCare: partial.isMedicalCare ?? false,
+    assignedStaffCount: partial.assignedStaffCount ?? 0,
+    unstaffed: partial.unstaffed ?? false,
     ...partial,
   };
 }
@@ -150,5 +152,9 @@ describe("triage crowding copy", () => {
     expect(en.station.hub.brigade).toBe("Brigade");
     expect(es.station.triage.crowdingSuggestMedical).toContain("{{medicalCare}}");
     expect(en.station.triage.crowdingSuggestMedical).toContain("{{medicalCare}}");
+    expect(es.station.triage.noAssignedStaff).toBe("Sin profesional asignado");
+    expect(en.station.triage.noAssignedStaff).toBe("No assigned staff");
+    expect(es.station.hub.brigade).toBe("Brigada");
+    expect(en.station.hub.brigade).toBe("Brigade");
   });
 });

@@ -59,11 +59,17 @@ export const catalog = {
     savingVitals: "Saving vitals...",
     vitalsSaved: "Vitals saved",
     vitalsFailed: "Could not save vitals",
+    vitalsOnFile: "Vital signs are already recorded for today's visit.",
+    vitalsRequired:
+      "Record at least one vital sign before sending the patient to a specialty.",
     specialtiesTitle: "Specialties for today's visit",
     specialtiesDescription:
       "Pick one or more active specialties. Each specialty receives its own queue entry.",
     noSpecialties: "This brigade has no active specialty departments.",
     specialtyChip: "{{name}} · {{count}} waiting",
+    noAssignedStaff: "No assigned staff",
+    unstaffedSpecialty:
+      "Cannot send the patient to a specialty with no assigned staff.",
     crowdingTitle: "High waiting load",
     crowdingLoad: "{{name}}: {{count}} waiting",
     crowdingSuggestMedical:
