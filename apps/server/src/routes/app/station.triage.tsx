@@ -305,6 +305,7 @@ function StationTriagePage() {
                   heightCm={vitals.height_cm}
                   weightKg={vitals.weight_kg}
                   dateOfBirth={patient.dateOfBirth}
+                  sex={patient.sex}
                 />
               </div>
               <div className="md:col-span-3">

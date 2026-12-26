@@ -14,6 +14,7 @@ import {
   Ruler,
   Weight,
 } from "lucide-react";
+import { PediatricGrowthPanel } from "@/components/growth/pediatric-growth-panel";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import type PatientVital from "@/models/patient-vital";
 import { classifyAdultBmi } from "@hikmahealth/common";
@@ -27,6 +28,8 @@ type Props = {
    * or when the patient was under 18 on the day the vital was recorded.
    */
   dateOfBirth?: Date | string | null;
+  sex?: string | null;
+  history?: VitalEncoded[];
 };
 
 function finiteNumber(value: unknown): number | null {
@@ -204,8 +207,14 @@ function VitalTile({
   );
 }
 
-export function PatientVitalsCard({ vital, dateOfBirth }: Props) {
+export function PatientVitalsCard({
+  vital,
+  dateOfBirth,
+  sex,
+  history = [],
+}: Props) {
   const { t, formatDate } = useAppTranslation();
+  const previous = history.filter((entry) => entry.id !== vital?.id);
   return (
     <Card>
       <CardHeader>
@@ -225,15 +234,31 @@ export function PatientVitalsCard({ vital, dateOfBirth }: Props) {
       </CardHeader>
       <CardContent>
         {vital ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {vitalDefs.map((def) => (
-              <VitalTile
-                key={def.key}
-                def={def}
-                vital={vital}
-                dateOfBirth={dateOfBirth}
-              />
-            ))}
+          <div className="grid gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {vitalDefs.map((def) => (
+                <VitalTile
+                  key={def.key}
+                  def={def}
+                  vital={vital}
+                  dateOfBirth={dateOfBirth}
+                />
+              ))}
+            </div>
+            <PediatricGrowthPanel
+              sex={sex}
+              dateOfBirth={dateOfBirth}
+              heightCm={vital.height_cm}
+              weightKg={vital.weight_kg}
+              bmi={vital.bmi}
+              asOf={vital.timestamp}
+              history={previous.map((entry) => ({
+                timestamp: entry.timestamp,
+                heightCm: entry.height_cm,
+                weightKg: entry.weight_kg,
+                bmi: entry.bmi,
+              }))}
+            />
           </div>
         ) : (
           <div className="text-center py-8 text-muted-foreground">

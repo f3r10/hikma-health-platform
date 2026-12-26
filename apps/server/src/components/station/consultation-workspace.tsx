@@ -235,6 +235,7 @@ export function ConsultationWorkspaceView({
                 heightCm={workspace.vitals.height_cm}
                 weightKg={workspace.vitals.weight_kg}
                 dateOfBirth={workspace.patient.dateOfBirth}
+                sex={workspace.patient.sex}
                 asOf={
                   typeof workspace.vitals.timestamp === "string" ||
                   workspace.vitals.timestamp instanceof Date
