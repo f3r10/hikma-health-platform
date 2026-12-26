@@ -1,6 +1,7 @@
+import { PediatricGrowthPanel } from "@/components/growth/pediatric-growth-panel";
 import { PatientSearchSelect } from "@/components/patient-search-select";
 import { BrigadeSelect } from "@/components/station/brigade-select";
-import { StationBmiReadout } from "@/components/station/station-bmi-readout";
+import { VitalsInputCardGrid } from "@/components/station/vitals-input-card-grid";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -341,37 +342,34 @@ function StationTriagePage() {
                 {t("station.triage.vitalsDescription")}
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              {(
-                [
-                  ["systolic_bp", "station.triage.systolic"],
-                  ["diastolic_bp", "station.triage.diastolic"],
-                  ["heart_rate", "station.triage.heartRate"],
-                  ["temperature_celsius", "station.triage.temperature"],
-                  ["oxygen_saturation", "station.triage.oxygen"],
-                  ["respiratory_rate", "station.triage.respiratoryRate"],
-                  ["weight_kg", "station.triage.weight"],
-                  ["height_cm", "station.triage.height"],
-                  ["pain_level", "station.triage.pain"],
-                ] as const
-              ).map(([key, labelKey]) => (
-                <div key={key} className="grid gap-2">
-                  <Label>{t(labelKey)}</Label>
-                  <Input
-                    type="number"
-                    onChange={(event) => setVital(key, event.target.value)}
-                  />
-                </div>
-              ))}
-              <div className="md:col-span-3">
-                <StationBmiReadout
-                  heightCm={vitals.height_cm}
-                  weightKg={vitals.weight_kg}
-                  dateOfBirth={patient.dateOfBirth}
-                  sex={patient.sex}
+            <CardContent className="grid gap-4">
+              <VitalsInputCardGrid
+                values={vitals}
+                dateOfBirth={patient.dateOfBirth}
+                onChange={(key, value) => setVital(key, value)}
+              />
+              <PediatricGrowthPanel
+                compact
+                sex={patient.sex}
+                dateOfBirth={patient.dateOfBirth}
+                heightCm={vitals.height_cm}
+                weightKg={vitals.weight_kg}
+              />
+              <div className="grid gap-2 max-w-xs">
+                <Label htmlFor="triage-pain-level">{t("station.triage.pain")}</Label>
+                <Input
+                  id="triage-pain-level"
+                  type="number"
+                  inputMode="numeric"
+                  value={
+                    vitals.pain_level === null || vitals.pain_level === undefined
+                      ? ""
+                      : String(vitals.pain_level)
+                  }
+                  onChange={(event) => setVital("pain_level", event.target.value)}
                 />
               </div>
-              <div className="md:col-span-3">
+              <div>
                 <Button
                   disabled={savingVitals || !clinicId}
                   onClick={async () => {
