@@ -1,0 +1,6 @@
+# Hikma clinic database backup.
+# Prefer the systemd timer. Cron does not run the missed night if the
+# computer was powered off at 02:00.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 2 * * * root @HIKMA_ROOT@/deploy/clinic/backup/backup.sh

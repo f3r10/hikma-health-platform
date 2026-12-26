@@ -1,0 +1,41 @@
+# Example rclone config for encrypted clinic backups.
+# Copy to /etc/hikma/rclone.conf and chmod 600. Do not commit the filled file.
+# Point RCLONE_CONFIG at that copy and set RCLONE_REMOTE in backup.env.
+#
+# Use a storage key that can upload objects and cannot delete them, if the
+# provider allows that. The mini-PC must be able to upload. It must not be
+# able to read the backups: only the age private key can do that, and that
+# key is not on this computer.
+#
+# DigitalOcean Spaces (S3-compatible):
+#
+# [spaces]
+# type = s3
+# provider = DigitalOcean
+# access_key_id = PASTE_SPACES_KEY
+# secret_access_key = PASTE_SPACES_SECRET
+# endpoint = nyc3.digitaloceanspaces.com
+# acl = private
+#
+# Then in /etc/hikma/backup.env:
+#   RCLONE_REMOTE=spaces:hikma-clinic-backups
+#   RCLONE_CONFIG=/etc/hikma/rclone.conf
+#
+# Backblaze B2 through its S3-compatible API:
+#
+# [b2]
+# type = s3
+# provider = Other
+# access_key_id = PASTE_B2_KEY_ID
+# secret_access_key = PASTE_B2_APPLICATION_KEY
+# endpoint = s3.us-west-000.backblazeb2.com
+# region = us-west-000
+# acl = private
+# force_path_style = true
+#
+# Then:
+#   RCLONE_REMOTE=b2:hikma-clinic-backups
+#
+# Create the bucket in the provider's website before the first upload.
+# This script does not delete old cloud objects. Set a lifecycle rule on
+# the bucket if you want the provider to expire them.

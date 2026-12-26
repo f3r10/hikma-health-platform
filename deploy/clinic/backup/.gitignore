@@ -1,0 +1,8 @@
+# Filled-in settings and backup output. Examples in this directory stay tracked.
+backup.env
+rclone.conf
+LAST_BACKUP.txt
+status.state
+*.dump.age
+*.uploaded
+*.partial.dump.age

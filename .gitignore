@@ -133,6 +133,10 @@ venv/
 *.db
 *.wasm
 
+# Clinic backup ciphertext. Keys match *.key above. Filled-in env stays out.
+*.dump.age
+*.uploaded
+
 
 # ReScript build artifacts
 packages/utils/js/lib/

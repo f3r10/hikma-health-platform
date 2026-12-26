@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly Hikma clinic database backup at 02:00
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+RandomizedDelaySec=1min
+AccuracySec=1min
+Unit=hikma-clinic-backup.service
+
+[Install]
+WantedBy=timers.target
