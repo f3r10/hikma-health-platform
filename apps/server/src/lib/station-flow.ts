@@ -1,5 +1,6 @@
 import db, { type Database } from "@/db";
 import { normalizeDepartmentCode } from "@/lib/pras/catalog";
+import { pickLeastLoadedOnDutyProvider } from "@/lib/station-duty";
 import { type Kysely, sql } from "kysely";
 import { v1 as uuidV1 } from "uuid";
 
@@ -51,6 +52,8 @@ export type StationQueueItem = {
   departmentStatus: string;
   seenAt: string | null;
   seenBy: string | null;
+  providerId: string | null;
+  providerName: string | null;
 };
 
 export type PharmacyQueueItem = {
@@ -263,6 +266,7 @@ async function loadTodayAppointments(database: StationDb, clinicId: string) {
       "appointments.status",
       "appointments.departments",
       "appointments.is_walk_in",
+      "appointments.provider_id",
       "patients.given_name",
       "patients.surname",
     ])
@@ -641,32 +645,40 @@ export async function sendPatientToSpecialties(
       },
     ];
 
-    await database
-      .insertInto("appointments")
-      .values({
-        id: appointmentId,
-        clinic_id: input.clinicId,
-        patient_id: input.patientId,
-        user_id: input.userId,
-        provider_id: null,
-        current_visit_id: visitId,
-        fulfilled_visit_id: null,
-        timestamp: sql`now()`,
-        duration: 30,
-        reason: "Walk-in",
-        notes: "",
-        status: "checked_in",
-        departments: sql`${JSON.stringify(departmentsJson)}::jsonb`,
-        is_walk_in: true,
-        metadata: sql`'{}'::jsonb`,
-        is_deleted: false,
-        created_at: sql`now()`,
-        updated_at: sql`now()`,
-        last_modified: sql`now()`,
-        server_created_at: sql`now()`,
-        deleted_at: null,
-      })
-      .execute();
+    await database.transaction().execute(async (trx) => {
+      const providerId = await pickLeastLoadedOnDutyProvider(
+        input.clinicId,
+        department.id,
+        trx,
+      );
+
+      await trx
+        .insertInto("appointments")
+        .values({
+          id: appointmentId,
+          clinic_id: input.clinicId,
+          patient_id: input.patientId,
+          user_id: input.userId,
+          provider_id: providerId,
+          current_visit_id: visitId,
+          fulfilled_visit_id: null,
+          timestamp: sql`now()`,
+          duration: 30,
+          reason: "Walk-in",
+          notes: "",
+          status: "checked_in",
+          departments: sql`${JSON.stringify(departmentsJson)}::jsonb`,
+          is_walk_in: true,
+          metadata: sql`'{}'::jsonb`,
+          is_deleted: false,
+          created_at: sql`now()`,
+          updated_at: sql`now()`,
+          last_modified: sql`now()`,
+          server_created_at: sql`now()`,
+          deleted_at: null,
+        })
+        .execute();
+    });
 
     createdAppointmentIds.push(appointmentId);
   }
@@ -715,6 +727,24 @@ export async function getSpecialtyQueue(
       ));
 
   const appointments = await loadTodayAppointments(database, clinicId);
+  const providerIds = [
+    ...new Set(
+      appointments
+        .map((appointment) => appointment.provider_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const providerNames = new Map<string, string>();
+  if (providerIds.length > 0) {
+    const providers = await database
+      .selectFrom("users")
+      .select(["id", "name"])
+      .where("id", "in", providerIds)
+      .execute();
+    for (const provider of providers) {
+      providerNames.set(provider.id, provider.name?.trim() || provider.id);
+    }
+  }
   const waiting: StationQueueItem[] = [];
   const attended: StationQueueItem[] = [];
 
@@ -739,6 +769,10 @@ export async function getSpecialtyQueue(
       departmentStatus: entry.status,
       seenAt: entry.seen_at,
       seenBy: entry.seen_by,
+      providerId: appointment.provider_id,
+      providerName: appointment.provider_id
+        ? (providerNames.get(appointment.provider_id) ?? appointment.provider_id)
+        : null,
     };
 
     if (isAttendedAppointment(appointment.status, entry)) {
@@ -819,6 +853,8 @@ export async function completeSpecialtyAppointment(
     departmentStatus: "completed",
     seenAt,
     seenBy: input.seenByUserId,
+    providerId: input.seenByUserId,
+    providerName: null,
   };
 }
 

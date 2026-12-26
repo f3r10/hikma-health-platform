@@ -14,6 +14,12 @@ import {
   sendPatientToSpecialties,
   type StationVitalsInput,
 } from "@/lib/station-flow";
+import {
+  claimSpecialtyAppointment,
+  getSpecialtyDutyState,
+  reassignSpecialtyAppointment,
+  setDoctorOnDuty,
+} from "@/lib/station-duty";
 import db from "@/db";
 
 async function loadClinics() {
@@ -182,7 +188,7 @@ export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
     }) => data,
   )
   .middleware([clinicalMiddleware])
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const clinics = await loadClinics();
     const clinicId = resolveActiveClinicId(
       clinics,
@@ -196,10 +202,31 @@ export const getStationSpecialtyQueue = createServerFn({ method: "GET" })
         department: null,
         waiting: [],
         attended: [],
+        onDutyDoctors: [],
+        brigadeProviders: [],
+        currentUserOnDuty: false,
+        currentUserId: context.userId,
       };
     }
     const queue = await getSpecialtyQueue(clinicId, data.departmentId);
-    return { clinics, clinicId, ...queue };
+    const duty = queue.department
+      ? await getSpecialtyDutyState({
+          clinicId,
+          departmentId: data.departmentId,
+          currentUserId: context.userId,
+        })
+      : {
+          onDutyDoctors: [],
+          brigadeProviders: [],
+          currentUserOnDuty: false,
+        };
+    return {
+      clinics,
+      clinicId,
+      ...queue,
+      ...duty,
+      currentUserId: context.userId,
+    };
   });
 
 export const completeStationSpecialty = createServerFn({ method: "POST" })
@@ -219,6 +246,61 @@ export const completeStationSpecialty = createServerFn({ method: "POST" })
       ...data,
       seenByUserId: context.userId,
     });
+  });
+
+export const setStationSpecialtyOnDuty = createServerFn({ method: "POST" })
+  .validator(
+    (data: { clinicId: string; departmentId: string; onDuty: boolean }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return setDoctorOnDuty({
+      ...data,
+      userId: context.userId,
+    });
+  });
+
+export const claimStationSpecialtyAppointment = createServerFn({
+  method: "POST",
+})
+  .validator(
+    (data: {
+      appointmentId: string;
+      clinicId: string;
+      departmentId: string;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return claimSpecialtyAppointment({
+      ...data,
+      userId: context.userId,
+    });
+  });
+
+export const reassignStationSpecialtyAppointment = createServerFn({
+  method: "POST",
+})
+  .validator(
+    (data: {
+      appointmentId: string;
+      clinicId: string;
+      departmentId: string;
+      providerId: string | null;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId) {
+      throw new Error("Unauthorized");
+    }
+    return reassignSpecialtyAppointment(data);
   });
 
 export const getStationPharmacyQueue = createServerFn({ method: "GET" })
