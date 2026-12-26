@@ -69,6 +69,7 @@ import { Route as ApiEventsEventIdAttachmentsResourceIdRouteImport } from './rou
 import { Route as AppInventoryDrugCatalogueEditSplatRouteImport } from './routes/app/inventory/drug-catalogue.edit.$'
 import { Route as AppSettingsDevicesEditSplatRouteImport } from './routes/app/settings.devices.edit.$'
 import { Route as AppInventoryClinicInventoryDrugEditSplatRouteImport } from './routes/app/inventory/clinic-inventory.drug.edit.$'
+import { Route as AppStationSpecialtyDepartmentIdConsultAppointmentIdRouteImport } from './routes/app/station.specialty.$departmentId_.consult.$appointmentId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -384,6 +385,12 @@ const AppInventoryClinicInventoryDrugEditSplatRoute =
     path: '/inventory/clinic-inventory/drug/edit/$',
     getParentRoute: () => AppRoute,
   } as any)
+const AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute =
+  AppStationSpecialtyDepartmentIdConsultAppointmentIdRouteImport.update({
+    id: '/station/specialty/$departmentId_/consult/$appointmentId',
+    path: '/station/specialty/$departmentId/consult/$appointmentId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -446,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/app/inventory/drug-catalogue/edit/$': typeof AppInventoryDrugCatalogueEditSplatRoute
   '/app/settings/devices/edit/$': typeof AppSettingsDevicesEditSplatRoute
   '/app/inventory/clinic-inventory/drug/edit/$': typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  '/app/station/specialty/$departmentId/consult/$appointmentId': typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -506,6 +514,7 @@ export interface FileRoutesByTo {
   '/app/inventory/drug-catalogue/edit/$': typeof AppInventoryDrugCatalogueEditSplatRoute
   '/app/settings/devices/edit/$': typeof AppSettingsDevicesEditSplatRoute
   '/app/inventory/clinic-inventory/drug/edit/$': typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  '/app/station/specialty/$departmentId/consult/$appointmentId': typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -569,6 +578,7 @@ export interface FileRoutesById {
   '/app/inventory/drug-catalogue/edit/$': typeof AppInventoryDrugCatalogueEditSplatRoute
   '/app/settings/devices/edit/$': typeof AppSettingsDevicesEditSplatRoute
   '/app/inventory/clinic-inventory/drug/edit/$': typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  '/app/station/specialty/$departmentId_/consult/$appointmentId': typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -633,6 +643,7 @@ export interface FileRouteTypes {
     | '/app/inventory/drug-catalogue/edit/$'
     | '/app/settings/devices/edit/$'
     | '/app/inventory/clinic-inventory/drug/edit/$'
+    | '/app/station/specialty/$departmentId/consult/$appointmentId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -693,6 +704,7 @@ export interface FileRouteTypes {
     | '/app/inventory/drug-catalogue/edit/$'
     | '/app/settings/devices/edit/$'
     | '/app/inventory/clinic-inventory/drug/edit/$'
+    | '/app/station/specialty/$departmentId/consult/$appointmentId'
   id:
     | '__root__'
     | '/'
@@ -755,6 +767,7 @@ export interface FileRouteTypes {
     | '/app/inventory/drug-catalogue/edit/$'
     | '/app/settings/devices/edit/$'
     | '/app/inventory/clinic-inventory/drug/edit/$'
+    | '/app/station/specialty/$departmentId_/consult/$appointmentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1202,6 +1215,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInventoryClinicInventoryDrugEditSplatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/station/specialty/$departmentId_/consult/$appointmentId': {
+      id: '/app/station/specialty/$departmentId_/consult/$appointmentId'
+      path: '/station/specialty/$departmentId/consult/$appointmentId'
+      fullPath: '/app/station/specialty/$departmentId/consult/$appointmentId'
+      preLoaderRoute: typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -1244,6 +1264,7 @@ interface AppRouteChildren {
   AppInventoryDrugCatalogueEditSplatRoute: typeof AppInventoryDrugCatalogueEditSplatRoute
   AppSettingsDevicesEditSplatRoute: typeof AppSettingsDevicesEditSplatRoute
   AppInventoryClinicInventoryDrugEditSplatRoute: typeof AppInventoryClinicInventoryDrugEditSplatRoute
+  AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute: typeof AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1289,6 +1310,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsDevicesEditSplatRoute: AppSettingsDevicesEditSplatRoute,
   AppInventoryClinicInventoryDrugEditSplatRoute:
     AppInventoryClinicInventoryDrugEditSplatRoute,
+  AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute:
+    AppStationSpecialtyDepartmentIdConsultAppointmentIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

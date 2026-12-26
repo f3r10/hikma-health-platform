@@ -65,6 +65,16 @@ export type PharmacyQueueItem = {
   prescribedAt: string;
 };
 
+export type RemainingVisitArea = {
+  kind: "specialty" | "pharmacy";
+  departmentId: string | null;
+  name: string;
+};
+
+export type CompleteSpecialtyResult = StationQueueItem & {
+  remainingAreas: RemainingVisitArea[];
+};
+
 export type StationVitalsInput = {
   systolic_bp?: number | null;
   diastolic_bp?: number | null;
@@ -785,6 +795,66 @@ export async function getSpecialtyQueue(
   return { department, waiting, attended };
 }
 
+/**
+ * Remaining stations for the same visit after one specialty is marked done.
+ * Specialty rows use the active queue statuses from `isWaitingAppointment`.
+ * A pending, non-deleted prescription on that visit adds pharmacy.
+ */
+export async function listRemainingVisitAreas(
+  input: {
+    clinicId: string;
+    visitId: string;
+    completedAppointmentId: string;
+  },
+  database: StationDb = db,
+): Promise<RemainingVisitArea[]> {
+  const appointments = await database
+    .selectFrom("appointments")
+    .select(["id", "status", "departments", "is_walk_in"])
+    .where("clinic_id", "=", input.clinicId)
+    .where("current_visit_id", "=", input.visitId)
+    .where("is_deleted", "=", false)
+    .where("id", "!=", input.completedAppointmentId)
+    .orderBy("timestamp", "asc")
+    .execute();
+
+  const areas: RemainingVisitArea[] = [];
+  const seenDepartmentIds = new Set<string>();
+
+  for (const appointment of appointments) {
+    if (!appointment.is_walk_in) continue;
+    const entries = parseAppointmentDepartments(appointment.departments);
+    for (const entry of entries) {
+      if (!isWaitingAppointment(appointment.status, entry)) continue;
+      if (seenDepartmentIds.has(entry.id)) continue;
+      seenDepartmentIds.add(entry.id);
+      areas.push({
+        kind: "specialty",
+        departmentId: entry.id,
+        name: entry.name,
+      });
+    }
+  }
+
+  const pendingPrescription = await database
+    .selectFrom("prescriptions")
+    .select("id")
+    .where("visit_id", "=", input.visitId)
+    .where("is_deleted", "=", false)
+    .where("status", "=", "pending")
+    .executeTakeFirst();
+
+  if (pendingPrescription) {
+    areas.push({
+      kind: "pharmacy",
+      departmentId: null,
+      name: "",
+    });
+  }
+
+  return areas;
+}
+
 export async function completeSpecialtyAppointment(
   input: {
     appointmentId: string;
@@ -793,7 +863,7 @@ export async function completeSpecialtyAppointment(
     seenByUserId: string;
   },
   database: StationDb = db,
-): Promise<StationQueueItem> {
+): Promise<CompleteSpecialtyResult> {
   const appointment = await database
     .selectFrom("appointments")
     .selectAll()
@@ -839,6 +909,15 @@ export async function completeSpecialtyAppointment(
     .where("id", "=", appointment.patient_id)
     .executeTakeFirst();
 
+  const remainingAreas = await listRemainingVisitAreas(
+    {
+      clinicId: input.clinicId,
+      visitId: appointment.current_visit_id,
+      completedAppointmentId: appointment.id,
+    },
+    database,
+  );
+
   return {
     appointmentId: appointment.id,
     patientId: appointment.patient_id,
@@ -855,6 +934,7 @@ export async function completeSpecialtyAppointment(
     seenBy: input.seenByUserId,
     providerId: input.seenByUserId,
     providerName: null,
+    remainingAreas,
   };
 }
 
