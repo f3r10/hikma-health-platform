@@ -38,6 +38,9 @@ export const catalog = {
     sexMale: "Male",
     sexOther: "Other",
     phone: "Phone",
+    registerNewPatient: "Register new patient",
+    registerNewPatientDescription:
+      "Open the Ecuadorian intake form. After saving, you return here with the new patient selected.",
     register: "Register patient",
     registering: "Registering...",
     registered: "Patient registered",
@@ -63,6 +66,13 @@ export const catalog = {
     specialtiesDescription:
       "Pick one or more active specialties. Each specialty receives its own queue entry.",
     noSpecialties: "This brigade has no active specialty departments.",
+    specialtyChip: "{{name}} · {{count}} waiting",
+    crowdingTitle: "High waiting load",
+    crowdingLoad: "{{name}}: {{count}} waiting",
+    crowdingSuggestMedical:
+      "If the case allows, consider sending the patient to {{medicalCare}}.",
+    crowdingCanContinue:
+      "You can still send the patient to the selected specialty if they truly need that specialist.",
     send: "Send to specialty queues",
     sending: "Sending...",
     sent: "Patient sent to the selected specialty queues",

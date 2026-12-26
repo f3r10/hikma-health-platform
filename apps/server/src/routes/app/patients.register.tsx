@@ -12,17 +12,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  ecuadorIdentityMessage,
+  ecuadorPlaceMessage,
+  withEcuadorAdminCopy,
+} from "@/i18n/ecuador-admin";
 import { useRegistrationContentLanguage } from "@/i18n/registration-language";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { createServerCaller } from "@/integrations/trpc/router";
 import { Result } from "@/lib/result";
 import { getAllClinics } from "@/lib/server-functions/clinics";
+import { getCurrentUser } from "@/lib/server-functions/auth";
 import { civilDateFromLocalDate } from "@/lib/utils";
+import { EcuadorIntakeForm } from "@/components/patient/EcuadorIntakeForm";
+import { ecuadorProfileEnabled } from "@hikmahealth/ecuador";
 import { clinicalMiddleware } from "@/middleware/auth";
 import { isAdminWebRole } from "@/lib/auth/web-access";
 import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 import Language from "@/models/language";
 import PatientRegistrationForm from "@/models/patient-registration-form";
+import {
+  BIRTH_PLACE_COLUMN,
+  DOCUMENT_TYPE_COLUMN,
+  RESIDENCE_PLACE_COLUMN,
+} from "@hikmahealth/ecuador";
 import {
   compileRules,
   computedCount,
@@ -101,13 +114,33 @@ export const getAllPatientRegistrationForms = createServerFn({
     return PatientRegistrationForm.getAll();
   });
 
+/** Read on the server so a client-side navigation still sees HIKMA_ECUADOR_PROFILE. */
+export const getEcuadorProfileFlag = createServerFn({ method: "GET" })
+  .middleware([clinicalMiddleware])
+  .handler(async () => ecuadorProfileEnabled());
+
 export const Route = createFileRoute("/app/patients/register")({
   beforeLoad: requireClinicalRoute,
+  validateSearch: (search: Record<string, unknown>) => ({
+    from: search.from === "triage" ? ("triage" as const) : undefined,
+    clinicId:
+      typeof search.clinicId === "string" && search.clinicId.length > 0
+        ? search.clinicId
+        : undefined,
+  }),
   component: RouteComponent,
   loader: async () => {
     const patientRegistrationForm = await getAllPatientRegistrationForms();
     const clinicsList = Result.getOrElse(await getAllClinics(), []);
-    return { patientRegistrationForm: patientRegistrationForm[0], clinicsList };
+    const user = await getCurrentUser();
+    const userClinicId =
+      user && typeof user.clinic_id === "string" ? user.clinic_id : null;
+    return {
+      patientRegistrationForm: patientRegistrationForm[0],
+      clinicsList,
+      ecuadorProfile: await getEcuadorProfileFlag(),
+      userClinicId,
+    };
   },
 });
 
@@ -123,7 +156,9 @@ const appRoute = getRouteApi("/app");
 function RouteComponent() {
   const { t } = useAppTranslation();
   const [lang, setLang] = useRegistrationContentLanguage();
-  const { patientRegistrationForm, clinicsList } = Route.useLoaderData();
+  const { patientRegistrationForm, clinicsList, ecuadorProfile, userClinicId } =
+    Route.useLoaderData();
+  const { from, clinicId: searchClinicId } = Route.useSearch();
   const { currentUser } = appRoute.useLoaderData();
   const canAdminPatients = isAdminWebRole(currentUser?.role);
   const navigate = Route.useNavigate();
@@ -270,6 +305,23 @@ function RouteComponent() {
       return;
     }
 
+    const identityMessage = ecuadorIdentityMessage(
+      t,
+      data.document_type,
+      data.government_id,
+    );
+    if (identityMessage) {
+      alert(identityMessage);
+      return;
+    }
+    for (const column of [BIRTH_PLACE_COLUMN, RESIDENCE_PLACE_COLUMN]) {
+      const placeMessage = ecuadorPlaceMessage(t, data[column]);
+      if (placeMessage) {
+        alert(placeMessage);
+        return;
+      }
+    }
+
     const patientId = uuidv1();
 
     const patient: RegisterPatientInput["patient"] = {
@@ -340,6 +392,34 @@ function RouteComponent() {
     }
   };
 
+  if (ecuadorProfile) {
+    const clinicId =
+      searchClinicId ??
+      userClinicId ??
+      (clinicsList[0] && typeof clinicsList[0].id === "string"
+        ? clinicsList[0].id
+        : null);
+    return (
+      <EcuadorIntakeForm
+        clinicId={clinicId}
+        registerPatient={(payload) => createPatient({ data: payload })}
+        onRegistered={(patientId) => {
+          if (from === "triage") {
+            navigate({
+              to: "/app/station/triage",
+              search: {
+                clinicId: clinicId ?? undefined,
+                patientId,
+              },
+            });
+            return;
+          }
+          navigate({ to: `/app/patients/${patientId}` });
+        }}
+      />
+    );
+  }
+
   if (!patientRegistrationForm) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-8">
@@ -377,25 +457,33 @@ function RouteComponent() {
     .filter((field) => field.visible && field.deleted !== true)
     .filter((field) => ruleEvaluation.isVisible(field.id));
 
+  const ecuadorForm = (patientRegistrationForm?.fields ?? []).some(
+    (field) => field.column === DOCUMENT_TYPE_COLUMN && !field.deleted,
+  );
   const fieldViews: RegistrationFieldView[] = visibleFields.map(
     (field, idx) => {
       const isComputed = hasComputed(ruleEvaluation, field.id);
       const rhfError = formState.errors[field.column]?.message;
-      return buildRegistrationFieldView(field, idx, lang, {
-        value: watch(field.column),
-        required: ruleEvaluation.isRequired(field.id),
-        computedDisplay: isComputed
-          ? formatComputedValue(getComputed(ruleEvaluation, field.id))
-          : null,
-        errorMessage: typeof rhfError === "string" ? rhfError : null,
-        validatorErrors: Array.from(
-          new Set((errorsByFieldId.get(field.id) ?? []).map((e) => e.message)),
-        ),
-        clinicOptions: clinicsList.map((clinic) => ({
-          value: clinic.id,
-          label: clinic.name,
-        })),
-      });
+      return withEcuadorAdminCopy(
+        buildRegistrationFieldView(field, idx, lang, {
+          value: watch(field.column),
+          required: ruleEvaluation.isRequired(field.id),
+          computedDisplay: isComputed
+            ? formatComputedValue(getComputed(ruleEvaluation, field.id))
+            : null,
+          errorMessage: typeof rhfError === "string" ? rhfError : null,
+          validatorErrors: Array.from(
+            new Set((errorsByFieldId.get(field.id) ?? []).map((e) => e.message)),
+          ),
+          clinicOptions: clinicsList.map((clinic) => ({
+            value: clinic.id,
+            label: clinic.name,
+          })),
+        }),
+        t,
+        lang,
+        ecuadorForm,
+      );
     },
   );
 

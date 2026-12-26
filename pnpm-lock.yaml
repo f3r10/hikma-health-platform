@@ -349,6 +349,9 @@ importers:
       '@hikmahealth/common':
         specifier: workspace:*
         version: link:../../packages/common
+      '@hikmahealth/ecuador':
+        specifier: workspace:*
+        version: link:../../packages/ecuador
       '@hikmahealth/forms':
         specifier: workspace:*
         version: link:../../packages/hh-forms
@@ -752,6 +755,9 @@ importers:
       '@hikmahealth/database':
         specifier: workspace:*
         version: link:../../database
+      '@hikmahealth/ecuador':
+        specifier: workspace:*
+        version: link:../../packages/ecuador
       '@hikmahealth/forms':
         specifier: workspace:*
         version: link:../../packages/hh-forms
@@ -1174,6 +1180,8 @@ importers:
   packages/common: {}
 
   packages/data: {}
+
+  packages/ecuador: {}
 
   packages/eslint-config:
     devDependencies:
