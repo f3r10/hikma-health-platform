@@ -8,10 +8,12 @@ import {
   sendPatientToSpecialties,
 } from "@/lib/station-flow";
 import {
+  completeConsultationSpecialty,
   getSpecialtyConsultation,
   listActiveEventForms,
   saveConsultationEvent,
   saveConsultationPrescription,
+  updateConsultationEvent,
 } from "@/lib/station-consultation";
 
 const created = {
@@ -521,6 +523,240 @@ describe("specialty consultation workspace", () => {
     const pharmacy = await getPharmacyQueue(seed.clinicId, testDb);
     expect(pharmacy.map((item) => item.prescriptionId)).toContain(
       saved.prescriptionId,
+    );
+  });
+
+  it("lets the authoring provider edit a completed consultation event in place and reconcile problems", async () => {
+    const seed = await seedVisit();
+    const formId = await insertEventForm("Consulta editable", false, true);
+    const saved = await saveConsultationEvent(
+      {
+        clinicId: seed.clinicId,
+        departmentId: seed.departmentId,
+        appointmentId: seed.appointmentId,
+        formId,
+        recordedByUserId: seed.userId,
+        values: {
+          dx: [{ code: "BA00", desc: "Essential hypertension" }],
+          notes: "Cefalea de dos días",
+          weight: 64,
+          plan: "control",
+          onset: "2026-12-25",
+        },
+      },
+      testDb,
+    );
+    created.events.push(saved.eventId);
+
+    await completeConsultationSpecialty(
+      {
+        appointmentId: seed.appointmentId,
+        clinicId: seed.clinicId,
+        departmentId: seed.departmentId,
+        seenByUserId: seed.userId,
+      },
+      testDb,
+    );
+
+    const workspace = await getSpecialtyConsultation(
+      {
+        clinicId: seed.clinicId,
+        departmentId: seed.departmentId,
+        appointmentId: seed.appointmentId,
+      },
+      testDb,
+    );
+    expect(workspace.appointment.departmentStatus).toBe("completed");
+    expect(workspace.events).toHaveLength(1);
+
+    await updateConsultationEvent(
+      {
+        clinicId: seed.clinicId,
+        departmentId: seed.departmentId,
+        appointmentId: seed.appointmentId,
+        eventId: saved.eventId,
+        editorUserId: seed.userId,
+        editorRole: "provider",
+        values: {
+          dx: [{ code: "BA00.1", desc: "Isolated diastolic hypertension" }],
+          notes: "Cefalea controlada",
+          weight: 64,
+          plan: "control",
+          onset: "2026-12-25",
+        },
+      },
+      testDb,
+    );
+
+    const events = await testDb
+      .selectFrom("events")
+      .selectAll()
+      .where("visit_id", "=", seed.visitId)
+      .where("is_deleted", "=", false)
+      .execute();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.id).toBe(saved.eventId);
+    expect(events[0]?.recorded_by_user_id).toBe(seed.userId);
+
+    const formData = Array.isArray(events[0]?.form_data)
+      ? events[0].form_data
+      : JSON.parse(String(events[0]?.form_data));
+    expect(formData).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fieldId: "dx",
+          value: [{ code: "BA00.1", desc: "Isolated diastolic hypertension" }],
+        }),
+        expect.objectContaining({
+          fieldId: "notes",
+          value: "Cefalea controlada",
+        }),
+      ]),
+    );
+
+    const problems = await testDb
+      .selectFrom("patient_problems")
+      .selectAll()
+      .where("patient_id", "=", seed.patientId)
+      .where("is_deleted", "=", false)
+      .execute();
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.problem_code).toBe("BA00.1");
+    expect(problems[0]?.problem_label).toBe("Isolated diastolic hypertension");
+  });
+
+  it("rejects a non-author provider editing another medic's consultation event", async () => {
+    const seed = await seedVisit();
+    const otherProviderId = await insertUser(seed.clinicId, "provider");
+    const formId = await insertEventForm("Consulta ajena", false, true);
+    const saved = await saveConsultationEvent(
+      {
+        clinicId: seed.clinicId,
+        departmentId: seed.departmentId,
+        appointmentId: seed.appointmentId,
+        formId,
+        recordedByUserId: seed.userId,
+        values: {
+          dx: [{ code: "BA00", desc: "Essential hypertension" }],
+          notes: "Cefalea de dos días",
+          weight: 64,
+          plan: "control",
+          onset: "2026-12-25",
+        },
+      },
+      testDb,
+    );
+    created.events.push(saved.eventId);
+
+    await expect(
+      updateConsultationEvent(
+        {
+          clinicId: seed.clinicId,
+          departmentId: seed.departmentId,
+          appointmentId: seed.appointmentId,
+          eventId: saved.eventId,
+          editorUserId: otherProviderId,
+          editorRole: "provider",
+          values: {
+            dx: [{ code: "BA00", desc: "Essential hypertension" }],
+            notes: "Intento no autorizado",
+            weight: 64,
+            plan: "control",
+            onset: "2026-12-25",
+          },
+        },
+        testDb,
+      ),
+    ).rejects.toThrow(/Forbidden/);
+
+    const row = await testDb
+      .selectFrom("events")
+      .select(["form_data"])
+      .where("id", "=", saved.eventId)
+      .executeTakeFirstOrThrow();
+    const formData = Array.isArray(row.form_data)
+      ? row.form_data
+      : JSON.parse(String(row.form_data));
+    expect(formData).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fieldId: "notes",
+          value: "Cefalea de dos días",
+        }),
+      ]),
+    );
+  });
+
+  it("lets an admin edit any saved consultation event, including legacy rows with no author", async () => {
+    const seed = await seedVisit();
+    const adminId = await insertUser(seed.clinicId, "admin");
+    const formId = await insertEventForm("Consulta legado", false, true);
+    const eventId = uuidV1();
+    created.events.push(eventId);
+    await testDb
+      .insertInto("events")
+      .values({
+        id: eventId,
+        patient_id: seed.patientId,
+        visit_id: seed.visitId,
+        form_id: formId,
+        event_type: "Consulta legado",
+        form_data: sql`${JSON.stringify([
+          {
+            fieldId: "dx",
+            fieldType: "diagnosis",
+            inputType: "input-group",
+            name: "Diagnóstico",
+            value: [{ code: "BA00", desc: "Essential hypertension" }],
+          },
+          {
+            fieldId: "notes",
+            fieldType: "free-text",
+            inputType: "text",
+            name: "Motivo",
+            value: "Evento sin autor",
+          },
+        ])}::jsonb`,
+        metadata: sql`'{}'::jsonb`,
+        recorded_by_user_id: null,
+        is_deleted: false,
+      })
+      .execute();
+
+    await updateConsultationEvent(
+      {
+        clinicId: seed.clinicId,
+        departmentId: seed.departmentId,
+        appointmentId: seed.appointmentId,
+        eventId,
+        editorUserId: adminId,
+        editorRole: "admin",
+        values: {
+          dx: [{ code: "BA00", desc: "Essential hypertension" }],
+          notes: "Editado por admin",
+          weight: 64,
+          plan: "control",
+          onset: "2026-12-25",
+        },
+      },
+      testDb,
+    );
+
+    const row = await testDb
+      .selectFrom("events")
+      .selectAll()
+      .where("id", "=", eventId)
+      .executeTakeFirstOrThrow();
+    const formData = Array.isArray(row.form_data)
+      ? row.form_data
+      : JSON.parse(String(row.form_data));
+    expect(formData).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fieldId: "notes",
+          value: "Editado por admin",
+        }),
+      ]),
     );
   });
 });

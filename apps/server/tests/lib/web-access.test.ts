@@ -28,6 +28,7 @@ const CLINICAL_SERVER_FNS = [
   "lib/server-functions/station.ts::getStationPharmacyQueue",
   "lib/server-functions/station-consultation.ts::getStationConsultation",
   "lib/server-functions/station-consultation.ts::saveStationConsultationEvent",
+  "lib/server-functions/station-consultation.ts::updateStationConsultationEvent",
   "lib/server-functions/station-consultation.ts::saveStationConsultationPrescription",
   "lib/server-functions/patients.tsx::getAllPatients",
   "lib/server-functions/patients.tsx::searchPatients",

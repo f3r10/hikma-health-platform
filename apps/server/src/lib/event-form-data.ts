@@ -251,7 +251,10 @@ export function buildEventFormData(
       value = optionsValue(field, value);
     } else if (field.fieldType === "binary") {
       value = value === true || value === "true" || value === "yes";
-    } else if (field.fieldType === "free-text" && field.inputType === "number") {
+    } else if (
+      field.fieldType === "free-text" &&
+      field.inputType === "number"
+    ) {
       if (value === "" || value === undefined || value === null) {
         value = "";
       } else {
@@ -320,6 +323,23 @@ export function formatFormDataValue(item: EventFormDataItem): string {
     return String(item.value);
   }
   return "";
+}
+
+/** Rebuild editor values from a saved `events.form_data` array. */
+export function eventFormValuesFromFormData(
+  formData: unknown,
+): Record<string, unknown> {
+  const items = Array.isArray(formData)
+    ? formData
+    : safeJSONParse<EventFormDataItem[]>(formData, []);
+  const values: Record<string, unknown> = {};
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as EventFormDataItem;
+    if (!row.fieldId) continue;
+    values[row.fieldId] = row.value;
+  }
+  return values;
 }
 
 export function summarizeFormData(formData: unknown): string {

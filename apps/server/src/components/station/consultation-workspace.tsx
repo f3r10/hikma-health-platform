@@ -1,4 +1,7 @@
+import { SelectInput } from "@/components/select-input";
 import { EventFormRenderer } from "@/components/station/event-form-renderer";
+import { StationHandoffDialog } from "@/components/station/station-handoff-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,22 +13,25 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SelectInput } from "@/components/select-input";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { canEditConsultationEvent } from "@/lib/consultation-event-auth";
 import {
+  type EventFormDataItem,
+  eventFormValuesFromFormData,
   formatFormDataValue,
   missingRequiredEventFields,
   summarizeFormData,
-  type EventFormDataItem,
 } from "@/lib/event-form-data";
-import { safeJSONParse } from "@/lib/utils";
 import { completeStationSpecialty } from "@/lib/server-functions/station";
 import {
   saveStationConsultationEvent,
   saveStationConsultationPrescription,
+  updateStationConsultationEvent,
 } from "@/lib/server-functions/station-consultation";
 import type { ConsultationWorkspace } from "@/lib/station-consultation";
-import { Link, useRouter } from "@tanstack/react-router";
+import type { RemainingVisitArea } from "@/lib/station-flow";
+import { safeJSONParse } from "@/lib/utils";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -33,6 +39,10 @@ type Props = {
   clinicId: string;
   departmentId: string;
   workspace: ConsultationWorkspace;
+  viewer: {
+    userId: string | null;
+    role: string | null;
+  };
 };
 
 function vitalValue(vitals: Record<string, unknown> | null, key: string) {
@@ -47,9 +57,11 @@ export function ConsultationWorkspaceView({
   clinicId,
   departmentId,
   workspace,
+  viewer,
 }: Props) {
   const { t, formatDate } = useAppTranslation();
   const router = useRouter();
+  const navigate = useNavigate();
   const clinicSearch = { clinicId };
   const patientName =
     `${workspace.patient.givenName ?? ""} ${workspace.patient.surname ?? ""}`.trim() ||
@@ -62,6 +74,7 @@ export function ConsultationWorkspaceView({
   );
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [savingForm, setSavingForm] = useState(false);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
 
   const [drugId, setDrugId] = useState(workspace.drugs[0]?.id ?? "");
   const [dosage, setDosage] = useState("");
@@ -69,6 +82,9 @@ export function ConsultationWorkspaceView({
   const [rxNotes, setRxNotes] = useState("");
   const [savingRx, setSavingRx] = useState(false);
   const [markingDone, setMarkingDone] = useState(false);
+  const [handoffAreas, setHandoffAreas] = useState<RemainingVisitArea[] | null>(
+    null,
+  );
 
   const alreadyDone =
     workspace.appointment.status === "completed" ||
@@ -76,6 +92,17 @@ export function ConsultationWorkspaceView({
 
   return (
     <div className="flex flex-col gap-6 py-6">
+      <StationHandoffDialog
+        areas={handoffAreas}
+        onConfirm={() => {
+          setHandoffAreas(null);
+          void navigate({
+            to: "/app/station/specialty/$departmentId",
+            params: { departmentId },
+            search: clinicSearch,
+          });
+        }}
+      />
       <div className="flex flex-col gap-2">
         <Link
           to="/app/station/specialty/$departmentId"
@@ -85,9 +112,16 @@ export function ConsultationWorkspaceView({
         >
           {t("station.consult.backToQueue")}
         </Link>
-        <h1 className="text-2xl font-semibold">
-          {t("station.consult.title", { name: patientName })}
-        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold">
+            {t("station.consult.title", { name: patientName })}
+          </h1>
+          {alreadyDone && (
+            <Badge variant="secondary">
+              {t("station.consult.completedBadge")}
+            </Badge>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
           {t("station.consult.description")}
         </p>
@@ -112,10 +146,7 @@ export function ConsultationWorkspaceView({
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
-            <Link
-              to="/app/patients/$id"
-              params={{ id: workspace.patient.id }}
-            >
+            <Link to="/app/patients/$id" params={{ id: workspace.patient.id }}>
               {t("station.specialty.openChart")}
             </Link>
           </Button>
@@ -125,14 +156,18 @@ export function ConsultationWorkspaceView({
             onClick={async () => {
               setMarkingDone(true);
               try {
-                await completeStationSpecialty({
+                const result = await completeStationSpecialty({
                   data: {
                     appointmentId: workspace.appointment.appointmentId,
                     clinicId,
                     departmentId,
                   },
                 });
-                toast.success(t("station.specialty.markedDone"));
+                if (result.remainingAreas.length > 0) {
+                  setHandoffAreas(result.remainingAreas);
+                } else {
+                  toast.success(t("station.specialty.markedDone"));
+                }
                 await router.invalidate();
               } catch {
                 toast.error(t("station.specialty.markDoneFailed"));
@@ -210,17 +245,53 @@ export function ConsultationWorkspaceView({
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {workspace.events.map((event) => (
-              <div key={event.id} className="rounded-lg border p-3">
-                <div className="font-medium">
-                  {event.eventType || t("station.consult.untitledEvent")}
+            {workspace.events.map((event) => {
+              const canEdit = canEditConsultationEvent({
+                role: viewer.role,
+                userId: viewer.userId,
+                recordedByUserId: event.recordedByUserId,
+              });
+              return (
+                <div key={event.id} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="font-medium">
+                        {event.eventType || t("station.consult.untitledEvent")}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {formatDate(event.createdAt, "p")}
+                      </div>
+                    </div>
+                    {canEdit ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const form =
+                            workspace.eventForms.find(
+                              (row) => row.id === event.formId,
+                            ) ?? null;
+                          if (!form) return;
+                          setEditingEventId(event.id);
+                          setFormId(form.id);
+                          setValues(
+                            eventFormValuesFromFormData(event.formData),
+                          );
+                        }}
+                      >
+                        {t("station.consult.editEvent")}
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {t("station.consult.readOnlyEvent")}
+                      </span>
+                    )}
+                  </div>
+                  <EventFormDataSummary formData={event.formData} />
                 </div>
-                <div className="text-sm text-muted-foreground">
-                  {formatDate(event.createdAt, "p")}
-                </div>
-                <EventFormDataSummary formData={event.formData} />
-              </div>
-            ))}
+              );
+            })}
           </CardContent>
         </Card>
 
@@ -258,7 +329,9 @@ export function ConsultationWorkspaceView({
         <CardHeader>
           <CardTitle>{t("station.consult.eventFormTitle")}</CardTitle>
           <CardDescription>
-            {t("station.consult.eventFormDescription")}
+            {editingEventId
+              ? t("station.consult.editingEvent")
+              : t("station.consult.eventFormDescription")}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -273,7 +346,9 @@ export function ConsultationWorkspaceView({
                   value: form.id,
                 }))}
                 value={formId}
+                disabled={Boolean(editingEventId)}
                 onChange={(next) => {
+                  if (editingEventId) return;
                   setFormId(next ?? "");
                   setValues({});
                 }}
@@ -287,48 +362,90 @@ export function ConsultationWorkspaceView({
                   }
                 />
               )}
-              <Button
-                type="button"
-                disabled={!selectedForm || savingForm}
-                onClick={async () => {
-                  if (!selectedForm) return;
-                  const missing = missingRequiredEventFields(
-                    selectedForm.formFields,
-                    values,
-                  );
-                  if (missing.length > 0) {
-                    toast.error(
-                      t("station.consult.eventRequired", {
-                        fields: missing.join(", "),
-                      }),
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  disabled={!selectedForm || savingForm}
+                  onClick={async () => {
+                    if (!selectedForm) return;
+                    const missing = missingRequiredEventFields(
+                      selectedForm.formFields,
+                      values,
                     );
-                    return;
-                  }
-                  setSavingForm(true);
-                  try {
-                    await saveStationConsultationEvent({
-                      data: {
-                        clinicId,
-                        departmentId,
-                        appointmentId: workspace.appointment.appointmentId,
-                        formId: selectedForm.id,
-                        values,
-                      },
-                    });
-                    toast.success(t("station.consult.eventSaved"));
-                    setValues({});
-                    await router.invalidate();
-                  } catch {
-                    toast.error(t("station.consult.eventSaveFailed"));
-                  } finally {
-                    setSavingForm(false);
-                  }
-                }}
-              >
-                {savingForm
-                  ? t("station.consult.savingEvent")
-                  : t("station.consult.saveEvent")}
-              </Button>
+                    if (missing.length > 0) {
+                      toast.error(
+                        t("station.consult.eventRequired", {
+                          fields: missing.join(", "),
+                        }),
+                      );
+                      return;
+                    }
+                    setSavingForm(true);
+                    try {
+                      if (editingEventId) {
+                        await updateStationConsultationEvent({
+                          data: {
+                            clinicId,
+                            departmentId,
+                            appointmentId: workspace.appointment.appointmentId,
+                            eventId: editingEventId,
+                            values,
+                          },
+                        });
+                        toast.success(t("station.consult.eventUpdated"));
+                        setEditingEventId(null);
+                      } else {
+                        await saveStationConsultationEvent({
+                          data: {
+                            clinicId,
+                            departmentId,
+                            appointmentId: workspace.appointment.appointmentId,
+                            formId: selectedForm.id,
+                            values,
+                          },
+                        });
+                        toast.success(t("station.consult.eventSaved"));
+                      }
+                      setValues({});
+                      await router.invalidate();
+                    } catch (error) {
+                      const forbidden =
+                        error instanceof Error &&
+                        error.message.includes("Forbidden");
+                      toast.error(
+                        editingEventId
+                          ? forbidden
+                            ? t("station.consult.eventUpdateForbidden")
+                            : t("station.consult.eventUpdateFailed")
+                          : t("station.consult.eventSaveFailed"),
+                      );
+                    } finally {
+                      setSavingForm(false);
+                    }
+                  }}
+                >
+                  {savingForm
+                    ? editingEventId
+                      ? t("station.consult.savingChanges")
+                      : t("station.consult.savingEvent")
+                    : editingEventId
+                      ? t("station.consult.saveChanges")
+                      : t("station.consult.saveEvent")}
+                </Button>
+                {editingEventId && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={savingForm}
+                    onClick={() => {
+                      setEditingEventId(null);
+                      setValues({});
+                    }}
+                  >
+                    {t("station.consult.cancelEdit")}
+                  </Button>
+                )}
+              </div>
             </>
           )}
         </CardContent>
@@ -381,10 +498,7 @@ export function ConsultationWorkspaceView({
               </div>
               <Button
                 disabled={
-                  savingRx ||
-                  !drugId ||
-                  !dosage.trim() ||
-                  Number(quantity) < 1
+                  savingRx || !drugId || !dosage.trim() || Number(quantity) < 1
                 }
                 onClick={async () => {
                   setSavingRx(true);

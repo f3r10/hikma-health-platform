@@ -34,7 +34,7 @@ export const Route = createFileRoute(
 
 function StationConsultationPage() {
   const { t } = useAppTranslation();
-  const { clinicId, workspace } = Route.useLoaderData();
+  const { clinicId, workspace, viewer } = Route.useLoaderData();
   const { departmentId } = Route.useParams();
 
   if (!clinicId || !workspace) {
@@ -57,6 +57,7 @@ function StationConsultationPage() {
       clinicId={clinicId}
       departmentId={departmentId}
       workspace={workspace}
+      viewer={viewer}
     />
   );
 }

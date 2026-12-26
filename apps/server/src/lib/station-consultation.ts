@@ -4,23 +4,24 @@
  */
 
 import db from "@/db";
+import { canEditConsultationEvent } from "@/lib/consultation-event-auth";
 import {
+  type EventFormField,
   buildEventFormData,
   missingRequiredEventFields,
   normalizeEventFormFields,
-  type EventFormField,
 } from "@/lib/event-form-data";
-import EventProblems from "@/models/event-problems";
-import * as Sentry from "@sentry/tanstackstart-react";
 import {
+  type StationDb,
+  type StationQueueItem,
   completeSpecialtyAppointment,
   getLatestStationVitals,
   getPharmacyQueue,
   parseAppointmentDepartments,
-  type StationDb,
-  type StationQueueItem,
 } from "@/lib/station-flow";
 import { safeJSONParse } from "@/lib/utils";
+import EventProblems from "@/models/event-problems";
+import * as Sentry from "@sentry/tanstackstart-react";
 import { sql } from "kysely";
 import { v1 as uuidV1 } from "uuid";
 
@@ -47,6 +48,7 @@ export type ConsultationEvent = {
   eventType: string | null;
   createdAt: string;
   formData: unknown;
+  recordedByUserId: string | null;
 };
 
 export type ConsultationPrescriptionItem = {
@@ -95,6 +97,16 @@ export type SaveConsultationEventInput = {
   formId: string;
   values: Record<string, unknown>;
   recordedByUserId: string;
+};
+
+export type UpdateConsultationEventInput = {
+  clinicId: string;
+  departmentId: string;
+  appointmentId: string;
+  eventId: string;
+  values: Record<string, unknown>;
+  editorUserId: string;
+  editorRole: string;
 };
 
 export type SaveConsultationPrescriptionItem = {
@@ -225,7 +237,14 @@ async function listVisitEvents(
 ): Promise<ConsultationEvent[]> {
   const rows = await database
     .selectFrom("events")
-    .select(["id", "form_id", "event_type", "form_data", "created_at"])
+    .select([
+      "id",
+      "form_id",
+      "event_type",
+      "form_data",
+      "created_at",
+      "recorded_by_user_id",
+    ])
     .where("visit_id", "=", visitId)
     .where("is_deleted", "=", false)
     .orderBy("created_at", "desc")
@@ -237,7 +256,13 @@ async function listVisitEvents(
     eventType: row.event_type,
     createdAt: toIso(row.created_at),
     formData: row.form_data,
+    recordedByUserId: row.recorded_by_user_id,
   }));
+}
+
+function parseEventFormData(raw: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(raw)) return raw as Array<Record<string, unknown>>;
+  return safeJSONParse<Array<Record<string, unknown>>>(raw, []);
 }
 
 async function listVisitPrescriptions(
@@ -258,7 +283,11 @@ async function listVisitPrescriptions(
 
   const items = await database
     .selectFrom("prescription_items")
-    .leftJoin("drug_catalogue", "drug_catalogue.id", "prescription_items.drug_id")
+    .leftJoin(
+      "drug_catalogue",
+      "drug_catalogue.id",
+      "prescription_items.drug_id",
+    )
     .select([
       "prescription_items.id",
       "prescription_items.prescription_id",
@@ -312,14 +341,7 @@ export async function getSpecialtyConsultation(
 
   const patient = await database
     .selectFrom("patients")
-    .select([
-      "id",
-      "given_name",
-      "surname",
-      "date_of_birth",
-      "sex",
-      "phone",
-    ])
+    .select(["id", "given_name", "surname", "date_of_birth", "sex", "phone"])
     .where("id", "=", appointment.patient_id)
     .where("is_deleted", "=", false)
     .executeTakeFirst();
@@ -354,6 +376,8 @@ export async function getSpecialtyConsultation(
       departmentStatus: entry.status,
       seenAt: entry.seen_at,
       seenBy: entry.seen_by,
+      providerId: appointment.provider_id,
+      providerName: null,
     },
     departmentId: input.departmentId,
     departmentName: entry.name || null,
@@ -445,6 +469,107 @@ export async function saveConsultationEvent(
 
   return {
     eventId,
+    visitId: appointment.current_visit_id,
+    formData,
+  };
+}
+
+export async function updateConsultationEvent(
+  input: UpdateConsultationEventInput,
+  database: StationDb = db,
+): Promise<{ eventId: string; visitId: string; formData: unknown }> {
+  const { appointment } = await loadAppointmentForSpecialty(database, input);
+
+  const event = await database
+    .selectFrom("events")
+    .select([
+      "id",
+      "patient_id",
+      "visit_id",
+      "form_id",
+      "form_data",
+      "recorded_by_user_id",
+      "is_deleted",
+    ])
+    .where("id", "=", input.eventId)
+    .where("is_deleted", "=", false)
+    .executeTakeFirst();
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+  if (
+    event.patient_id !== appointment.patient_id ||
+    event.visit_id !== appointment.current_visit_id
+  ) {
+    throw new Error("Event does not belong to this consultation");
+  }
+  if (
+    !canEditConsultationEvent({
+      role: input.editorRole,
+      userId: input.editorUserId,
+      recordedByUserId: event.recorded_by_user_id,
+    })
+  ) {
+    throw new Error("Forbidden");
+  }
+  if (!event.form_id) {
+    throw new Error("Event form not found");
+  }
+
+  const form = await database
+    .selectFrom("event_forms")
+    .select(["id", "form_fields", "clinic_ids", "is_deleted"])
+    .where("id", "=", event.form_id)
+    .where("is_deleted", "=", false)
+    .executeTakeFirst();
+
+  if (!form) {
+    throw new Error("Event form not found");
+  }
+  if (!clinicAllowsForm(form.clinic_ids, input.clinicId)) {
+    throw new Error("Event form is not available for this brigade");
+  }
+
+  const fields = normalizeEventFormFields(form.form_fields);
+  const missing = missingRequiredEventFields(fields, input.values);
+  if (missing.length > 0) {
+    throw new Error(`Missing required fields: ${missing.join(", ")}`);
+  }
+
+  const previousFormData = parseEventFormData(event.form_data);
+  const formData = buildEventFormData(fields, input.values);
+
+  await database
+    .updateTable("events")
+    .set({
+      form_data: sql`${JSON.stringify(formData)}::jsonb`,
+      updated_at: sql`now()`,
+      last_modified: sql`now()`,
+    })
+    .where("id", "=", event.id)
+    .where("is_deleted", "=", false)
+    .execute();
+
+  try {
+    await EventProblems.reconcile({
+      eventId: event.id,
+      patientId: appointment.patient_id,
+      visitId: appointment.current_visit_id,
+      formId: form.id,
+      formData: formData as Array<Record<string, unknown>>,
+      previousFormData,
+      recordedByUserId: input.editorUserId,
+    });
+  } catch (error) {
+    Sentry.captureException(error, {
+      level: "error",
+      extra: { eventId: event.id, formId: form.id },
+    });
+  }
+
+  return {
+    eventId: event.id,
     visitId: appointment.current_visit_id,
     formData,
   };

@@ -1,4 +1,5 @@
 import { BrigadeSelect } from "@/components/station/brigade-select";
+import { StationHandoffDialog } from "@/components/station/station-handoff-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,7 +28,7 @@ import {
   reassignStationSpecialtyAppointment,
   setStationSpecialtyOnDuty,
 } from "@/lib/server-functions/station";
-import type { StationQueueItem } from "@/lib/station-flow";
+import type { RemainingVisitArea, StationQueueItem } from "@/lib/station-flow";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -86,6 +87,9 @@ function StationSpecialtyPage() {
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [reassigningId, setReassigningId] = useState<string | null>(null);
   const [togglingDuty, setTogglingDuty] = useState(false);
+  const [handoffAreas, setHandoffAreas] = useState<RemainingVisitArea[] | null>(
+    null,
+  );
   const clinicSearch = clinicId ? { clinicId } : {};
   const myWaiting = waiting.filter(
     (item) => currentUserId && item.providerId === currentUserId,
@@ -107,6 +111,10 @@ function StationSpecialtyPage() {
 
   return (
     <div className="flex flex-col gap-6 py-6">
+      <StationHandoffDialog
+        areas={handoffAreas}
+        onConfirm={() => setHandoffAreas(null)}
+      />
       <div className="flex flex-col gap-2">
         <Link
           to="/app/station"
@@ -234,10 +242,14 @@ function StationSpecialtyPage() {
                   if (!clinicId) return;
                   setCompletingId(appointmentId);
                   try {
-                    await completeStationSpecialty({
+                    const result = await completeStationSpecialty({
                       data: { appointmentId, clinicId, departmentId },
                     });
-                    toast.success(t("station.specialty.markedDone"));
+                    if (result.remainingAreas.length > 0) {
+                      setHandoffAreas(result.remainingAreas);
+                    } else {
+                      toast.success(t("station.specialty.markedDone"));
+                    }
                     await refresh();
                   } catch {
                     toast.error(t("station.specialty.markDoneFailed"));
@@ -301,10 +313,14 @@ function StationSpecialtyPage() {
                   if (!clinicId) return;
                   setCompletingId(appointmentId);
                   try {
-                    await completeStationSpecialty({
+                    const result = await completeStationSpecialty({
                       data: { appointmentId, clinicId, departmentId },
                     });
-                    toast.success(t("station.specialty.markedDone"));
+                    if (result.remainingAreas.length > 0) {
+                      setHandoffAreas(result.remainingAreas);
+                    } else {
+                      toast.success(t("station.specialty.markedDone"));
+                    }
                     await refresh();
                   } catch {
                     toast.error(t("station.specialty.markDoneFailed"));
@@ -384,7 +400,7 @@ function StationSpecialtyPage() {
                         }}
                         search={clinicSearch}
                       >
-                        {t("station.specialty.openConsult")}
+                        {t("station.specialty.viewEditConsult")}
                       </Link>
                     </Button>
                     <Button asChild variant="outline" size="sm">

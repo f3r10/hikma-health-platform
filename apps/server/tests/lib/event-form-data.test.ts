@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { canEditConsultationEvent } from "@/lib/consultation-event-auth";
 import {
   buildEventFormData,
+  eventFormValuesFromFormData,
   missingRequiredEventFields,
   normalizeEventFormFields,
   summarizeFormData,
@@ -156,5 +158,55 @@ describe("event form_data builder", () => {
         dx: [{ code: "BA00", desc: "Essential hypertension" }],
       }),
     ).toEqual([]);
+  });
+
+  it("reloads saved form_data into editor values and scopes edit permission", () => {
+    const formData = buildEventFormData(fields, {
+      dx: [{ code: "BA00", desc: "Essential hypertension" }],
+      notes: "Cefalea de dos días",
+      weight: 64,
+      plan: "control",
+      onset: "2026-12-25",
+      symptoms: ["fiebre", "tos"],
+      pregnant: false,
+    });
+    const values = eventFormValuesFromFormData(formData);
+    expect(values.dx).toEqual([
+      { code: "BA00", desc: "Essential hypertension" },
+    ]);
+    expect(values.notes).toBe("Cefalea de dos días");
+    expect(values.weight).toBe(64);
+    expect(values.plan).toBe("control");
+    expect(values.symptoms).toBe("fiebre; tos");
+    expect(values.pregnant).toBe(false);
+
+    expect(
+      canEditConsultationEvent({
+        role: "provider",
+        userId: "author",
+        recordedByUserId: "author",
+      }),
+    ).toBe(true);
+    expect(
+      canEditConsultationEvent({
+        role: "provider",
+        userId: "other",
+        recordedByUserId: "author",
+      }),
+    ).toBe(false);
+    expect(
+      canEditConsultationEvent({
+        role: "provider",
+        userId: "other",
+        recordedByUserId: null,
+      }),
+    ).toBe(false);
+    expect(
+      canEditConsultationEvent({
+        role: "admin",
+        userId: "admin-1",
+        recordedByUserId: null,
+      }),
+    ).toBe(true);
   });
 });

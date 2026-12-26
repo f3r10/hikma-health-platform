@@ -6,6 +6,7 @@ import {
   completeSpecialtyAppointment,
   getSpecialtyQueue,
   getStationHub,
+  listRemainingVisitAreas,
   recordStationVitals,
   sendPatientToSpecialties,
 } from "@/lib/station-flow";
@@ -157,7 +158,12 @@ async function insertDepartment(
   return id;
 }
 
-async function insertPrescription(patientId: string, clinicId: string, userId: string) {
+async function insertPrescription(
+  patientId: string,
+  clinicId: string,
+  userId: string,
+  visitId: string | null = null,
+) {
   const id = uuidV1();
   created.prescriptions.push(id);
   await testDb
@@ -168,7 +174,7 @@ async function insertPrescription(patientId: string, clinicId: string, userId: s
       provider_id: userId,
       filled_by: null,
       pickup_clinic_id: clinicId,
-      visit_id: null,
+      visit_id: visitId,
       priority: "normal",
       expiration_date: null,
       prescribed_at: sql`now()`,
@@ -405,6 +411,13 @@ describe("brigade station flow", () => {
     expect(completed.departmentStatus).toBe("completed");
     expect(completed.seenBy).toBe(userId);
     expect(completed.seenAt).toBeTruthy();
+    expect(completed.remainingAreas).toEqual([
+      {
+        kind: "specialty",
+        departmentId: psiId,
+        name: "Psicología",
+      },
+    ]);
 
     const medAfter = await getSpecialtyQueue(clinicId, medId, testDb);
     const psiAfter = await getSpecialtyQueue(clinicId, psiId, testDb);
@@ -421,5 +434,97 @@ describe("brigade station flow", () => {
     expect(psiRow.status).toBe("checked_in");
     const psiDepartments = psiRow.departments as Array<{ status: string }>;
     expect(psiDepartments[0]?.status).toBe("pending");
+  });
+
+  it("returns remaining specialties and pharmacy after mark-done, or an empty list when nothing remains", async () => {
+    const clinicId = await insertClinic("Station Handoff Brigade");
+    const userId = await insertUser(clinicId);
+    const patientId = await insertPatient("Handoff");
+    const medId = await insertDepartment(clinicId, {
+      name: "Atención médica",
+      code: "MED",
+    });
+    const nutritionId = await insertDepartment(clinicId, {
+      name: "Nutrición",
+      code: "NUT",
+    });
+
+    const sent = await sendPatientToSpecialties(
+      {
+        clinicId,
+        patientId,
+        departmentIds: [medId, nutritionId],
+        userId,
+        providerName: "Station Tester",
+      },
+      testDb,
+    );
+    created.appointments.push(...sent.createdAppointmentIds);
+    created.visits.push(sent.visitId);
+    await insertPrescription(patientId, clinicId, userId, sent.visitId);
+
+    const medQueue = await getSpecialtyQueue(clinicId, medId, testDb);
+    const medAppointmentId = medQueue.waiting[0]?.appointmentId ?? "";
+    const completed = await completeSpecialtyAppointment(
+      {
+        appointmentId: medAppointmentId,
+        clinicId,
+        departmentId: medId,
+        seenByUserId: userId,
+      },
+      testDb,
+    );
+
+    expect(completed.remainingAreas).toEqual([
+      {
+        kind: "specialty",
+        departmentId: nutritionId,
+        name: "Nutrición",
+      },
+      {
+        kind: "pharmacy",
+        departmentId: null,
+        name: "",
+      },
+    ]);
+
+    const remaining = await listRemainingVisitAreas(
+      {
+        clinicId,
+        visitId: sent.visitId,
+        completedAppointmentId: medAppointmentId,
+      },
+      testDb,
+    );
+    expect(remaining).toEqual(completed.remainingAreas);
+
+    const soloPatientId = await insertPatient("Solo");
+    const solo = await sendPatientToSpecialties(
+      {
+        clinicId,
+        patientId: soloPatientId,
+        departmentIds: [medId],
+        userId,
+        providerName: "Station Tester",
+      },
+      testDb,
+    );
+    created.appointments.push(...solo.createdAppointmentIds);
+    created.visits.push(solo.visitId);
+
+    const soloQueue = await getSpecialtyQueue(clinicId, medId, testDb);
+    const soloAppointmentId =
+      soloQueue.waiting.find((item) => item.patientId === soloPatientId)
+        ?.appointmentId ?? "";
+    const soloCompleted = await completeSpecialtyAppointment(
+      {
+        appointmentId: soloAppointmentId,
+        clinicId,
+        departmentId: medId,
+        seenByUserId: userId,
+      },
+      testDb,
+    );
+    expect(soloCompleted.remainingAreas).toEqual([]);
   });
 });

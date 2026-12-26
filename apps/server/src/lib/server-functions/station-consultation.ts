@@ -1,13 +1,14 @@
-import { createServerFn } from "@tanstack/react-start";
-import { clinicalMiddleware } from "@/middleware/auth";
-import Clinic from "@/models/clinic";
-import { resolveActiveClinicId } from "@/lib/station-flow";
 import {
+  type SaveConsultationPrescriptionItem,
   getSpecialtyConsultation,
   saveConsultationEvent,
   saveConsultationPrescription,
-  type SaveConsultationPrescriptionItem,
+  updateConsultationEvent,
 } from "@/lib/station-consultation";
+import { resolveActiveClinicId } from "@/lib/station-flow";
+import { clinicalMiddleware } from "@/middleware/auth";
+import Clinic from "@/models/clinic";
+import { createServerFn } from "@tanstack/react-start";
 
 async function loadClinics() {
   const clinics = await Clinic.getAll({ includeUsers: false });
@@ -27,22 +28,26 @@ export const getStationConsultation = createServerFn({ method: "GET" })
     }) => data,
   )
   .middleware([clinicalMiddleware])
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const clinics = await loadClinics();
     const clinicId = resolveActiveClinicId(
       clinics,
       data.clinicId,
       data.userClinicId,
     );
+    const viewer = {
+      userId: context.userId ?? null,
+      role: context.role ?? null,
+    };
     if (!clinicId) {
-      return { clinics, clinicId: null, workspace: null };
+      return { clinics, clinicId: null, workspace: null, viewer };
     }
     const workspace = await getSpecialtyConsultation({
       clinicId,
       departmentId: data.departmentId,
       appointmentId: data.appointmentId,
     });
-    return { clinics, clinicId, workspace };
+    return { clinics, clinicId, workspace, viewer };
   });
 
 export const saveStationConsultationEvent = createServerFn({ method: "POST" })
@@ -63,6 +68,28 @@ export const saveStationConsultationEvent = createServerFn({ method: "POST" })
     return saveConsultationEvent({
       ...data,
       recordedByUserId: context.userId,
+    });
+  });
+
+export const updateStationConsultationEvent = createServerFn({ method: "POST" })
+  .validator(
+    (data: {
+      clinicId: string;
+      departmentId: string;
+      appointmentId: string;
+      eventId: string;
+      values: Record<string, unknown>;
+    }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data, context }) => {
+    if (!context.userId || !context.role) {
+      throw new Error("Unauthorized");
+    }
+    return updateConsultationEvent({
+      ...data,
+      editorUserId: context.userId,
+      editorRole: context.role,
     });
   });
 
