@@ -17,6 +17,7 @@ const SERVER_SRC = join(__dirname, "../../src");
 const CLINICAL_SERVER_FNS = [
   "lib/server-functions/station.ts::getStationBootstrap",
   "lib/server-functions/station.ts::getStationTriageContext",
+  "lib/server-functions/station.ts::getStationTriageSpecialtyLoads",
   "lib/server-functions/station.ts::registerStationPatient",
   "lib/server-functions/station.ts::saveStationVitals",
   "lib/server-functions/station.ts::sendStationPatientToSpecialties",

@@ -1,6 +1,7 @@
 import { PatientSearchSelect } from "@/components/patient-search-select";
 import { BrigadeSelect } from "@/components/station/brigade-select";
 import { StationBmiReadout } from "@/components/station/station-bmi-readout";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -23,13 +24,18 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { getCurrentUser } from "@/lib/server-functions/auth";
 import {
   getStationTriageContext,
+  getStationTriageSpecialtyLoads,
   registerStationPatient,
   saveStationVitals,
   sendStationPatientToSpecialties,
 } from "@/lib/server-functions/station";
+import {
+  buildTriageCrowdingWarning,
+  type TriageSpecialtyLoad,
+} from "@/lib/station-crowding";
 import type { StationVitalsInput } from "@/lib/station-flow";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { requireClinicalRoute } from "@/lib/auth/web-route-guards";
 
@@ -81,7 +87,15 @@ function numberOrNull(value: string): number | null {
 
 function StationTriagePage() {
   const { t } = useAppTranslation();
-  const { clinics, clinicId, specialties, visitId, patient, ecuadorProfile } =
+  const {
+    clinics,
+    clinicId,
+    specialties,
+    specialtyLoads,
+    visitId,
+    patient,
+    ecuadorProfile,
+  } =
     Route.useLoaderData();
   const navigate = Route.useNavigate();
 
@@ -95,6 +109,12 @@ function StationTriagePage() {
   const [sending, setSending] = useState(false);
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
   const [vitals, setVitals] = useState<StationVitalsInput>(emptyVitals);
+  const [liveSpecialtyLoads, setLiveSpecialtyLoads] =
+    useState<TriageSpecialtyLoad[]>(specialtyLoads);
+
+  useEffect(() => {
+    setLiveSpecialtyLoads(specialtyLoads);
+  }, [specialtyLoads]);
 
   const clinicSearch = clinicId ? { clinicId } : {};
 
@@ -113,6 +133,23 @@ function StationTriagePage() {
         ? [...new Set([...current, departmentId])]
         : current.filter((id) => id !== departmentId),
     );
+  };
+
+  const loadsById = useMemo(() => {
+    return new Map(liveSpecialtyLoads.map((load) => [load.id, load]));
+  }, [liveSpecialtyLoads]);
+
+  const crowdingWarning = useMemo(
+    () => buildTriageCrowdingWarning(liveSpecialtyLoads, selectedSpecialties),
+    [liveSpecialtyLoads, selectedSpecialties],
+  );
+
+  const refreshSpecialtyLoads = async () => {
+    if (!clinicId) return;
+    const refreshed = await getStationTriageSpecialtyLoads({
+      data: { clinicId, userClinicId: null },
+    });
+    setLiveSpecialtyLoads(refreshed.specialtyLoads);
   };
 
   return (
@@ -377,21 +414,64 @@ function StationTriagePage() {
                   {t("station.triage.noSpecialties")}
                 </p>
               ) : (
-                specialties.map((department) => (
-                  <label
-                    key={department.id}
-                    className="flex items-center gap-2 text-sm"
-                  >
-                    <Checkbox
-                      checked={selectedSpecialties.includes(department.id)}
-                      onCheckedChange={(checked) =>
-                        toggleSpecialty(department.id, checked === true)
-                      }
-                    />
-                    {department.name}
-                  </label>
-                ))
+                <div className="flex flex-wrap gap-2">
+                  {specialties.map((department) => {
+                    const load = loadsById.get(department.id);
+                    const waitingCount = load?.waitingCount ?? 0;
+                    const selected = selectedSpecialties.includes(
+                      department.id,
+                    );
+                    return (
+                      <label
+                        key={department.id}
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
+                          selected
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-background"
+                        } ${load?.crowded ? "border-amber-400" : ""}`}
+                      >
+                        <Checkbox
+                          checked={selected}
+                          onCheckedChange={(checked) =>
+                            toggleSpecialty(department.id, checked === true)
+                          }
+                        />
+                        {t("station.triage.specialtyChip", {
+                          name: department.name,
+                          count: waitingCount,
+                        })}
+                      </label>
+                    );
+                  })}
+                </div>
               )}
+              {crowdingWarning.kind !== "none" ? (
+                <Alert
+                  className="border-amber-400 bg-amber-50 text-amber-950"
+                  data-testid="triage-crowding-warning"
+                >
+                  <AlertTitle>{t("station.triage.crowdingTitle")}</AlertTitle>
+                  <AlertDescription className="text-amber-950">
+                    {crowdingWarning.crowded.map((specialty) => (
+                      <p key={specialty.id}>
+                        {t("station.triage.crowdingLoad", {
+                          name: specialty.name,
+                          count: specialty.waitingCount,
+                        })}
+                      </p>
+                    ))}
+                    {crowdingWarning.kind === "suggest-medical" &&
+                    crowdingWarning.medicalCareName ? (
+                      <p>
+                        {t("station.triage.crowdingSuggestMedical", {
+                          medicalCare: crowdingWarning.medicalCareName,
+                        })}
+                      </p>
+                    ) : null}
+                    <p>{t("station.triage.crowdingCanContinue")}</p>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
               <Button
                 disabled={sending || specialties.length === 0 || !clinicId}
                 onClick={async () => {
@@ -414,6 +494,11 @@ function StationTriagePage() {
                       },
                     });
                     toast.success(t("station.triage.sent"));
+                    try {
+                      await refreshSpecialtyLoads();
+                    } catch {
+                      // Next patient load still fetches live counts.
+                    }
                     navigate({
                       to: "/app/station",
                       search: { clinicId },

@@ -68,6 +68,13 @@ export const catalog = {
     specialtiesDescription:
       "Elija una o más especialidades activas. Cada especialidad recibe su propia entrada en la cola.",
     noSpecialties: "Esta brigada no tiene departamentos de especialidad activos.",
+    specialtyChip: "{{name}} · {{count}} en espera",
+    crowdingTitle: "Carga alta de espera",
+    crowdingLoad: "{{name}}: {{count}} en espera",
+    crowdingSuggestMedical:
+      "Si el caso lo permite, considere enviar al paciente a {{medicalCare}}.",
+    crowdingCanContinue:
+      "Puede continuar y enviar al paciente a la especialidad seleccionada si realmente necesita ese especialista.",
     send: "Enviar a las colas de especialidad",
     sending: "Enviando...",
     sent: "Paciente enviado a las colas de especialidad seleccionadas",

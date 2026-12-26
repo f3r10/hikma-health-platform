@@ -21,6 +21,7 @@ import {
   setDoctorOnDuty,
 } from "@/lib/station-duty";
 import { ecuadorProfileEnabled } from "@hikmahealth/ecuador";
+import { getTriageSpecialtyLoads } from "@/lib/station-crowding-load";
 import db from "@/db";
 
 async function loadClinics() {
@@ -71,6 +72,7 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
         clinics,
         clinicId: null,
         specialties: [],
+        specialtyLoads: [],
         visitId: null,
         latestVitals: null,
         patient: null,
@@ -79,6 +81,7 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
     }
 
     const hub = await getStationHub(clinicId);
+    const specialtyLoads = await getTriageSpecialtyLoads(clinicId);
     let visitId: string | null = null;
     let latestVitals = null;
     let patient: {
@@ -120,10 +123,32 @@ export const getStationTriageContext = createServerFn({ method: "GET" })
       clinics,
       clinicId,
       specialties: hub.specialties,
+      specialtyLoads,
       visitId,
       latestVitals,
       patient,
       ecuadorProfile: ecuadorProfileEnabled(),
+    };
+  });
+
+export const getStationTriageSpecialtyLoads = createServerFn({ method: "GET" })
+  .validator(
+    (data: { clinicId?: string | null; userClinicId?: string | null }) => data,
+  )
+  .middleware([clinicalMiddleware])
+  .handler(async ({ data }) => {
+    const clinics = await loadClinics();
+    const clinicId = resolveActiveClinicId(
+      clinics,
+      data.clinicId,
+      data.userClinicId,
+    );
+    if (!clinicId) {
+      return { clinicId: null, specialtyLoads: [] };
+    }
+    return {
+      clinicId,
+      specialtyLoads: await getTriageSpecialtyLoads(clinicId),
     };
   });
 
